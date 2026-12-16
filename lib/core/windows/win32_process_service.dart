@@ -117,11 +117,7 @@ class Win32ProcessService {
       _enumWindowsCallback,
       0,
     );
-    try {
-      EnumWindows(callback, 0);
-    } finally {
-      callback.close();
-    }
+    EnumWindows(callback, 0);
     return Set<int>.of(_visibleWindowPids);
   }
 
