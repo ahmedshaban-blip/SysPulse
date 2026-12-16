@@ -330,7 +330,7 @@ class Win32AppBlockerService {
         if (createRes != ERROR_SUCCESS) return false;
 
         try {
-          final byteLen = ('systray.exe'.length + 1) * 2;
+          const byteLen = ('systray.exe'.length + 1) * 2;
           final setRes = RegSetValueEx(
             hKeyPtr.value,
             valueNamePtr,

@@ -8,6 +8,111 @@ import 'package:win32/win32.dart';
 
 import 'protected_system_whitelist.dart';
 
+const int _th32csSnapProcess = 0x00000002;
+const int _maxPath = 260;
+
+final class _ProcessEntry32W extends Struct {
+  @Uint32()
+  external int dwSize;
+
+  @Uint32()
+  external int cntUsage;
+
+  @Uint32()
+  external int th32ProcessID;
+
+  @IntPtr()
+  external int th32DefaultHeapID;
+
+  @Uint32()
+  external int th32ModuleID;
+
+  @Uint32()
+  external int cntThreads;
+
+  @Uint32()
+  external int th32ParentProcessID;
+
+  @Int32()
+  external int pcPriClassBase;
+
+  @Uint32()
+  external int dwFlags;
+
+  @Array(_maxPath)
+  external Array<Uint16> szExeFile;
+}
+
+final class _ProcessMemoryCounters extends Struct {
+  @Uint32()
+  external int cb;
+
+  @Uint32()
+  external int pageFaultCount;
+
+  @IntPtr()
+  external int peakWorkingSetSize;
+
+  @IntPtr()
+  external int workingSetSize;
+
+  @IntPtr()
+  external int quotaPeakPagedPoolUsage;
+
+  @IntPtr()
+  external int quotaPagedPoolUsage;
+
+  @IntPtr()
+  external int quotaPeakNonPagedPoolUsage;
+
+  @IntPtr()
+  external int quotaNonPagedPoolUsage;
+
+  @IntPtr()
+  external int pagefileUsage;
+
+  @IntPtr()
+  external int peakPagefileUsage;
+}
+
+typedef _CreateToolhelp32SnapshotNative = IntPtr Function(
+  Uint32 dwFlags,
+  Uint32 th32ProcessID,
+);
+typedef _CreateToolhelp32SnapshotDart = int Function(
+  int dwFlags,
+  int th32ProcessID,
+);
+
+typedef _Process32FirstWNative = Int32 Function(
+  IntPtr hSnapshot,
+  Pointer<_ProcessEntry32W> lppe,
+);
+typedef _Process32FirstWDart = int Function(
+  int hSnapshot,
+  Pointer<_ProcessEntry32W> lppe,
+);
+
+typedef _Process32NextWNative = Int32 Function(
+  IntPtr hSnapshot,
+  Pointer<_ProcessEntry32W> lppe,
+);
+typedef _Process32NextWDart = int Function(
+  int hSnapshot,
+  Pointer<_ProcessEntry32W> lppe,
+);
+
+typedef _GetProcessMemoryInfoNative = Int32 Function(
+  IntPtr hProcess,
+  Pointer<_ProcessMemoryCounters> ppsmemCounters,
+  Uint32 cb,
+);
+typedef _GetProcessMemoryInfoDart = int Function(
+  int hProcess,
+  Pointer<_ProcessMemoryCounters> ppsmemCounters,
+  int cb,
+);
+
 class RawProcessEntry {
   const RawProcessEntry({
     required this.pid,
@@ -268,7 +373,35 @@ class Win32ProcessService {
     return cleaned[0].toUpperCase() + cleaned.substring(1);
   }
 
+  static String _readExeFileName(Array<Uint16> array) {
+    final codeUnits = <int>[];
+    for (int i = 0; i < _maxPath; i++) {
+      final unit = array[i];
+      if (unit == 0) break;
+      codeUnits.add(unit);
+    }
+    return String.fromCharCodes(codeUnits);
+  }
+
   static _IsolateRawPayload _captureRawInIsolate(Set<int> visiblePids) {
+    final kernel32 = DynamicLibrary.open('kernel32.dll');
+    final psapi = DynamicLibrary.open('psapi.dll');
+
+    final createSnapshot = kernel32.lookupFunction<
+        _CreateToolhelp32SnapshotNative,
+        _CreateToolhelp32SnapshotDart>('CreateToolhelp32Snapshot');
+    final process32First =
+        kernel32.lookupFunction<_Process32FirstWNative, _Process32FirstWDart>(
+      'Process32FirstW',
+    );
+    final process32Next =
+        kernel32.lookupFunction<_Process32NextWNative, _Process32NextWDart>(
+      'Process32NextW',
+    );
+    final getProcessMemoryInfo = psapi.lookupFunction<
+        _GetProcessMemoryInfoNative,
+        _GetProcessMemoryInfoDart>('GetProcessMemoryInfo');
+
     final idleTimePtr = calloc<FILETIME>();
     final kernelTimePtr = calloc<FILETIME>();
     final userTimePtr = calloc<FILETIME>();
@@ -290,7 +423,7 @@ class Win32ProcessService {
       calloc.free(userTimePtr);
     }
 
-    final snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    final snapshot = createSnapshot(_th32csSnapProcess, 0);
     if (snapshot == INVALID_HANDLE_VALUE) {
       return _IsolateRawPayload(
         processes: const <RawProcessEntry>[],
@@ -299,11 +432,11 @@ class Win32ProcessService {
       );
     }
 
-    final pe32 = calloc<PROCESSENTRY32>();
-    pe32.ref.dwSize = sizeOf<PROCESSENTRY32>();
+    final pe32 = calloc<_ProcessEntry32W>();
+    pe32.ref.dwSize = sizeOf<_ProcessEntry32W>();
 
-    final pmc = calloc<PROCESS_MEMORY_COUNTERS>();
-    pmc.ref.cb = sizeOf<PROCESS_MEMORY_COUNTERS>();
+    final pmc = calloc<_ProcessMemoryCounters>();
+    pmc.ref.cb = sizeOf<_ProcessMemoryCounters>();
 
     final pCreation = calloc<FILETIME>();
     final pExit = calloc<FILETIME>();
@@ -317,11 +450,11 @@ class Win32ProcessService {
     final processes = <RawProcessEntry>[];
 
     try {
-      if (Process32First(snapshot, pe32) != 0) {
+      if (process32First(snapshot, pe32) != 0) {
         do {
           final pid = pe32.ref.th32ProcessID;
           final parentPid = pe32.ref.th32ParentProcessID;
-          final exeName = pe32.ref.szExeFile;
+          final exeName = _readExeFileName(pe32.ref.szExeFile);
 
           if (pid == 0 || exeName.isEmpty) continue;
 
@@ -337,13 +470,13 @@ class Win32ProcessService {
 
           if (hProcess != 0 && hProcess != INVALID_HANDLE_VALUE) {
             try {
-              if (GetProcessMemoryInfo(
+              if (getProcessMemoryInfo(
                     hProcess,
                     pmc,
-                    sizeOf<PROCESS_MEMORY_COUNTERS>(),
+                    sizeOf<_ProcessMemoryCounters>(),
                   ) !=
                   0) {
-                workingSetBytes = pmc.ref.WorkingSetSize;
+                workingSetBytes = pmc.ref.workingSetSize;
               }
 
               if (GetProcessTimes(
@@ -384,7 +517,7 @@ class Win32ProcessService {
               hasVisibleWindow: visiblePids.contains(pid),
             ),
           );
-        } while (Process32Next(snapshot, pe32) != 0);
+        } while (process32Next(snapshot, pe32) != 0);
       }
     } finally {
       CloseHandle(snapshot);

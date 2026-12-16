@@ -4,15 +4,22 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
+final class _TokenElevation extends Struct {
+  @Uint32()
+  external int tokenIsElevated;
+}
+
 /// Inspects current Windows token elevation (UAC Administrator status)
 /// and triggers graceful elevation prompts when required for system-level
 /// actions (IFEO Registry Lock, C:\Windows\Temp, Prefetch).
 class Win32PrivilegeService {
+  static const int _tokenElevationInfoClass = 20; // TokenElevation
+
   bool isElevated() {
     if (!Platform.isWindows) return false;
 
     final tokenHandlePtr = calloc<HANDLE>();
-    final elevationPtr = calloc<TOKEN_ELEVATION>();
+    final elevationPtr = calloc<_TokenElevation>();
     final returnLengthPtr = calloc<DWORD>();
 
     try {
@@ -27,13 +34,13 @@ class Win32PrivilegeService {
       try {
         final success = GetTokenInformation(
           tokenHandle,
-          TOKEN_INFORMATION_CLASS.TokenElevation,
+          _tokenElevationInfoClass,
           elevationPtr,
-          sizeOf<TOKEN_ELEVATION>(),
+          sizeOf<_TokenElevation>(),
           returnLengthPtr,
         );
         if (success == 0) return false;
-        return elevationPtr.ref.TokenIsElevated != 0;
+        return elevationPtr.ref.tokenIsElevated != 0;
       } finally {
         CloseHandle(tokenHandle);
       }
