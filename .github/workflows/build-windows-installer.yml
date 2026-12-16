@@ -71,8 +71,10 @@ jobs:
           echo "app_version=$ver" >> $env:GITHUB_OUTPUT
           Write-Host "Resolved SysPulse Version: $ver"
 
-      - name: Install Dependencies
-        run: flutter pub get
+      - name: Install Dependencies & Generate Custom App Icon
+        run: |
+          flutter pub get
+          dart run tool/generate_app_icon.dart
 
       - name: Run Static Analysis
         run: flutter analyze --no-fatal-infos
@@ -92,7 +94,6 @@ jobs:
 
           Write-Host "Located Flutter Windows Release directory: $releaseDir"
 
-          # Bundle MSVC runtime DLLs so SysPulse runs on clean Windows 10/11 installs
           $vcRedistDirs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -ErrorAction SilentlyContinue
           if ($vcRedistDirs) {
             $latestCrt = $vcRedistDirs | Sort-Object FullName -Descending | Select-Object -First 1
