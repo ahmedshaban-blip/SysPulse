@@ -48,13 +48,16 @@ class SysPulseIconBuilder {
     return out.toBytes();
   }
 
-  /// Renders a 32-bit BGRA DIB (BITMAPINFOHEADER + pixel data + AND mask)
+  /// Renders a 32-bit BGRA DIB (BITMAPINFOHEADER + pixel data + 1-bit AND mask)
   /// compatible with all Windows Shell, Explorer, Shortcut, and Tray APIs.
   static Uint8List _renderDibBmpFrame(int size) {
     final pixels = Uint8List(size * size * 4); // BGRA bottom-up
+    final andRowStride = ((size + 31) ~/ 32) * 4;
+    final andMask = Uint8List(andRowStride * size);
+
     final half = size / 2.0;
     final radius = size * 0.22;
-    final borderThickness = math.max(1.5, size * 0.075);
+    final borderThickness = math.max(1.5, size * 0.08);
 
     // Precompute polyline points for the SysPulse heartbeat waveform
     final wavePoints = <math.Point<double>>[
@@ -67,10 +70,10 @@ class SysPulseIconBuilder {
       math.Point<double>(size * 0.73, size * 0.48),
       math.Point<double>(size * 0.84, size * 0.48),
     ];
-    final strokeRadius = math.max(1.1, size * 0.048);
+    final strokeRadius = math.max(1.2, size * 0.052);
 
     for (int y = 0; y < size; y++) {
-      // DIB rows are stored bottom-to-top
+      // DIB & AND mask rows are stored bottom-to-top
       final dibRow = size - 1 - y;
       for (int x = 0; x < size; x++) {
         final px = x + 0.5;
@@ -86,13 +89,19 @@ class SysPulseIconBuilder {
             radius;
 
         if (outsideDist > 1.0) {
-          continue; // Fully transparent outside squircle
+          // Mark transparent pixel in 1-bit AND mask
+          andMask[dibRow * andRowStride + (x >> 3)] |= (0x80 >> (x & 7));
+          continue;
         }
 
         final edgeAlpha = (1.0 - outsideDist).clamp(0.0, 1.0);
+        if (edgeAlpha < 0.25) {
+          andMask[dibRow * andRowStride + (x >> 3)] |= (0x80 >> (x & 7));
+        }
+
         final tDiag = ((x + y) / (2.0 * size)).clamp(0.0, 1.0);
 
-        // Default interior fill: #081217 -> #0F1E26 subtle depth
+        // Interior fill: #081217 -> #0F1E26
         int r = _lerpInt(0x08, 0x0F, tDiag);
         int g = _lerpInt(0x12, 0x1E, tDiag);
         int b = _lerpInt(0x17, 0x26, tDiag);
@@ -121,7 +130,6 @@ class SysPulseIconBuilder {
         if (minWaveDist <= strokeRadius + 0.8) {
           final waveMix =
               ((strokeRadius + 0.8 - minWaveDist) / 1.2).clamp(0.0, 1.0);
-          // Crisp emerald-cyan telemetry pulse (#16A37F -> #22D3EE)
           final wr = _lerpInt(0x16, 0x22, tDiag);
           final wg = _lerpInt(0xA3, 0xE6, tDiag);
           final wb = _lerpInt(0x7F, 0xB8, tDiag);
@@ -137,10 +145,6 @@ class SysPulseIconBuilder {
         pixels[idx + 3] = (edgeAlpha * 255).round();
       }
     }
-
-    // 1-bit AND mask (padded to 4-byte boundary per row)
-    final andRowStride = ((size + 31) ~/ 32) * 4;
-    final andMask = Uint8List(andRowStride * size);
 
     final out = BytesBuilder();
     // BITMAPINFOHEADER (40 bytes)

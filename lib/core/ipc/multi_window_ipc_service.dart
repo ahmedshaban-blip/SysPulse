@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 
 /// Synchronizes live telemetry snapshots and cross-window actions across:
 /// - Window 0: Main Full Dashboard
+/// - Native Win32 Floating Screen Widget (`onTelemetryUpdated`)
 /// - Sub-window `tray_popup`: System Tray Quick-Action Popup (360x480)
-/// - Sub-window `floating_overlay`: Always-on-Top Floating Screen Widget
 class MultiWindowIpcService {
   final Set<int> _registeredSubWindowIds = <int>{};
   Map<String, dynamic> _latestTelemetry = <String, dynamic>{};
@@ -17,6 +17,7 @@ class MultiWindowIpcService {
   void Function()? onOpenDashboardRequested;
   void Function()? onToggleOverlayRequested;
   void Function()? onTrayPopupClosed;
+  void Function(Map<String, dynamic> payload)? onTelemetryUpdated;
 
   Map<String, dynamic> get latestTelemetry => _latestTelemetry;
 
@@ -29,7 +30,7 @@ class MultiWindowIpcService {
   }
 
   /// Initializes the main window's method handler to receive commands
-  /// dispatched from the System Tray Popup or Floating Overlay Widget.
+  /// dispatched from the System Tray Popup.
   void initializeMainWindowHandler() {
     if (!Platform.isWindows) return;
     DesktopMultiWindow.setMethodHandler((
@@ -64,10 +65,12 @@ class MultiWindowIpcService {
     });
   }
 
-  /// Broadcasts the latest telemetry payload from the Main Dashboard to all
-  /// active sub-windows (`tray_popup` and `floating_overlay`).
+  /// Broadcasts the latest telemetry payload from the Main Dashboard to
+  /// the native Floating Screen Widget and active sub-windows.
   Future<void> broadcastTelemetry(Map<String, dynamic> payload) async {
     _latestTelemetry = payload;
+    onTelemetryUpdated?.call(payload);
+
     if (!Platform.isWindows || _registeredSubWindowIds.isEmpty) return;
 
     final encoded = jsonEncode(payload);

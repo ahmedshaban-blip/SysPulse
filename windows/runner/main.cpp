@@ -3,7 +3,6 @@
 #include <windows.h>
 
 #include "desktop_multi_window/desktop_multi_window_plugin.h"
-#include "flutter/generated_plugin_registrant.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -53,14 +52,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  // Register plugins on all secondary windows created by desktop_multi_window
-  // (System Tray Quick-Action Popup & Always-on-Top Floating Overlay).
-  DesktopMultiWindowSetWindowCreatedCallback([](void* controller) {
-    auto* flutter_view_controller =
-        reinterpret_cast<flutter::FlutterViewController*>(controller);
-    auto* registry = flutter_view_controller->engine();
-    RegisterPlugins(registry);
-  });
+  // Do NOT re-register main-window singleton plugins (window_manager /
+  // tray_manager) onto secondary engines; desktop_multi_window wires its own
+  // IPC channel automatically.
+  DesktopMultiWindowSetWindowCreatedCallback([](void* /*controller*/) {});
 
   FlutterWindow window(project);
   Win32Window::Point origin(120, 80);
