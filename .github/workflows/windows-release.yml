@@ -9,7 +9,9 @@ name: Windows release
 # person actually edits.
 on:
   push:
-    branches: [main]
+    # Feature branches need this: a workflow file on a non-default branch does
+    # run on pushes to that branch. Only manual dispatch requires it on main.
+    branches: [main, 'instinct/**']
   workflow_dispatch:
 
 jobs:
