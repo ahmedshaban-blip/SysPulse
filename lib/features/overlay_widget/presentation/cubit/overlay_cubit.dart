@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/ipc/multi_window_ipc_service.dart';
+import '../../../../core/windows/sub_window_win32_helper.dart';
 import 'overlay_state.dart';
 
 class OverlayCubit extends Cubit<OverlayState> {
@@ -34,6 +35,12 @@ class OverlayCubit extends Cubit<OverlayState> {
     _ipcService.onToggleOverlayRequested = () async {
       await toggleFloatingWidget();
     };
+    _ipcService.onTrayPopupClosed = () {
+      if (state.trayPopupWindowId != null) {
+        _ipcService.unregisterSubWindow(state.trayPopupWindowId!);
+        emit(state.copyWith(clearTrayPopup: true));
+      }
+    };
   }
 
   Future<void> toggleThemeMode() async {
@@ -46,16 +53,28 @@ class OverlayCubit extends Cubit<OverlayState> {
     emit(state.copyWith(activeTab: tab));
   }
 
+  Future<void> hideToSystemTray() async {
+    if (!Platform.isWindows) return;
+    await windowManager.setSkipTaskbar(true);
+    await windowManager.hide();
+  }
+
   Future<void> restoreMainDashboard() async {
     if (!Platform.isWindows) return;
+    await windowManager.setSkipTaskbar(false);
     await windowManager.show();
+    if (await windowManager.isMinimized()) {
+      await windowManager.restore();
+    }
     await windowManager.focus();
   }
 
   Future<void> toggleFloatingWidget() async {
     if (!Platform.isWindows) return;
 
-    if (state.floatingWidgetWindowId != null) {
+    final existingHwnd =
+        SubWindowWin32Helper.findWindowByTitle('SysPulse Overlay');
+    if (state.floatingWidgetWindowId != null && existingHwnd != 0) {
       final id = state.floatingWidgetWindowId!;
       try {
         await WindowController.fromWindowId(id).close();
@@ -63,6 +82,11 @@ class OverlayCubit extends Cubit<OverlayState> {
       _ipcService.unregisterSubWindow(id);
       emit(state.copyWith(clearFloatingWidget: true));
       return;
+    }
+
+    if (state.floatingWidgetWindowId != null) {
+      _ipcService.unregisterSubWindow(state.floatingWidgetWindowId!);
+      emit(state.copyWith(clearFloatingWidget: true));
     }
 
     final controller = await DesktopMultiWindow.createWindow(
@@ -84,7 +108,9 @@ class OverlayCubit extends Cubit<OverlayState> {
   Future<void> toggleTrayPopup() async {
     if (!Platform.isWindows) return;
 
-    if (state.trayPopupWindowId != null) {
+    final existingHwnd =
+        SubWindowWin32Helper.findWindowByTitle('SysPulse Quick Telemetry');
+    if (state.trayPopupWindowId != null && existingHwnd != 0) {
       final id = state.trayPopupWindowId!;
       try {
         await WindowController.fromWindowId(id).close();
@@ -94,6 +120,16 @@ class OverlayCubit extends Cubit<OverlayState> {
       return;
     }
 
+    if (state.trayPopupWindowId != null) {
+      _ipcService.unregisterSubWindow(state.trayPopupWindowId!);
+      emit(state.copyWith(clearTrayPopup: true));
+    }
+
+    final anchor = SubWindowWin32Helper.getTrayAnchorCoords(
+      popupWidth: 360,
+      popupHeight: 480,
+    );
+
     final controller = await DesktopMultiWindow.createWindow(
       jsonEncode(<String, dynamic>{
         'windowType': 'tray_popup',
@@ -102,8 +138,10 @@ class OverlayCubit extends Cubit<OverlayState> {
       }),
     );
 
-    // Anchored near bottom-right taskbar clock
-    await controller.setFrame(const Offset(1120, 480) & const Size(360, 480));
+    await controller.setFrame(
+      Offset(anchor.x.toDouble(), anchor.y.toDouble()) &
+          const Size(360, 480),
+    );
     await controller.setTitle('SysPulse Quick Telemetry');
     await controller.show();
 

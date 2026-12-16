@@ -1,17 +1,19 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/ipc/multi_window_ipc_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/windows/sub_window_win32_helper.dart';
 
 /// Mode B — System Tray Quick-Action Popup (`360x480`).
-/// Borderless, anchored near the taskbar clock, auto-hides on focus loss.
+/// Borderless, anchored near the bottom-right taskbar clock, auto-closes
+/// cleanly when losing foreground focus without interfering with Window 0.
 class TrayPopupWindowApp extends StatefulWidget {
   const TrayPopupWindowApp({
     super.key,
@@ -28,17 +30,22 @@ class TrayPopupWindowApp extends StatefulWidget {
   State<TrayPopupWindowApp> createState() => _TrayPopupWindowAppState();
 }
 
-class _TrayPopupWindowAppState extends State<TrayPopupWindowApp>
-    with WindowListener {
+class _TrayPopupWindowAppState extends State<TrayPopupWindowApp> {
+  static const String _windowTitle = 'SysPulse Quick Telemetry';
+
   late Map<String, dynamic> _telemetry;
   bool _purging = false;
+  int _hwnd = 0;
+  Timer? _focusGuardTimer;
 
   @override
   void initState() {
     super.initState();
     _telemetry = Map<String, dynamic>.of(widget.initialTelemetry);
-    windowManager.addListener(this);
-    _configureWindow();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _configurePopupWindow();
+    });
 
     DesktopMultiWindow.setMethodHandler((
       MethodCall call,
@@ -55,24 +62,41 @@ class _TrayPopupWindowAppState extends State<TrayPopupWindowApp>
     });
   }
 
-  Future<void> _configureWindow() async {
+  void _configurePopupWindow() {
     if (!Platform.isWindows) return;
-    await windowManager.ensureInitialized();
-    await windowManager.setAsFrameless();
-    await windowManager.setSize(const Size(360, 480));
-    await windowManager.setAlwaysOnTop(true);
-    await windowManager.focus();
-  }
+    final anchor = SubWindowWin32Helper.getTrayAnchorCoords(
+      popupWidth: 360,
+      popupHeight: 480,
+    );
+    _hwnd = SubWindowWin32Helper.configureFramelessTopmost(
+      windowTitle: _windowTitle,
+      width: 360,
+      height: 480,
+      x: anchor.x,
+      y: anchor.y,
+    );
 
-  @override
-  void onWindowBlur() {
-    // Auto-hide smoothly when losing window focus
-    WindowController.fromWindowId(widget.windowId).hide();
+    // Grace period of 800ms before watching for click-outside focus loss
+    Future<void>.delayed(const Duration(milliseconds: 800), () {
+      if (!mounted) return;
+      _focusGuardTimer = Timer.periodic(
+        const Duration(milliseconds: 250),
+        (_) async {
+          if (_hwnd != 0 && !SubWindowWin32Helper.isForeground(_hwnd)) {
+            _focusGuardTimer?.cancel();
+            await MultiWindowIpcService.sendToMainWindow('tray_popup_closed');
+            try {
+              await WindowController.fromWindowId(widget.windowId).close();
+            } catch (_) {}
+          }
+        },
+      );
+    });
   }
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
+    _focusGuardTimer?.cancel();
     super.dispose();
   }
 
@@ -102,8 +126,12 @@ class _TrayPopupWindowAppState extends State<TrayPopupWindowApp>
           );
         },
         onOpenDashboard: () async {
+          _focusGuardTimer?.cancel();
           await MultiWindowIpcService.sendToMainWindow('open_dashboard');
-          await WindowController.fromWindowId(widget.windowId).hide();
+          await MultiWindowIpcService.sendToMainWindow('tray_popup_closed');
+          try {
+            await WindowController.fromWindowId(widget.windowId).close();
+          } catch (_) {}
         },
       ),
     );
@@ -222,8 +250,7 @@ class _TrayPopupBody extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final item = topApps[index] as Map<String, dynamic>;
                         final exe = item['executableName'] as String? ?? '';
-                        final display =
-                            item['displayName'] as String? ?? exe;
+                        final display = item['displayName'] as String? ?? exe;
                         final ramMb =
                             (item['ramMb'] as num?)?.toDouble() ?? 0.0;
                         final count =

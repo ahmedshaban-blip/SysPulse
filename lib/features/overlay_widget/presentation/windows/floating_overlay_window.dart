@@ -1,18 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/ipc/multi_window_ipc_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/windows/sub_window_win32_helper.dart';
 
 /// Mode C — Floating Screen Widget (Always-on-Top Overlay).
+/// - Uses direct Win32 `HWND_TOPMOST` + `WS_EX_TOOLWINDOW` APIs so it never
+///   disappears or conflicts with `window_manager` in the main window.
 /// - Compact pill mode (`220x64`) expandable to (`240x160`)
-/// - Draggable, semi-transparent, `setAlwaysOnTop(true)`
+/// - Draggable from anywhere on the pill (`beginNativeDrag`)
 /// - Live RAM % & CPU % micro-bars
 /// - One-click `[Boost/Clean RAM]` button with instant freed-MB feedback toast
 /// - Double-click gesture to restore the Main Dashboard
@@ -34,16 +37,23 @@ class FloatingOverlayWindowApp extends StatefulWidget {
 }
 
 class _FloatingOverlayWindowAppState extends State<FloatingOverlayWindowApp> {
+  static const String _windowTitle = 'SysPulse Overlay';
+
   late Map<String, dynamic> _telemetry;
   bool _isExpanded = false;
   bool _isBoosting = false;
   String? _freedToast;
+  int _hwnd = 0;
+  Timer? _topmostKeepAliveTimer;
 
   @override
   void initState() {
     super.initState();
     _telemetry = Map<String, dynamic>.of(widget.initialTelemetry);
-    _configureOverlayWindow();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _attachWin32Overlay();
+    });
 
     DesktopMultiWindow.setMethodHandler((
       MethodCall call,
@@ -68,20 +78,44 @@ class _FloatingOverlayWindowAppState extends State<FloatingOverlayWindowApp> {
     });
   }
 
-  Future<void> _configureOverlayWindow() async {
+  void _attachWin32Overlay() {
     if (!Platform.isWindows) return;
-    await windowManager.ensureInitialized();
-    await windowManager.setAsFrameless();
-    await windowManager.setAlwaysOnTop(true);
-    await windowManager.setSize(const Size(220, 64));
+    _hwnd = SubWindowWin32Helper.configureFramelessTopmost(
+      windowTitle: _windowTitle,
+      width: 220,
+      height: 64,
+      x: 48,
+      y: 48,
+    );
+
+    _topmostKeepAliveTimer?.cancel();
+    _topmostKeepAliveTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) {
+        if (_hwnd == 0) {
+          _hwnd = SubWindowWin32Helper.configureFramelessTopmost(
+            windowTitle: _windowTitle,
+            width: _isExpanded ? 240 : 220,
+            height: _isExpanded ? 160 : 64,
+          );
+        } else {
+          SubWindowWin32Helper.keepTopmost(_hwnd);
+        }
+      },
+    );
   }
 
-  Future<void> _toggleExpanded() async {
+  void _toggleExpanded() {
     final next = !_isExpanded;
     setState(() => _isExpanded = next);
     if (Platform.isWindows) {
-      await windowManager.setSize(
-        next ? const Size(240, 160) : const Size(220, 64),
+      if (_hwnd == 0) {
+        _hwnd = SubWindowWin32Helper.findWindowByTitle(_windowTitle);
+      }
+      SubWindowWin32Helper.resizeTopmost(
+        _hwnd,
+        next ? 240 : 220,
+        next ? 160 : 64,
       );
     }
   }
@@ -109,6 +143,12 @@ class _FloatingOverlayWindowAppState extends State<FloatingOverlayWindowApp> {
   }
 
   @override
+  void dispose() {
+    _topmostKeepAliveTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -120,6 +160,12 @@ class _FloatingOverlayWindowAppState extends State<FloatingOverlayWindowApp> {
         isExpanded: _isExpanded,
         isBoosting: _isBoosting,
         freedToast: _freedToast,
+        onStartDrag: () {
+          if (_hwnd == 0) {
+            _hwnd = SubWindowWin32Helper.findWindowByTitle(_windowTitle);
+          }
+          SubWindowWin32Helper.beginNativeDrag(_hwnd);
+        },
         onToggleExpanded: _toggleExpanded,
         onBoostRam: _triggerRamBoost,
         onDoubleTapRestore: () =>
@@ -135,6 +181,7 @@ class _FloatingPillSurface extends StatelessWidget {
     required this.isExpanded,
     required this.isBoosting,
     required this.freedToast,
+    required this.onStartDrag,
     required this.onToggleExpanded,
     required this.onBoostRam,
     required this.onDoubleTapRestore,
@@ -144,6 +191,7 @@ class _FloatingPillSurface extends StatelessWidget {
   final bool isExpanded;
   final bool isBoosting;
   final String? freedToast;
+  final VoidCallback onStartDrag;
   final VoidCallback onToggleExpanded;
   final VoidCallback onBoostRam;
   final VoidCallback onDoubleTapRestore;
@@ -157,162 +205,159 @@ class _FloatingPillSurface extends StatelessWidget {
     final topApps = (telemetry['topApps'] as List<dynamic>?) ?? <dynamic>[];
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: tokens.background,
       body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (_) => onStartDrag(),
         onDoubleTap: onDoubleTapRestore,
-        child: DragToMoveArea(
-          child: Container(
-            decoration: BoxDecoration(
-              color: tokens.surface.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: tokens.borderSubtle, width: 1),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    // Live RAM & CPU Micro-bars
-                    Expanded(
-                      child: freedToast != null
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tokens.successSubtle,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                freedToast!,
-                                style: AppTheme.mono(
-                                  context,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: tokens.success,
-                                ),
-                              ),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                _MicroStatBar(
-                                  label: 'RAM',
-                                  percent: ram,
-                                  color: ram > 80
-                                      ? tokens.accent
-                                      : tokens.primary,
-                                ),
-                                const SizedBox(height: 6),
-                                _MicroStatBar(
-                                  label: 'CPU',
-                                  percent: cpu,
-                                  color: cpu > 80
-                                      ? tokens.accent
-                                      : tokens.primary,
-                                ),
-                              ],
+        child: Container(
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            border: Border.all(color: tokens.borderSubtle, width: 1),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  // Live RAM & CPU Micro-bars
+                  Expanded(
+                    child: freedToast != null
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
                             ),
-                    ),
-                    const SizedBox(width: 8),
-                    // One-click Boost/Clean RAM button
-                    Tooltip(
-                      message: 'Boost / Clean RAM Now',
-                      child: InkWell(
-                        onTap: isBoosting ? null : onBoostRam,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: tokens.primary,
-                            borderRadius: BorderRadius.circular(8),
+                            decoration: BoxDecoration(
+                              color: tokens.successSubtle,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              freedToast!,
+                              style: AppTheme.mono(
+                                context,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.success,
+                              ),
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              _MicroStatBar(
+                                label: 'RAM',
+                                percent: ram,
+                                color:
+                                    ram > 80 ? tokens.accent : tokens.primary,
+                              ),
+                              const SizedBox(height: 6),
+                              _MicroStatBar(
+                                label: 'CPU',
+                                percent: cpu,
+                                color:
+                                    cpu > 80 ? tokens.accent : tokens.primary,
+                              ),
+                            ],
                           ),
-                          child: Icon(
-                            Icons.rocket_launch_rounded,
-                            size: 16,
-                            color: tokens.onPrimary,
-                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  // One-click Boost/Clean RAM button
+                  Tooltip(
+                    message: 'Boost / Clean RAM Now',
+                    child: InkWell(
+                      onTap: isBoosting ? null : onBoostRam,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: tokens.primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.rocket_launch_rounded,
+                          size: 16,
+                          color: tokens.onPrimary,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    // Expand/Collapse toggle
-                    InkWell(
-                      onTap: onToggleExpanded,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Icon(
-                          isExpanded
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          size: 16,
-                          color: tokens.textSecondary,
-                        ),
+                  ),
+                  const SizedBox(width: 4),
+                  // Expand/Collapse toggle
+                  InkWell(
+                    onTap: onToggleExpanded,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        isExpanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: 16,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (isExpanded) ...<Widget>[
+                const SizedBox(height: 8),
+                Divider(height: 1, color: tokens.borderSubtle),
+                const SizedBox(height: 6),
+                Row(
+                  children: <Widget>[
+                    Text(
+                      'C: FREE ${cFree.toStringAsFixed(1)} GB',
+                      style: AppTheme.mono(
+                        context,
+                        fontSize: 10,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '2x Click: Open',
+                      style: AppTheme.mono(
+                        context,
+                        fontSize: 9,
+                        color: tokens.primary,
                       ),
                     ),
                   ],
                 ),
-                if (isExpanded) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Divider(height: 1, color: tokens.borderSubtle),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        'C: FREE ${cFree.toStringAsFixed(1)} GB',
-                        style: AppTheme.mono(
-                          context,
-                          fontSize: 10,
-                          color: tokens.textSecondary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '2x Click: Open',
-                        style: AppTheme.mono(
-                          context,
-                          fontSize: 9,
-                          color: tokens.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  ...topApps.take(2).map((raw) {
-                    final item = raw as Map<String, dynamic>;
-                    final name = item['displayName'] as String? ?? '';
-                    final mb = (item['ramMb'] as num?)?.toDouble() ?? 0.0;
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              name,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11),
-                            ),
+                const SizedBox(height: 4),
+                ...topApps.take(2).map((raw) {
+                  final item = raw as Map<String, dynamic>;
+                  final name = item['displayName'] as String? ?? '';
+                  final mb = (item['ramMb'] as num?)?.toDouble() ?? 0.0;
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            name,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11),
                           ),
-                          Text(
-                            '${mb.toStringAsFixed(0)} MB',
-                            style: AppTheme.mono(
-                              context,
-                              fontSize: 10,
-                              color: tokens.textSecondary,
-                            ),
+                        ),
+                        Text(
+                          '${mb.toStringAsFixed(0)} MB',
+                          style: AppTheme.mono(
+                            context,
+                            fontSize: 10,
+                            color: tokens.textSecondary,
                           ),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
+                        ),
+                      ],
+                    ),
+                  );
+                }),
               ],
-            ),
+            ],
           ),
         ),
       ),

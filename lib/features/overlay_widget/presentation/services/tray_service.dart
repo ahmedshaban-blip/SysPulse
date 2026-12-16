@@ -1,15 +1,20 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../../../core/windows/syspulse_icon_builder.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 
 /// Native Windows System Tray controller (`tray_manager`).
+/// - Resolves the `.ico` icon from the bundled Flutter assets directory
+///   (or generates it automatically in temp if missing) so the tray icon
+///   ALWAYS registers with Windows `Shell_NotifyIcon`.
 /// - Left-click toggles the anchored 360x480 System Tray Quick-Action Popup.
-/// - Right-click opens a native context menu for Dashboard, RAM Purge,
-///   Floating Overlay Widget, and full process exit.
+/// - Double-click restores the Main Dashboard window.
+/// - Right-click opens the native context menu.
 class TrayService with TrayListener {
   TrayService({
     required OverlayCubit overlayCubit,
@@ -20,17 +25,35 @@ class TrayService with TrayListener {
   final OverlayCubit _overlayCubit;
   final OptimizerCubit _optimizerCubit;
 
+  Future<String> _resolveTrayIconPath() async {
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    final candidates = <String>[
+      p.join(exeDir, 'data', 'flutter_assets', 'assets', 'icons', 'app_icon.ico'),
+      p.join('assets', 'icons', 'app_icon.ico'),
+      p.join('windows', 'runner', 'resources', 'app_icon.ico'),
+    ];
+
+    for (final candidate in candidates) {
+      final f = File(candidate);
+      if (await f.exists() && await f.length() > 100) {
+        return f.absolute.path;
+      }
+    }
+
+    // Fallback: synthesize multi-resolution Quvlox `.ico` into temp folder
+    final fallbackPath = p.join(
+      Directory.systemTemp.path,
+      'syspulse_quvlox_tray.ico',
+    );
+    return SysPulseIconBuilder.ensureIcoFile(fallbackPath);
+  }
+
   Future<void> initialize() async {
     if (!Platform.isWindows) return;
     trayManager.addListener(this);
 
-    final iconPath = File('windows/runner/resources/app_icon.ico').existsSync()
-        ? 'windows/runner/resources/app_icon.ico'
-        : 'assets/icons/app_icon.ico';
-
-    if (File(iconPath).existsSync()) {
-      await trayManager.setIcon(iconPath);
-    }
+    final iconPath = await _resolveTrayIconPath();
+    await trayManager.setIcon(iconPath);
     await trayManager.setToolTip('SysPulse — Quvlox Core Telemetry');
 
     await trayManager.setContextMenu(
@@ -41,12 +64,16 @@ class TrayService with TrayListener {
             label: 'Open SysPulse Dashboard',
           ),
           MenuItem(
+            key: 'quick_popup',
+            label: 'Quick Action Popup',
+          ),
+          MenuItem(
             key: 'purge_ram',
             label: 'Purge RAM Now',
           ),
           MenuItem(
             key: 'toggle_overlay',
-            label: 'Toggle Floating Widget',
+            label: 'Toggle Floating Screen Widget',
           ),
           MenuItem.separator(),
           MenuItem(
@@ -74,6 +101,11 @@ class TrayService with TrayListener {
   }
 
   @override
+  void onTrayIconMouseDoubleClick() {
+    _overlayCubit.restoreMainDashboard();
+  }
+
+  @override
   void onTrayIconRightMouseDown() {
     trayManager.popUpContextMenu();
   }
@@ -83,11 +115,14 @@ class TrayService with TrayListener {
     switch (menuItem.key) {
       case 'open_dashboard':
         _overlayCubit.restoreMainDashboard();
+      case 'quick_popup':
+        _overlayCubit.toggleTrayPopup();
       case 'purge_ram':
         _optimizerCubit.purgeRamNow();
       case 'toggle_overlay':
         _overlayCubit.toggleFloatingWidget();
       case 'exit_app':
+        windowManager.setPreventClose(false);
         windowManager.destroy();
         exit(0);
     }
