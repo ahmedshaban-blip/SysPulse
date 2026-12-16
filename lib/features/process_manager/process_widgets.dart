@@ -10,8 +10,8 @@ import 'process_cubit.dart';
 const double _wProcs = 52;
 const double _wMemory = 88;
 const double _wCpu = 76;
-const double _wState = 96;
-const double _wAction = 92;
+const double _wState = 92;
+const double _wAction = 150;
 const double _gap = 12;
 const double _rowHeight = 44;
 
@@ -65,6 +65,7 @@ class ProcessTable extends StatelessWidget {
                       group: groups[index],
                       last: index == groups.length - 1,
                       isTop: identical(groups[index], state.largestBackground),
+                      isFrozen: state.isFrozen(groups[index].key),
                     ),
                   ),
           ),
@@ -114,11 +115,12 @@ class _HeaderRow extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.group, required this.last, required this.isTop});
+  const _Row({required this.group, required this.last, required this.isTop, required this.isFrozen});
 
   final AppGroup group;
   final bool last;
   final bool isTop;
+  final bool isFrozen;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +155,10 @@ class _Row extends StatelessWidget {
                 if (group.isProtected) ...<Widget>[
                   const SizedBox(width: 6),
                   _Tag(text: 'protected', color: c.textSecondary, background: c.disabledBg),
+                ],
+                if (isFrozen) ...<Widget>[
+                  const SizedBox(width: 6),
+                  _Tag(text: 'frozen', color: c.primary, background: c.surfaceSubtle),
                 ],
                 const SizedBox(width: 8),
                 Expanded(
@@ -209,7 +215,20 @@ class _Row extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: _gap),
-                SizedBox(width: _wAction, child: Align(alignment: Alignment.centerRight, child: KillButton(group: group))),
+                SizedBox(
+                  width: _wAction,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        FreezeButton(group: group, frozen: isFrozen),
+                        const SizedBox(width: 5),
+                        KillButton(group: group),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -263,6 +282,41 @@ bool isLockedGroup(AppGroup group) =>
       pid: group.pids.isEmpty ? 0 : group.pids.first,
       selfPid: 0,
     );
+
+/// Freeze suspends every thread and starts the watchdog. It is not a kill and
+/// it frees nothing, so the control never pretends otherwise.
+class FreezeButton extends StatelessWidget {
+  const FreezeButton({required this.group, required this.frozen, super.key});
+
+  final AppGroup group;
+  final bool frozen;
+
+  @override
+  Widget build(BuildContext context) {
+    final QuvloxColors c = QuvloxScope.of(context);
+    final ProcessCubit cubit = context.read<ProcessCubit>();
+
+    if (isLockedGroup(group)) return const SizedBox.shrink();
+
+    return GestureDetector(
+      onTap: () => frozen ? cubit.unfreeze(group.key) : cubit.freezeGroup(group),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          decoration: BoxDecoration(
+            border: Border.all(color: frozen ? c.primary.withValues(alpha: 0.6) : c.borderSubtle),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            frozen ? 'Unfreeze' : 'Freeze',
+            style: Qt.ui(c, 9.5, weight: FontWeight.w700, color: frozen ? c.primary : c.textPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The only control that may use the terracotta accent.
 class KillButton extends StatelessWidget {
@@ -348,10 +402,58 @@ class ProcessRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxColors c = QuvloxScope.of(context);
+    final ProcessCubit cubit = context.read<ProcessCubit>();
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (state.frozenApps.isNotEmpty) ...<Widget>[
+            _RailCard(
+              title: 'Frozen',
+              trailing: _Count(text: '${state.frozenApps.length}'),
+              children: <Widget>[
+                for (final FrozenApp app in state.frozenApps)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: Qt.ui(c, 10.5, weight: FontWeight.w600)),
+                              Text('${Fmt.gb(app.bytes)} GB held · ${app.pids.length} procs',
+                                  style: Qt.mono(c, 8.5, color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => cubit.unfreeze(app.exePath.toLowerCase()),
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: c.primary.withValues(alpha: 0.6)),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text('Unfreeze', style: Qt.ui(c, 9, weight: FontWeight.w700, color: c.primary)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Divider(height: 14, thickness: 1, color: c.borderSubtle),
+                Text(
+                  'Suspended, not killed. Memory stays held, new copies are blocked, and closing SysPulse resumes them.',
+                  style: Qt.ui(c, 9, color: c.textSecondary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           _RailCard(
             title: 'Kill log',
             trailing: _Count(text: '${state.kills.length}'),
@@ -399,11 +501,9 @@ class ProcessRail extends StatelessWidget {
             trailing: QuvloxGlyph(Glyph.lock, color: c.success, size: 11),
             children: <Widget>[
               Text(
-                '${kProtectedNames.length} names plus everything in C:\\Windows. No control in this build can kill them.',
+                '${kProtectedNames.length} names plus everything in C:\\Windows. Nothing in this build can kill or freeze them.',
                 style: Qt.ui(c, 9.5, color: c.textSecondary),
               ),
-              const SizedBox(height: 6),
-              Text(kProtectedPreview.join('  '), style: Qt.mono(c, 9, color: c.textSecondary)),
             ],
           ),
         ],
@@ -414,8 +514,6 @@ class ProcessRail extends StatelessWidget {
   static String _clock(DateTime at) =>
       '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 }
-
-const List<String> kProtectedPreview = <String>['csrss.exe', 'lsass.exe', 'wininit.exe', 'svchost.exe'];
 
 class _RailCard extends StatelessWidget {
   const _RailCard({required this.title, required this.trailing, required this.children});
