@@ -11,6 +11,7 @@ import '../safety/protected_processes.dart';
 // extension types over int.
 const PROCESS_ACCESS_RIGHTS _queryLimited = PROCESS_ACCESS_RIGHTS(0x1000); // PROCESS_QUERY_LIMITED_INFORMATION
 const PROCESS_ACCESS_RIGHTS _terminateAccess = PROCESS_ACCESS_RIGHTS(0x0001); // PROCESS_TERMINATE
+const PROCESS_ACCESS_RIGHTS _suspendResume = PROCESS_ACCESS_RIGHTS(0x0800); // PROCESS_SUSPEND_RESUME
 const PROCESS_NAME_FORMAT _win32Path = PROCESS_NAME_FORMAT(0); // PROCESS_NAME_WIN32
 
 const int _maxPids = 4096;
@@ -41,8 +42,90 @@ class MachineStats {
   );
 }
 
+/// What happened to a suspend or resume request. [error] is written for a
+/// human: it names the reason Windows gave, rather than saying "failed".
+class FreezeOutcome {
+  const FreezeOutcome({required this.ok, required this.done, required this.error});
+
+  final bool ok;
+  final int done;
+  final String? error;
+
+  static const FreezeOutcome refusedNothing =
+      FreezeOutcome(ok: false, done: 0, error: 'there was nothing to act on');
+}
+
 class ProcessEngine {
   const ProcessEngine._();
+
+  // ntdll, not kernel32: win32 6.4 does not bind these two, and they are the
+  // only supported way to suspend every thread of a process in place.
+  static final int Function(int)? _ntSuspend = _bindNtdll('NtSuspendProcess');
+  static final int Function(int)? _ntResume = _bindNtdll('NtResumeProcess');
+
+  static int Function(int)? _bindNtdll(String name) {
+    try {
+      final DynamicLibrary ntdll = DynamicLibrary.open('ntdll.dll');
+      return ntdll.lookupFunction<Int32 Function(IntPtr), int Function(int)>(name);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Suspends every thread in every pid given. Memory stays held: this is not
+  /// a kill and it frees nothing.
+  static FreezeOutcome suspendProcesses(List<int> pids) => _suspendOrResume(pids, _ntSuspend);
+
+  /// Resumes threads suspended by [suspendProcesses].
+  static FreezeOutcome resumeProcesses(List<int> pids) => _suspendOrResume(pids, _ntResume);
+
+  static FreezeOutcome _suspendOrResume(List<int> pids, int Function(int)? call) {
+    if (call == null) {
+      return const FreezeOutcome(
+        ok: false,
+        done: 0,
+        error: 'ntdll did not expose NtSuspendProcess or NtResumeProcess on this Windows build',
+      );
+    }
+    if (pids.isEmpty) return FreezeOutcome.refusedNothing;
+
+    int done = 0;
+    int denied = 0;
+    int refused = 0;
+    for (final int pid in pids) {
+      final Win32Result<HANDLE> opened = OpenProcess(_suspendResume, false, pid);
+      if (opened.error.isError || opened.value.address == 0) {
+        denied++;
+        continue;
+      }
+      final HANDLE handle = opened.value;
+      final int status = call(handle.address);
+      if (status == 0) {
+        done++;
+      } else {
+        refused++;
+      }
+      CloseHandle(handle);
+    }
+
+    if (done > 0) {
+      return FreezeOutcome(ok: true, done: done, error: null);
+    }
+    if (denied == pids.length) {
+      return FreezeOutcome(
+        ok: false,
+        done: 0,
+        error: 'Windows refused access to ${pids.length == 1 ? 'this process' : 'these processes'}. '
+            'It is running as another user, or elevated, so SysPulse cannot open it with the rights it has.',
+      );
+    }
+    return FreezeOutcome(
+      ok: false,
+      done: 0,
+      error: 'the process refused the call ($refused of ${pids.length} answered with an error). '
+          'It may be protected by the system.',
+    );
+  }
 
   /// Every readable process, sampled in a background isolate so a slow process
   /// cannot drop frames.
