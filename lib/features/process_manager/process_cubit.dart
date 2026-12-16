@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/models/process_group.dart';
+import '../../core/safety/protected_processes.dart';
 import '../../core/windows/process_engine.dart';
 
 enum GroupFilter { all, background, highRam }
@@ -27,6 +28,24 @@ class KillEvent {
   final int killed;
 }
 
+/// An app the user froze. [pids] is what we suspended, so unfreeze can resume
+/// exactly those, and any new pid under the same exe is blocked on sight.
+class FrozenApp {
+  const FrozenApp({
+    required this.name,
+    required this.exePath,
+    required this.pids,
+    required this.bytes,
+    required this.since,
+  });
+
+  final String name;
+  final String exePath;
+  final Set<int> pids;
+  final int bytes;
+  final DateTime since;
+}
+
 class ProcessState {
   const ProcessState({
     required this.groups,
@@ -38,6 +57,7 @@ class ProcessState {
     required this.processCount,
     required this.ticks,
     required this.kills,
+    required this.frozen,
   });
 
   final List<AppGroup> groups;
@@ -50,6 +70,9 @@ class ProcessState {
   final int ticks;
   final List<KillEvent> kills;
 
+  /// Keyed by lowercase exe path, the same key [AppGroup] uses.
+  final Map<String, FrozenApp> frozen;
+
   static const ProcessState initial = ProcessState(
     groups: <AppGroup>[],
     telemetry: Telemetry.empty,
@@ -60,6 +83,7 @@ class ProcessState {
     processCount: 0,
     ticks: 0,
     kills: <KillEvent>[],
+    frozen: <String, FrozenApp>{},
   );
 
   List<AppGroup> get visibleGroups {
@@ -112,6 +136,12 @@ class ProcessState {
 
   bool get memoryPressure => telemetry.ramPercent >= 85;
 
+  bool isFrozen(String key) => frozen.containsKey(key);
+
+  List<FrozenApp> get frozenApps => frozen.values.toList(growable: false);
+
+  int get frozenBytes => frozen.values.fold<int>(0, (int sum, FrozenApp a) => sum + a.bytes);
+
   ProcessState copyWith({
     List<AppGroup>? groups,
     Telemetry? telemetry,
@@ -122,6 +152,7 @@ class ProcessState {
     int? processCount,
     int? ticks,
     List<KillEvent>? kills,
+    Map<String, FrozenApp>? frozen,
   }) =>
       ProcessState(
         groups: groups ?? this.groups,
@@ -133,6 +164,7 @@ class ProcessState {
         processCount: processCount ?? this.processCount,
         ticks: ticks ?? this.ticks,
         kills: kills ?? this.kills,
+        frozen: frozen ?? this.frozen,
       );
 }
 
@@ -169,12 +201,79 @@ class ProcessCubit extends Cubit<ProcessState> {
 
   void setSort(GroupSort value) => emit(state.copyWith(sort: value));
 
+  /// Suspends every process of the app and remembers them. From then on the
+  /// watchdog in [_tick] terminates any new pid under the same exe, so the app
+  /// cannot start itself again.
+  Future<void> freezeGroup(AppGroup group) async {
+    final String? blocked = protectionReason(
+      name: group.name,
+      exePath: group.exePath,
+      pid: group.pids.isEmpty ? 0 : group.pids.first,
+      selfPid: ProcessEngine.selfPid,
+    );
+    if (blocked != null) {
+      emit(state.copyWith(lastAction: '${group.name} is protected ($blocked) and was not frozen'));
+      return;
+    }
+
+    final FreezeOutcome outcome = ProcessEngine.suspendProcesses(group.pids);
+    if (!outcome.ok) {
+      emit(state.copyWith(lastAction: 'Could not freeze ${group.name}: ${outcome.error}'));
+      return;
+    }
+
+    final Map<String, FrozenApp> next = Map<String, FrozenApp>.from(state.frozen);
+    next[group.key] = FrozenApp(
+      name: group.name,
+      exePath: group.exePath,
+      pids: group.pids.toSet(),
+      bytes: group.workingSetBytes,
+      since: DateTime.now(),
+    );
+    emit(state.copyWith(
+      frozen: next,
+      lastAction: 'Froze ${group.name}: ${outcome.done} of ${group.processCount} processes suspended. '
+          'Memory is still held, and new copies are blocked.',
+    ));
+    await _tick();
+  }
+
+  Future<void> unfreeze(String key) async {
+    final FrozenApp? app = state.frozen[key];
+    if (app == null) return;
+
+    final Set<int> targets = <int>{...app.pids};
+    for (final AppGroup g in state.groups) {
+      if (g.key == key) targets.addAll(g.pids);
+    }
+    final FreezeOutcome outcome = ProcessEngine.resumeProcesses(targets.toList());
+
+    final Map<String, FrozenApp> next = Map<String, FrozenApp>.from(state.frozen)..remove(key);
+    emit(state.copyWith(
+      frozen: next,
+      lastAction: outcome.ok
+          ? 'Unfroze ${app.name}: ${outcome.done} processes resumed'
+          : 'Could not resume ${app.name}: ${outcome.error}',
+    ));
+    await _tick();
+  }
+
+  /// Resumes everything before the app exits. A suspended process with no
+  /// owner is a trap, so normal exit never leaves one behind.
+  Future<void> shutdown() async {
+    for (final FrozenApp app in state.frozen.values) {
+      ProcessEngine.resumeProcesses(app.pids.toList());
+    }
+    exit(0);
+  }
+
   Future<void> killGroup(AppGroup group) async {
     if (group.isProtected) {
       emit(state.copyWith(lastAction: '${group.name} is protected and was not touched'));
       return;
     }
     final int killed = ProcessEngine.killProcesses(group.pids);
+    final Map<String, FrozenApp> stillFrozen = Map<String, FrozenApp>.from(state.frozen)..remove(group.key);
     final List<KillEvent> log = <KillEvent>[
       KillEvent(
         at: DateTime.now(),
@@ -188,6 +287,7 @@ class ProcessCubit extends Cubit<ProcessState> {
 
     emit(state.copyWith(
       kills: log,
+      frozen: stillFrozen,
       lastAction: killed == group.processCount
           ? 'Killed ${group.name}: $killed of ${group.processCount} processes'
           : 'Killed $killed of ${group.processCount} processes in ${group.name}. The rest refused to die.',
@@ -225,6 +325,26 @@ class ProcessCubit extends Cubit<ProcessState> {
         }
       }
 
+      // Watchdog: any new pid under a frozen exe is terminated on sight, so a
+      // frozen app cannot relaunch itself. One second granularity, by design.
+      int blockedInstances = 0;
+      for (final FrozenApp app in state.frozen.values) {
+        AppGroup? live;
+        for (final AppGroup g in groups) {
+          if (g.key == app.exePath.toLowerCase()) {
+            live = g;
+            break;
+          }
+        }
+        if (live == null) continue;
+        final List<int> fresh = <int>[];
+        for (final int pid in live.pids) {
+          if (!app.pids.contains(pid)) fresh.add(pid);
+        }
+        if (fresh.isEmpty) continue;
+        blockedInstances += ProcessEngine.killProcesses(fresh);
+      }
+
       final double ramPercent =
           stats.ramTotalBytes == 0 ? 0 : stats.ramUsedBytes / stats.ramTotalBytes * 100;
       _cpuHistory.add(stats.cpuPercent);
@@ -236,6 +356,9 @@ class ProcessCubit extends Cubit<ProcessState> {
         groups: groups,
         processCount: samples.length,
         ticks: state.ticks + 1,
+        lastAction: blockedInstances > 0
+            ? 'Blocked $blockedInstances new process${blockedInstances == 1 ? '' : 'es'} from frozen apps'
+            : null,
         telemetry: Telemetry(
           cpuPercent: stats.cpuPercent,
           ramUsedBytes: stats.ramUsedBytes,
