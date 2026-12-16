@@ -1,0 +1,43 @@
+name: syspulse
+description: SysPulse - Windows process, memory and disk utility. Phase 1.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Material widgets are a standalone package since Flutter 3.50; the in-SDK
+  # package:flutter/material.dart is deprecated. window_manager 0.7 and every
+  # new project use this instead.
+  material_ui: ^1.14.0
+  flutter_bloc: ^9.1.3
+  # win32 6.x: every call returns Win32Result<T> (value + WIN32_ERROR), not a
+  # raw bool. It carries psapi/user32/kernel32 but no Toolhelp32 and no
+  # SetPriorityClass, so parent maps come from ntdll and priority is not used.
+  win32: ^6.4.0
+  ffi: ^2.2.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # The brand faces (Space Grotesk, Plus Jakarta Sans, JetBrains Mono) are not
+  # committed yet because every file here is uploaded through a browser editor.
+  # Until they are, the theme falls back to Segoe UI and Consolas, which keep
+  # the same metric feel. Drop the TTFs in assets/fonts and uncomment:
+  #
+  # fonts:
+  #   - family: Space Grotesk
+  #     fonts:
+  #       - asset: assets/fonts/SpaceGrotesk[wght].ttf
+  #   - family: Plus Jakarta Sans
+  #     fonts:
+  #       - asset: assets/fonts/PlusJakartaSans[wght].ttf
+  #   - family: JetBrains Mono
+  #     fonts:
+  #       - asset: assets/fonts/JetBrainsMono[wght].ttf
