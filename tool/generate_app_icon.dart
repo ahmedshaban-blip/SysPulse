@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'lib/core/windows/syspulse_icon_builder.dart';
+import 'package:syspulse/core/windows/syspulse_icon_builder.dart';
 
 /// Standalone build-time generator that writes the multi-resolution Quvlox
 /// SysPulse `.ico` icon into both `assets/icons/app_icon.ico` and
