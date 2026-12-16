@@ -10,6 +10,23 @@ enum GroupFilter { all, background, highRam }
 
 enum GroupSort { memory, cpu, name }
 
+/// One kill, kept for the session log in the rail. Real events only.
+class KillEvent {
+  const KillEvent({
+    required this.at,
+    required this.name,
+    required this.processCount,
+    required this.bytes,
+    required this.killed,
+  });
+
+  final DateTime at;
+  final String name;
+  final int processCount;
+  final int bytes;
+  final int killed;
+}
+
 class ProcessState {
   const ProcessState({
     required this.groups,
@@ -20,6 +37,7 @@ class ProcessState {
     required this.lastAction,
     required this.processCount,
     required this.ticks,
+    required this.kills,
   });
 
   final List<AppGroup> groups;
@@ -30,6 +48,7 @@ class ProcessState {
   final String? lastAction;
   final int processCount;
   final int ticks;
+  final List<KillEvent> kills;
 
   static const ProcessState initial = ProcessState(
     groups: <AppGroup>[],
@@ -40,6 +59,7 @@ class ProcessState {
     lastAction: null,
     processCount: 0,
     ticks: 0,
+    kills: <KillEvent>[],
   );
 
   List<AppGroup> get visibleGroups {
@@ -77,6 +97,21 @@ class ProcessState {
 
   int get highRamCount => groups.where((AppGroup g) => g.workingSetBytes >= 500 * 1024 * 1024).length;
 
+  /// The one row the user most likely came here to kill: the biggest app with
+  /// no visible window. Null when everything in the background is protected.
+  AppGroup? get largestBackground {
+    AppGroup? top;
+    for (final AppGroup g in groups) {
+      if (g.hasWindow || g.isProtected) continue;
+      if (top == null || g.workingSetBytes > top.workingSetBytes) top = g;
+    }
+    return top;
+  }
+
+  int get killedBytes => kills.fold<int>(0, (int sum, KillEvent e) => sum + e.bytes);
+
+  bool get memoryPressure => telemetry.ramPercent >= 85;
+
   ProcessState copyWith({
     List<AppGroup>? groups,
     Telemetry? telemetry,
@@ -86,6 +121,7 @@ class ProcessState {
     String? lastAction,
     int? processCount,
     int? ticks,
+    List<KillEvent>? kills,
   }) =>
       ProcessState(
         groups: groups ?? this.groups,
@@ -96,6 +132,7 @@ class ProcessState {
         lastAction: lastAction ?? this.lastAction,
         processCount: processCount ?? this.processCount,
         ticks: ticks ?? this.ticks,
+        kills: kills ?? this.kills,
       );
 }
 
@@ -103,6 +140,7 @@ class ProcessCubit extends Cubit<ProcessState> {
   ProcessCubit() : super(ProcessState.initial);
 
   static const int _historyLength = 60;
+  static const int _logLength = 6;
 
   Timer? _timer;
   bool _busy = false;
@@ -137,7 +175,19 @@ class ProcessCubit extends Cubit<ProcessState> {
       return;
     }
     final int killed = ProcessEngine.killProcesses(group.pids);
+    final List<KillEvent> log = <KillEvent>[
+      KillEvent(
+        at: DateTime.now(),
+        name: group.name,
+        processCount: group.processCount,
+        bytes: group.workingSetBytes,
+        killed: killed,
+      ),
+      ...state.kills,
+    ].take(_logLength).toList();
+
     emit(state.copyWith(
+      kills: log,
       lastAction: killed == group.processCount
           ? 'Killed ${group.name}: $killed of ${group.processCount} processes'
           : 'Killed $killed of ${group.processCount} processes in ${group.name}. The rest refused to die.',
