@@ -97,7 +97,13 @@ class _TitleBar extends StatelessWidget {
             const Spacer(),
             const _WindowButton(glyph: Glyph.minus, onTap: WindowChrome.minimize),
             const _WindowButton(glyph: Glyph.square, onTap: WindowChrome.toggleMaximize),
-            const _WindowButton(glyph: Glyph.close, onTap: WindowChrome.close, danger: true),
+            _WindowButton(
+              glyph: Glyph.close,
+              // Resumes anything frozen before the process dies, so a frozen
+              // app is never left suspended with nothing to resume it.
+              onTap: () => context.read<ProcessCubit>().shutdown(),
+              danger: true,
+            ),
             const SizedBox(width: 6),
           ],
         ),
