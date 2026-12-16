@@ -65,6 +65,25 @@ jobs:
       - name: Build the installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.version.outputs.value }} installer\syspulse.iss'
 
+      # The artifact zip has its own digest, which is not the installer's. This
+      # puts the installer's own name, size and SHA256 in the run summary so it
+      # can be checked against the file he downloads.
+      - name: Record the installer hash
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\*.exe | Select-Object -First 1
+          if (-not $setup) { throw "No installer found in dist" }
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $setup.FullName).Hash
+          $mb = [math]::Round($setup.Length / 1MB, 2)
+          Write-Host "$($setup.Name) - $mb MB - SHA256 $hash"
+          @(
+            "### Installer",
+            "",
+            "- file: ``$($setup.Name)``",
+            "- size: $mb MB ($($setup.Length) bytes)",
+            "- sha256: ``$hash``"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
       # The point of this step: an installer that compiles is not proof that it
       # installs. Install it the way a user would, look for the exe and the
       # Start Menu entry, then uninstall so the runner stays clean.
