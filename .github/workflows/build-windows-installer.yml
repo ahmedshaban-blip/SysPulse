@@ -1,0 +1,156 @@
+name: Build Windows Installer (SysPulse)
+
+on:
+  push:
+    branches:
+      - feat/syspulse-core-architecture
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - feat/syspulse-core-architecture
+      - main
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: "Installer version tag (e.g., 1.0.0)"
+        required: false
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-installer:
+    name: Build Windows x64 Release & Inno Setup Installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Windows CMake Runner (Preserving Custom main.cpp)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "windows\CMakeLists.txt")) {
+            Write-Host "Bootstrapping Flutter Windows runner files while preserving custom main.cpp..."
+            Copy-Item "windows\runner\main.cpp" "$env:TEMP\syspulse_main.cpp" -Force
+            flutter create --platforms=windows --project-name=syspulse .
+            Copy-Item "$env:TEMP\syspulse_main.cpp" "windows\runner\main.cpp" -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path "assets\icons" | Out-Null
+          if ((-not (Test-Path "assets\icons\app_icon.ico")) -and (Test-Path "windows\runner\resources\app_icon.ico")) {
+            Copy-Item "windows\runner\resources\app_icon.ico" "assets\icons\app_icon.ico" -Force
+          }
+
+      - name: Resolve Build Version
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.event.inputs.app_version }}" -ne "") {
+            $ver = "${{ github.event.inputs.app_version }}"
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $pubspec = Get-Content "pubspec.yaml" -Raw
+            if ($pubspec -match "version:\s*([0-9]+\.[0-9]+\.[0-9]+)") {
+              $ver = $Matches[1]
+            } else {
+              $ver = "1.0.0"
+            }
+          }
+          echo "app_version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Resolved SysPulse Version: $ver"
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Run Static Analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Flutter Windows Release (x64)
+        run: flutter build windows --release --build-name=${{ steps.version.outputs.app_version }}
+
+      - name: Stage Release Bundle & Visual C++ Runtime DLLs
+        id: stage
+        shell: pwsh
+        run: |
+          $releaseDir = if (Test-Path "build\windows\x64\runner\Release") {
+            (Resolve-Path "build\windows\x64\runner\Release").Path
+          } else {
+            (Resolve-Path "build\windows\runner\Release").Path
+          }
+
+          Write-Host "Located Flutter Windows Release directory: $releaseDir"
+
+          # Bundle MSVC runtime DLLs so SysPulse runs on clean Windows 10/11 installs
+          $vcRedistDirs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -ErrorAction SilentlyContinue
+          if ($vcRedistDirs) {
+            $latestCrt = $vcRedistDirs | Sort-Object FullName -Descending | Select-Object -First 1
+            Copy-Item "$($latestCrt.FullName)\*.dll" "$releaseDir\" -Force -ErrorAction SilentlyContinue
+            Write-Host "Bundled MSVC runtime DLLs from $($latestCrt.FullName)"
+          }
+
+          echo "release_dir=$releaseDir" >> $env:GITHUB_OUTPUT
+
+      - name: Compile Windows Installer (.exe) via Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Write-Host "Installing Inno Setup 6..."
+            choco install innosetup -y --no-progress
+          }
+
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          $outDir = (Resolve-Path "dist").Path
+
+          & $iscc `
+            "/DMyAppVersion=${{ steps.version.outputs.app_version }}" `
+            "/DReleaseDir=${{ steps.stage.outputs.release_dir }}" `
+            "/DOutputDir=$outDir" `
+            "installer\syspulse_setup.iss"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compiler failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Create Portable Windows ZIP Archive
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.app_version }}"
+          $releaseDir = "${{ steps.stage.outputs.release_dir }}"
+          Compress-Archive -Path "$releaseDir\*" -DestinationPath "dist\SysPulse-Portable-v$ver-win64.zip" -Force
+          Get-ChildItem "dist"
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysPulse-Windows-Installer-v${{ steps.version.outputs.app_version }}
+          path: dist/SysPulse-Setup-v*-win64.exe
+          if-no-files-found: error
+
+      - name: Upload Portable ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysPulse-Windows-Portable-v${{ steps.version.outputs.app_version }}
+          path: dist/SysPulse-Portable-v*-win64.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (on version tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SysPulse-Setup-v*-win64.exe
+            dist/SysPulse-Portable-v*-win64.zip
+          generate_release_notes: true
