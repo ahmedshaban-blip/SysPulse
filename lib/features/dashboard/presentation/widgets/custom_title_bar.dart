@@ -117,14 +117,20 @@ class CustomTitleBar extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(width: 4),
-          // Minimize to System Tray
+          // Dedicated Minimize to System Tray
           _TitleBarActionButton(
             tooltip: 'Minimize to System Tray',
+            icon: Icons.south_east_rounded,
+            onTap: () => context.read<OverlayCubit>().hideToSystemTray(),
+          ),
+          const SizedBox(width: 4),
+          // Minimize to Taskbar
+          _TitleBarActionButton(
+            tooltip: 'Minimize',
             icon: Icons.minimize_rounded,
             onTap: () async {
               if (Platform.isWindows) {
-                await windowManager.hide();
+                await windowManager.minimize();
               }
             },
           ),
@@ -142,16 +148,12 @@ class CustomTitleBar extends StatelessWidget {
               }
             },
           ),
-          // Close (hides to tray by default so background Watchdog keeps running)
+          // Hide to System Tray (keeps Watchdog & Floating Widget active)
           _TitleBarActionButton(
-            tooltip: 'Hide to Tray (Watchdog Active)',
+            tooltip: 'Hide to System Tray (Watchdog Active)',
             icon: Icons.close_rounded,
             isDestructive: true,
-            onTap: () async {
-              if (Platform.isWindows) {
-                await windowManager.hide();
-              }
-            },
+            onTap: () => context.read<OverlayCubit>().hideToSystemTray(),
           ),
           const SizedBox(width: 6),
         ],

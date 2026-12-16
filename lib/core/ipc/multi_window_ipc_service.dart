@@ -16,6 +16,7 @@ class MultiWindowIpcService {
   void Function(String executableName, List<int> pids)? onKillProcessRequested;
   void Function()? onOpenDashboardRequested;
   void Function()? onToggleOverlayRequested;
+  void Function()? onTrayPopupClosed;
 
   Map<String, dynamic> get latestTelemetry => _latestTelemetry;
 
@@ -53,6 +54,9 @@ class MultiWindowIpcService {
           return true;
         case 'toggle_overlay':
           onToggleOverlayRequested?.call();
+          return true;
+        case 'tray_popup_closed':
+          onTrayPopupClosed?.call();
           return true;
         default:
           return null;

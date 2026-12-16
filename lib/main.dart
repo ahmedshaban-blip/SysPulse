@@ -66,6 +66,7 @@ Future<void> main(List<String> args) async {
       titleBarStyle: TitleBarStyle.hidden,
     );
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.setPreventClose(true);
       await windowManager.show();
       await windowManager.focus();
     });
@@ -97,11 +98,12 @@ Future<void> main(List<String> args) async {
       optimizerCubit: optimizerCubit,
       cleanerCubit: cleanerCubit,
       overlayCubit: overlayCubit,
+      trayService: trayService,
     ),
   );
 }
 
-class SysPulseMainApp extends StatelessWidget {
+class SysPulseMainApp extends StatefulWidget {
   const SysPulseMainApp({
     super.key,
     required this.processCubit,
@@ -109,6 +111,7 @@ class SysPulseMainApp extends StatelessWidget {
     required this.optimizerCubit,
     required this.cleanerCubit,
     required this.overlayCubit,
+    required this.trayService,
   });
 
   final ProcessCubit processCubit;
@@ -116,16 +119,47 @@ class SysPulseMainApp extends StatelessWidget {
   final OptimizerCubit optimizerCubit;
   final CleanerCubit cleanerCubit;
   final OverlayCubit overlayCubit;
+  final TrayService trayService;
+
+  @override
+  State<SysPulseMainApp> createState() => _SysPulseMainAppState();
+}
+
+class _SysPulseMainAppState extends State<SysPulseMainApp>
+    with WindowListener {
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isWindows) {
+      windowManager.addListener(this);
+    }
+  }
+
+  @override
+  void onWindowClose() async {
+    // Closing the main window hides SysPulse cleanly to the System Tray
+    // so the background Watchdog and Floating Widget stay active.
+    await widget.overlayCubit.hideToSystemTray();
+  }
+
+  @override
+  void dispose() {
+    if (Platform.isWindows) {
+      windowManager.removeListener(this);
+    }
+    widget.trayService.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: <BlocProvider<dynamic>>[
-        BlocProvider<ProcessCubit>.value(value: processCubit),
-        BlocProvider<BlockerCubit>.value(value: blockerCubit),
-        BlocProvider<OptimizerCubit>.value(value: optimizerCubit),
-        BlocProvider<CleanerCubit>.value(value: cleanerCubit),
-        BlocProvider<OverlayCubit>.value(value: overlayCubit),
+        BlocProvider<ProcessCubit>.value(value: widget.processCubit),
+        BlocProvider<BlockerCubit>.value(value: widget.blockerCubit),
+        BlocProvider<OptimizerCubit>.value(value: widget.optimizerCubit),
+        BlocProvider<CleanerCubit>.value(value: widget.cleanerCubit),
+        BlocProvider<OverlayCubit>.value(value: widget.overlayCubit),
       ],
       child: BlocBuilder<OverlayCubit, overlay.OverlayState>(
         buildWhen: (prev, curr) => prev.themeMode != curr.themeMode,
