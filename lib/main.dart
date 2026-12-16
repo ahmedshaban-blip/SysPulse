@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,45 +14,12 @@ import 'features/overlay_widget/presentation/cubit/overlay_cubit.dart';
 import 'features/overlay_widget/presentation/cubit/overlay_state.dart'
     as overlay;
 import 'features/overlay_widget/presentation/services/tray_service.dart';
-import 'features/overlay_widget/presentation/windows/floating_overlay_window.dart';
-import 'features/overlay_widget/presentation/windows/tray_popup_window.dart';
 import 'features/process_manager/presentation/cubit/process_cubit.dart';
 import 'features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Secondary lightweight surfaces spawned via `desktop_multi_window`
-  if (args.isNotEmpty && args.first == 'multi_window' && args.length >= 3) {
-    final windowId = int.tryParse(args[1]) ?? 1;
-    final payload = jsonDecode(args[2]) as Map<String, dynamic>;
-    final windowType = payload['windowType'] as String? ?? 'tray_popup';
-    final isDarkMode = payload['isDarkMode'] as bool? ?? true;
-    final telemetry =
-        (payload['telemetry'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-
-    if (windowType == 'floating_overlay') {
-      runApp(
-        FloatingOverlayWindowApp(
-          windowId: windowId,
-          initialDarkMode: isDarkMode,
-          initialTelemetry: telemetry,
-        ),
-      );
-      return;
-    }
-
-    runApp(
-      TrayPopupWindowApp(
-        windowId: windowId,
-        initialDarkMode: isDarkMode,
-        initialTelemetry: telemetry,
-      ),
-    );
-    return;
-  }
-
-  // Primary Window (Main Full Dashboard + System Tray + Watchdog Engine)
   await configureDependencies();
 
   if (Platform.isWindows) {
@@ -82,14 +48,22 @@ Future<void> main(List<String> args) async {
   await blockerCubit.initialize();
 
   final cleanerCubit = sl<CleanerCubit>()..refreshDriveStats();
-  final optimizerCubit = sl<OptimizerCubit>()..startTelemetryStream();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
+  final optimizerCubit = sl<OptimizerCubit>()..startTelemetryStream();
 
   final trayService = TrayService(
     overlayCubit: overlayCubit,
     optimizerCubit: optimizerCubit,
   );
   await trayService.initialize();
+
+  // Keep System Tray tooltip synchronized with live CPU/RAM metrics
+  optimizerCubit.stream.listen((optState) {
+    trayService.updateTooltipStats(
+      cpuPercent: optState.cpuPercent,
+      ramPercent: optState.memoryStats.usedPercent,
+    );
+  });
 
   runApp(
     SysPulseMainApp(

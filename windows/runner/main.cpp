@@ -2,60 +2,901 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
-#include "desktop_multi_window/desktop_multi_window_plugin.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
 #include "flutter_window.h"
 #include "utils.h"
 
 namespace {
+
 constexpr wchar_t kSingleInstanceMutexName[] =
     L"Local\\QuvloxSysPulseSingleInstanceMutex";
 constexpr wchar_t kMainWindowTitle[] = L"SysPulse";
+
+constexpr wchar_t kMailboxClassName[] = L"QuvloxSysPulseMailboxClass";
+constexpr wchar_t kMailboxWindowTitle[] = L"QuvloxSysPulseMailbox";
+
+constexpr wchar_t kOverlayClassName[] = L"QuvloxSysPulseOverlayHUDClass";
+constexpr wchar_t kOverlayWindowTitle[] = L"QuvloxSysPulseOverlayHUD";
+
+constexpr wchar_t kPopupClassName[] = L"QuvloxSysPulseTrayPopupClass";
+constexpr wchar_t kPopupWindowTitle[] = L"QuvloxSysPulseTrayPopup";
+
+constexpr ULONG_PTR kCmdUpdateTelemetry = 1;
+constexpr ULONG_PTR kCmdShowOverlay = 2;
+constexpr ULONG_PTR kCmdHideOverlay = 3;
+constexpr ULONG_PTR kCmdShowToast = 4;
+constexpr ULONG_PTR kCmdToggleTrayPopup = 5;
+constexpr ULONG_PTR kCmdHideTrayPopup = 6;
+constexpr ULONG_PTR kCmdRestoreMain = 7;
+constexpr ULONG_PTR kCmdClearMailbox = 8;
+
+constexpr UINT_PTR kTimerOverlayTopmost = 1;
+constexpr UINT_PTR kTimerOverlayToast = 2;
+
+constexpr int kOverlayCompactW = 252;
+constexpr int kOverlayCompactH = 72;
+constexpr int kOverlayExpandedW = 268;
+constexpr int kOverlayExpandedH = 186;
+
+constexpr int kPopupW = 360;
+constexpr int kPopupH = 480;
+
+struct Palette {
+  COLORREF background;
+  COLORREF surface;
+  COLORREF surface_subtle;
+  COLORREF border_subtle;
+  COLORREF primary;
+  COLORREF on_primary;
+  COLORREF accent;
+  COLORREF on_accent;
+  COLORREF text_primary;
+  COLORREF text_secondary;
+  COLORREF success;
+  COLORREF success_subtle;
+};
+
+constexpr COLORREF RgbHex(int hex) {
+  return RGB((hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF);
+}
+
+// Quvlox Core Telemetry (Palette 01)
+constexpr Palette kDarkPalette = {
+    RgbHex(0x081217),  // background
+    RgbHex(0x0F1E26),  // surface
+    RgbHex(0x142630),  // surface_subtle
+    RgbHex(0x1E3540),  // border_subtle
+    RgbHex(0x16A37F),  // primary
+    RgbHex(0x081217),  // on_primary
+    RgbHex(0xF07156),  // accent
+    RgbHex(0x081217),  // on_accent
+    RgbHex(0xF1F5F9),  // text_primary
+    RgbHex(0x94A3B8),  // text_secondary
+    RgbHex(0x22C55E),  // success
+    RgbHex(0x143326),  // success_subtle
+};
+
+constexpr Palette kLightPalette = {
+    RgbHex(0xF8FAFC),  // background
+    RgbHex(0xE6F4F1),  // surface
+    RgbHex(0xFFFFFF),  // surface_subtle
+    RgbHex(0xD1E5E0),  // border_subtle
+    RgbHex(0x0F4C5C),  // primary
+    RgbHex(0xFFFFFF),  // on_primary
+    RgbHex(0xE85D3F),  // accent
+    RgbHex(0xFFFFFF),  // on_accent
+    RgbHex(0x0F172A),  // text_primary
+    RgbHex(0x475569),  // text_secondary
+    RgbHex(0x15803D),  // success
+    RgbHex(0xDCFCE7),  // success_subtle
+};
+
+struct TopAppEntry {
+  std::wstring display_name;
+  std::wstring exe_name;
+  double ram_mb = 0.0;
+  int instance_count = 1;
+  std::wstring pids_csv;
+};
+
+struct TelemetryState {
+  bool is_dark = true;
+  double cpu_percent = 0.0;
+  double ram_percent = 0.0;
+  double ram_used_gb = 0.0;
+  double ram_total_gb = 0.0;
+  double c_free_gb = 0.0;
+  std::vector<TopAppEntry> top_apps;
+  bool overlay_expanded = false;
+  bool overlay_positioned = false;
+  bool is_purging = false;
+  std::wstring toast_text;
+  ULONGLONG popup_shown_tick = 0;
+};
+
+HWND g_main_hwnd = nullptr;
+HWND g_mailbox_hwnd = nullptr;
+HWND g_overlay_hwnd = nullptr;
+HWND g_popup_hwnd = nullptr;
+TelemetryState g_state;
+std::wstring g_pending_actions;
+
+std::wstring Utf8ToWide(const char* data, size_t len) {
+  if (data == nullptr || len == 0) return L"";
+  const int needed = ::MultiByteToWideChar(
+      CP_UTF8, 0, data, static_cast<int>(len), nullptr, 0);
+  if (needed <= 0) return L"";
+  std::wstring out(static_cast<size_t>(needed), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, 0, data, static_cast<int>(len), out.data(),
+                        needed);
+  return out;
+}
+
+std::vector<std::wstring> SplitWide(const std::wstring& str, wchar_t delim) {
+  std::vector<std::wstring> parts;
+  size_t start = 0;
+  while (start <= str.size()) {
+    const size_t pos = str.find(delim, start);
+    if (pos == std::wstring::npos) {
+      parts.push_back(str.substr(start));
+      break;
+    }
+    parts.push_back(str.substr(start, pos - start));
+    start = pos + 1;
+  }
+  return parts;
+}
+
+double ParseDoubleSafe(const std::wstring& s) {
+  try {
+    return std::stod(s);
+  } catch (...) {
+    return 0.0;
+  }
+}
+
+int ParseIntSafe(const std::wstring& s) {
+  try {
+    return std::stoi(s);
+  } catch (...) {
+    return 0;
+  }
+}
+
+void PushActionToDart(const std::wstring& action_line) {
+  if (!g_pending_actions.empty()) {
+    g_pending_actions += L"\n";
+  }
+  g_pending_actions += action_line;
+  if (g_mailbox_hwnd != nullptr) {
+    ::SetWindowTextW(g_mailbox_hwnd, g_pending_actions.c_str());
+  }
+}
+
+void RestoreMainWindowNative() {
+  HWND target = g_main_hwnd;
+  if (target == nullptr || !::IsWindow(target)) {
+    target = ::FindWindowW(nullptr, kMainWindowTitle);
+  }
+  if (target != nullptr) {
+    ::ShowWindow(target, SW_SHOW);
+    if (::IsIconic(target)) {
+      ::ShowWindow(target, SW_RESTORE);
+    }
+    ::SetForegroundWindow(target);
+  }
+}
+
+void ApplyRoundedRegion(HWND hwnd, int w, int h, int radius) {
+  HRGN rgn = ::CreateRoundRectRgn(0, 0, w + 1, h + 1, radius, radius);
+  if (rgn != nullptr) {
+    // OS takes ownership of rgn when SetWindowRgn succeeds.
+    if (::SetWindowRgn(hwnd, rgn, TRUE) == 0) {
+      ::DeleteObject(rgn);
+    }
+  }
+}
+
+void DrawRoundRectBox(HDC dc, int l, int t, int r, int b, int radius,
+                      COLORREF fill, COLORREF border) {
+  HBRUSH brush = ::CreateSolidBrush(fill);
+  HPEN pen = ::CreatePen(PS_SOLID, 1, border);
+  HGDIOBJ old_brush = ::SelectObject(dc, brush);
+  HGDIOBJ old_pen = ::SelectObject(dc, pen);
+  ::RoundRect(dc, l, t, r, b, radius, radius);
+  ::SelectObject(dc, old_brush);
+  ::SelectObject(dc, old_pen);
+  ::DeleteObject(brush);
+  ::DeleteObject(pen);
+}
+
+void FillSolidRect(HDC dc, int l, int t, int r, int b, COLORREF fill) {
+  HBRUSH brush = ::CreateSolidBrush(fill);
+  RECT rc = {l, t, r, b};
+  ::FillRect(dc, &rc, brush);
+  ::DeleteObject(brush);
+}
+
+HFONT CreateUiFont(const wchar_t* face, int height_px, int weight) {
+  return ::CreateFontW(-height_px, 0, 0, 0, weight, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
+}
+
+void DrawStyledText(HDC dc, const std::wstring& text, int l, int t, int r,
+                    int b, HFONT font, COLORREF color, UINT flags) {
+  HGDIOBJ old_font = ::SelectObject(dc, font);
+  ::SetTextColor(dc, color);
+  RECT rc = {l, t, r, b};
+  ::DrawTextW(dc, text.c_str(), -1, &rc, flags);
+  ::SelectObject(dc, old_font);
+}
+
+std::wstring FormatFixed1(double value) {
+  wchar_t buf[64];
+  swprintf_s(buf, L"%.1f", value);
+  return std::wstring(buf);
+}
+
+std::wstring FormatFixed0(double value) {
+  wchar_t buf[64];
+  swprintf_s(buf, L"%.0f", value);
+  return std::wstring(buf);
+}
+
+// ---------------------------------------------------------------------------
+// Mode C: Always-on-Top Floating Screen Widget (Native Win32 HUD)
+// ---------------------------------------------------------------------------
+
+int OverlayWidth() {
+  return g_state.overlay_expanded ? kOverlayExpandedW : kOverlayCompactW;
+}
+
+int OverlayHeight() {
+  return g_state.overlay_expanded ? kOverlayExpandedH : kOverlayCompactH;
+}
+
+bool PointInRectCoords(int x, int y, int l, int t, int r, int b) {
+  return x >= l && x <= r && y >= t && y <= b;
+}
+
+void PaintOverlayHud(HWND hwnd) {
+  PAINTSTRUCT ps;
+  HDC hdc = ::BeginPaint(hwnd, &ps);
+  RECT rc;
+  ::GetClientRect(hwnd, &rc);
+  const int w = rc.right - rc.left;
+  const int h = rc.bottom - rc.top;
+
+  HDC mem_dc = ::CreateCompatibleDC(hdc);
+  HBITMAP mem_bmp = ::CreateCompatibleBitmap(hdc, w, h);
+  HGDIOBJ old_bmp = ::SelectObject(mem_dc, mem_bmp);
+
+  const Palette& pal = g_state.is_dark ? kDarkPalette : kLightPalette;
+  ::SetBkMode(mem_dc, TRANSPARENT);
+
+  // Outer card surface + 1px hairline border
+  DrawRoundRectBox(mem_dc, 0, 0, w, h, 18, pal.surface, pal.border_subtle);
+
+  HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD);
+  HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_SEMIBOLD);
+  HFONT ui_font = CreateUiFont(L"Segoe UI", 12, FW_SEMIBOLD);
+  HFONT boost_font = CreateUiFont(L"Segoe UI Symbol", 15, FW_BOLD);
+
+  const int left_end = w - 78;
+  if (!g_state.toast_text.empty()) {
+    DrawRoundRectBox(mem_dc, 12, 18, left_end, 54, 10, pal.success_subtle,
+                     pal.success);
+    DrawStyledText(mem_dc, g_state.toast_text, 14, 18, left_end - 2, 54,
+                   mono_bold, pal.success,
+                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+  } else {
+    auto draw_bar = [&](const wchar_t* label, double pct, int top_y) {
+      const double clamped = std::clamp(pct, 0.0, 100.0);
+      const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
+
+      DrawStyledText(mem_dc, label, 12, top_y - 2, 44, top_y + 16, mono_bold,
+                     pal.text_secondary, DT_VCENTER | DT_SINGLELINE);
+
+      const int track_l = 46;
+      const int track_r = left_end - 38;
+      const int track_t = top_y + 4;
+      const int track_b = top_y + 11;
+      DrawRoundRectBox(mem_dc, track_l, track_t, track_r, track_b, 4,
+                       pal.surface_subtle, pal.border_subtle);
+
+      const int fill_w =
+          static_cast<int>(std::round((track_r - track_l) * (clamped / 100.0)));
+      if (fill_w > 2) {
+        DrawRoundRectBox(mem_dc, track_l, track_t, track_l + fill_w, track_b, 4,
+                         bar_col, bar_col);
+      }
+
+      DrawStyledText(mem_dc, FormatFixed0(clamped) + L"%", left_end - 36,
+                     top_y - 2, left_end, top_y + 16, mono_bold,
+                     pal.text_primary, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    };
+
+    draw_bar(L"RAM", g_state.ram_percent, 16);
+    draw_bar(L"CPU", g_state.cpu_percent, 42);
+  }
+
+  // Boost / Clean RAM button
+  const int boost_l = w - 70;
+  const int boost_r = w - 34;
+  DrawRoundRectBox(mem_dc, boost_l, 18, boost_r, 54, 10,
+                   g_state.is_purging ? pal.surface_subtle : pal.primary,
+                   pal.primary);
+  DrawStyledText(mem_dc, L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
+                 g_state.is_purging ? pal.primary : pal.on_primary,
+                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+  // Expand / Collapse button
+  DrawStyledText(mem_dc, g_state.overlay_expanded ? L"\u25B2" : L"\u25BC",
+                 w - 30, 18, w - 8, 54, mono_small, pal.text_secondary,
+                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+  if (g_state.overlay_expanded) {
+    FillSolidRect(mem_dc, 12, 72, w - 12, 73, pal.border_subtle);
+
+    DrawStyledText(mem_dc, L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB",
+                   12, 80, w - 92, 98, mono_small, pal.text_secondary,
+                   DT_SINGLELINE | DT_VCENTER);
+
+    // Hide overlay button ("Hide")
+    DrawRoundRectBox(mem_dc, w - 58, 79, w - 12, 99, 6, pal.surface_subtle,
+                     pal.border_subtle);
+    DrawStyledText(mem_dc, L"Hide", w - 58, 79, w - 12, 99, mono_small,
+                   pal.text_secondary, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+    int row_y = 106;
+    const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
+    for (size_t i = 0; i < max_rows; ++i) {
+      const auto& app = g_state.top_apps[i];
+      DrawRoundRectBox(mem_dc, 12, row_y, w - 12, row_y + 28, 8,
+                       pal.surface_subtle, pal.border_subtle);
+      DrawStyledText(mem_dc, app.display_name, 20, row_y, w - 82, row_y + 28,
+                     ui_font, pal.text_primary,
+                     DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+      DrawStyledText(mem_dc, FormatFixed0(app.ram_mb) + L" MB", w - 80, row_y,
+                     w - 18, row_y + 28, mono_small, pal.text_secondary,
+                     DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+      row_y += 34;
+    }
+  }
+
+  ::DeleteObject(mono_bold);
+  ::DeleteObject(mono_small);
+  ::DeleteObject(ui_font);
+  ::DeleteObject(boost_font);
+
+  ::BitBlt(hdc, 0, 0, w, h, mem_dc, 0, 0, SRCCOPY);
+  ::SelectObject(mem_dc, old_bmp);
+  ::DeleteObject(mem_bmp);
+  ::DeleteDC(mem_dc);
+  ::EndPaint(hwnd, &ps);
+}
+
+LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
+                                LPARAM lparam) {
+  switch (msg) {
+    case WM_ERASEBKGND:
+      return 1;
+
+    case WM_NCHITTEST: {
+      POINT pt = {static_cast<short>(LOWORD(lparam)),
+                  static_cast<short>(HIWORD(lparam))};
+      ::ScreenToClient(hwnd, &pt);
+      const int w = OverlayWidth();
+      if (PointInRectCoords(pt.x, pt.y, w - 70, 16, w - 34, 56) ||
+          PointInRectCoords(pt.x, pt.y, w - 30, 16, w - 8, 56) ||
+          (g_state.overlay_expanded &&
+           PointInRectCoords(pt.x, pt.y, w - 58, 79, w - 12, 99))) {
+        return HTCLIENT;
+      }
+      return HTCAPTION;
+    }
+
+    case WM_LBUTTONUP: {
+      const int cx = static_cast<short>(LOWORD(lparam));
+      const int cy = static_cast<short>(HIWORD(lparam));
+      const int w = OverlayWidth();
+      if (PointInRectCoords(cx, cy, w - 70, 16, w - 34, 56)) {
+        if (!g_state.is_purging) {
+          g_state.is_purging = true;
+          g_state.toast_text = L"Purging...";
+          ::InvalidateRect(hwnd, nullptr, FALSE);
+          PushActionToDart(L"PURGE_RAM");
+        }
+        return 0;
+      }
+      if (PointInRectCoords(cx, cy, w - 30, 16, w - 8, 56)) {
+        g_state.overlay_expanded = !g_state.overlay_expanded;
+        const int nw = OverlayWidth();
+        const int nh = OverlayHeight();
+        ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, nw, nh,
+                       SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        ApplyRoundedRegion(hwnd, nw, nh, 18);
+        ::InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+      }
+      if (g_state.overlay_expanded &&
+          PointInRectCoords(cx, cy, w - 58, 79, w - 12, 99)) {
+        ::KillTimer(hwnd, kTimerOverlayTopmost);
+        ::ShowWindow(hwnd, SW_HIDE);
+        PushActionToDart(L"OVERLAY_HIDDEN");
+        return 0;
+      }
+      return 0;
+    }
+
+    case WM_LBUTTONDBLCLK:
+    case WM_NCLBUTTONDBLCLK:
+      RestoreMainWindowNative();
+      PushActionToDart(L"OPEN_DASHBOARD");
+      return 0;
+
+    case WM_TIMER:
+      if (wparam == kTimerOverlayTopmost) {
+        if (::IsWindowVisible(hwnd)) {
+          ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_SHOWWINDOW);
+        }
+      } else if (wparam == kTimerOverlayToast) {
+        ::KillTimer(hwnd, kTimerOverlayToast);
+        g_state.is_purging = false;
+        g_state.toast_text.clear();
+        ::InvalidateRect(hwnd, nullptr, FALSE);
+      }
+      return 0;
+
+    case WM_PAINT:
+      PaintOverlayHud(hwnd);
+      return 0;
+
+    case WM_CLOSE:
+      // Hide only; NEVER destroy or terminate the main process.
+      ::KillTimer(hwnd, kTimerOverlayTopmost);
+      ::ShowWindow(hwnd, SW_HIDE);
+      PushActionToDart(L"OVERLAY_HIDDEN");
+      return 0;
+
+    default:
+      return ::DefWindowProcW(hwnd, msg, wparam, lparam);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mode B: System Tray Quick-Action Popup (360x480 Native Win32 Window)
+// ---------------------------------------------------------------------------
+
+void PaintTrayPopup(HWND hwnd) {
+  PAINTSTRUCT ps;
+  HDC hdc = ::BeginPaint(hwnd, &ps);
+  RECT rc;
+  ::GetClientRect(hwnd, &rc);
+  const int w = rc.right - rc.left;
+  const int h = rc.bottom - rc.top;
+
+  HDC mem_dc = ::CreateCompatibleDC(hdc);
+  HBITMAP mem_bmp = ::CreateCompatibleBitmap(hdc, w, h);
+  HGDIOBJ old_bmp = ::SelectObject(mem_dc, mem_bmp);
+
+  const Palette& pal = g_state.is_dark ? kDarkPalette : kLightPalette;
+  ::SetBkMode(mem_dc, TRANSPARENT);
+
+  DrawRoundRectBox(mem_dc, 0, 0, w, h, 14, pal.background, pal.border_subtle);
+
+  HFONT title_font = CreateUiFont(L"Segoe UI", 16, FW_BOLD);
+  HFONT section_font = CreateUiFont(L"Consolas", 11, FW_BOLD);
+  HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD);
+  HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_NORMAL);
+  HFONT ui_bold = CreateUiFont(L"Segoe UI", 13, FW_SEMIBOLD);
+
+  // Header
+  DrawStyledText(mem_dc, L"SysPulse Quick Control", 16, 14, w - 64, 38,
+                 title_font, pal.text_primary, DT_VCENTER | DT_SINGLELINE);
+  DrawStyledText(mem_dc, L"LIVE", w - 60, 14, w - 16, 38, section_font,
+                 pal.success, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+
+  // Two Gauge Cards: RAM LOAD & CPU LOAD
+  auto draw_gauge = [&](int x, int card_w, const wchar_t* title, double pct,
+                        const std::wstring& detail) {
+    const double clamped = std::clamp(pct, 0.0, 100.0);
+    const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
+    DrawRoundRectBox(mem_dc, x, 46, x + card_w, 120, 10, pal.surface,
+                     pal.border_subtle);
+    DrawStyledText(mem_dc, title, x + 10, 54, x + card_w - 46, 70, section_font,
+                   pal.text_secondary, DT_SINGLELINE);
+    DrawStyledText(mem_dc, FormatFixed0(clamped) + L"%", x + card_w - 48, 52,
+                   x + card_w - 10, 72, mono_bold, pal.text_primary,
+                   DT_RIGHT | DT_SINGLELINE);
+
+    const int bar_l = x + 10;
+    const int bar_r = x + card_w - 10;
+    DrawRoundRectBox(mem_dc, bar_l, 78, bar_r, 86, 4, pal.surface_subtle,
+                     pal.border_subtle);
+    const int fill_w =
+        static_cast<int>(std::round((bar_r - bar_l) * (clamped / 100.0)));
+    if (fill_w > 2) {
+      DrawRoundRectBox(mem_dc, bar_l, 78, bar_l + fill_w, 86, 4, bar_col,
+                       bar_col);
+    }
+
+    DrawStyledText(mem_dc, detail, x + 10, 94, x + card_w - 10, 112, mono_small,
+                   pal.text_secondary, DT_SINGLELINE | DT_END_ELLIPSIS);
+  };
+
+  const int card_w = (w - 42) / 2;
+  draw_gauge(16, card_w, L"RAM LOAD", g_state.ram_percent,
+             FormatFixed1(g_state.ram_used_gb) + L"/" +
+                 FormatFixed1(g_state.ram_total_gb) + L" GB");
+  draw_gauge(16 + card_w + 10, card_w, L"CPU LOAD", g_state.cpu_percent,
+             L"C: " + FormatFixed1(g_state.c_free_gb) + L" GB Free");
+
+  // Top 4 Apps Section
+  DrawStyledText(mem_dc, L"TOP RESOURCE-HEAVY APPS", 16, 134, w - 16, 152,
+                 section_font, pal.text_secondary, DT_SINGLELINE);
+
+  int row_y = 158;
+  const size_t app_count = std::min<size_t>(4, g_state.top_apps.size());
+  if (app_count == 0) {
+    DrawRoundRectBox(mem_dc, 16, row_y, w - 16, row_y + 52, 8,
+                     pal.surface_subtle, pal.border_subtle);
+    DrawStyledText(mem_dc, L"Loading live process telemetry...", 24, row_y,
+                   w - 24, row_y + 52, ui_bold, pal.text_secondary,
+                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+  } else {
+    for (size_t i = 0; i < app_count; ++i) {
+      const auto& app = g_state.top_apps[i];
+      DrawRoundRectBox(mem_dc, 16, row_y, w - 16, row_y + 46, 8,
+                       pal.surface_subtle, pal.border_subtle);
+
+      const std::wstring label = app.display_name + L" (" +
+                                 std::to_wstring(app.instance_count) + L"x)";
+      DrawStyledText(mem_dc, label, 26, row_y + 6, w - 92, row_y + 24, ui_bold,
+                     pal.text_primary, DT_SINGLELINE | DT_END_ELLIPSIS);
+      DrawStyledText(mem_dc, FormatFixed1(app.ram_mb) + L" MB", 26, row_y + 25,
+                     w - 92, row_y + 42, mono_small, pal.text_secondary,
+                     DT_SINGLELINE);
+
+      // [Kill] CTA (Terracotta Coral Accent)
+      DrawRoundRectBox(mem_dc, w - 82, row_y + 9, w - 26, row_y + 37, 6,
+                       pal.accent, pal.accent);
+      DrawStyledText(mem_dc, L"Kill", w - 82, row_y + 9, w - 26, row_y + 37,
+                     ui_bold, pal.on_accent,
+                     DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+      row_y += 52;
+    }
+  }
+
+  // [Purge RAM Now] Primary CTA
+  DrawRoundRectBox(mem_dc, 16, h - 98, w - 16, h - 60, 8, pal.primary,
+                   pal.primary);
+  DrawStyledText(mem_dc,
+                 g_state.is_purging ? L"Purging RAM..." : L"Purge RAM Now", 16,
+                 h - 98, w - 16, h - 60, ui_bold, pal.on_primary,
+                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+  // [Open Full Dashboard] Secondary CTA
+  DrawRoundRectBox(mem_dc, 16, h - 52, w - 16, h - 16, 8, pal.surface,
+                   pal.border_subtle);
+  DrawStyledText(mem_dc, L"Open Full Dashboard", 16, h - 52, w - 16, h - 16,
+                 ui_bold, pal.text_primary,
+                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+  ::DeleteObject(title_font);
+  ::DeleteObject(section_font);
+  ::DeleteObject(mono_bold);
+  ::DeleteObject(mono_small);
+  ::DeleteObject(ui_bold);
+
+  ::BitBlt(hdc, 0, 0, w, h, mem_dc, 0, 0, SRCCOPY);
+  ::SelectObject(mem_dc, old_bmp);
+  ::DeleteObject(mem_bmp);
+  ::DeleteDC(mem_dc);
+  ::EndPaint(hwnd, &ps);
+}
+
+LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
+                                  LPARAM lparam) {
+  switch (msg) {
+    case WM_ERASEBKGND:
+      return 1;
+
+    case WM_ACTIVATE:
+      if (LOWORD(wparam) == WA_INACTIVE) {
+        const ULONGLONG elapsed = ::GetTickCount64() - g_state.popup_shown_tick;
+        if (elapsed > 300) {
+          ::ShowWindow(hwnd, SW_HIDE);
+        }
+      }
+      return 0;
+
+    case WM_LBUTTONUP: {
+      const int cx = static_cast<short>(LOWORD(lparam));
+      const int cy = static_cast<short>(HIWORD(lparam));
+
+      // Check [Kill] buttons on top 4 apps
+      int row_y = 158;
+      const size_t app_count = std::min<size_t>(4, g_state.top_apps.size());
+      for (size_t i = 0; i < app_count; ++i) {
+        if (PointInRectCoords(cx, cy, kPopupW - 82, row_y + 9, kPopupW - 26,
+                              row_y + 37)) {
+          const auto& app = g_state.top_apps[i];
+          PushActionToDart(L"KILL\t" + app.exe_name + L"\t" + app.pids_csv);
+          return 0;
+        }
+        row_y += 52;
+      }
+
+      // Check [Purge RAM Now]
+      if (PointInRectCoords(cx, cy, 16, kPopupH - 98, kPopupW - 16,
+                            kPopupH - 60)) {
+        if (!g_state.is_purging) {
+          g_state.is_purging = true;
+          ::InvalidateRect(hwnd, nullptr, FALSE);
+          PushActionToDart(L"PURGE_RAM");
+        }
+        return 0;
+      }
+
+      // Check [Open Full Dashboard]
+      if (PointInRectCoords(cx, cy, 16, kPopupH - 52, kPopupW - 16,
+                            kPopupH - 16)) {
+        ::ShowWindow(hwnd, SW_HIDE);
+        RestoreMainWindowNative();
+        PushActionToDart(L"OPEN_DASHBOARD");
+        return 0;
+      }
+      return 0;
+    }
+
+    case WM_PAINT:
+      PaintTrayPopup(hwnd);
+      return 0;
+
+    case WM_CLOSE:
+      // Hide only; NEVER destroy or terminate the main process.
+      ::ShowWindow(hwnd, SW_HIDE);
+      return 0;
+
+    default:
+      return ::DefWindowProcW(hwnd, msg, wparam, lparam);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Command Mailbox Window (Receives WM_COPYDATA from Dart Main Isolate)
+// ---------------------------------------------------------------------------
+
+void ParseTelemetryPayload(const std::wstring& payload) {
+  const auto lines = SplitWide(payload, L'\n');
+  if (lines.empty()) return;
+
+  const auto header = SplitWide(lines[0], L'\t');
+  if (header.size() >= 6) {
+    g_state.is_dark = (header[0] == L"1");
+    g_state.cpu_percent = ParseDoubleSafe(header[1]);
+    g_state.ram_percent = ParseDoubleSafe(header[2]);
+    g_state.ram_used_gb = ParseDoubleSafe(header[3]);
+    g_state.ram_total_gb = ParseDoubleSafe(header[4]);
+    g_state.c_free_gb = ParseDoubleSafe(header[5]);
+  }
+
+  g_state.top_apps.clear();
+  for (size_t i = 1; i < lines.size(); ++i) {
+    if (lines[i].empty()) continue;
+    const auto cols = SplitWide(lines[i], L'\t');
+    if (cols.size() < 5) continue;
+    TopAppEntry entry;
+    entry.display_name = cols[0];
+    entry.exe_name = cols[1];
+    entry.ram_mb = ParseDoubleSafe(cols[2]);
+    entry.instance_count = std::max(1, ParseIntSafe(cols[3]));
+    entry.pids_csv = cols[4];
+    g_state.top_apps.push_back(std::move(entry));
+  }
+}
+
+LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
+                                LPARAM lparam) {
+  if (msg == WM_COPYDATA) {
+    const auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (cds == nullptr) return FALSE;
+
+    const std::wstring payload =
+        (cds->lpData != nullptr && cds->cbData > 0)
+            ? Utf8ToWide(reinterpret_cast<const char*>(cds->lpData),
+                         cds->cbData)
+            : L"";
+
+    switch (cds->dwData) {
+      case kCmdUpdateTelemetry:
+        ParseTelemetryPayload(payload);
+        if (g_overlay_hwnd != nullptr && ::IsWindowVisible(g_overlay_hwnd)) {
+          ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+        }
+        if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+          ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
+        }
+        return TRUE;
+
+      case kCmdShowOverlay:
+        if (g_overlay_hwnd != nullptr) {
+          const int ow = OverlayWidth();
+          const int oh = OverlayHeight();
+          if (!g_state.overlay_positioned) {
+            RECT work = {0, 0, 1920, 1080};
+            ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+            const int x = std::max<int>(work.left + 16, work.right - ow - 24);
+            const int y = work.top + 24;
+            ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, x, y, ow, oh,
+                           SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            g_state.overlay_positioned = true;
+          } else {
+            ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, 0, 0, ow, oh,
+                           SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+          }
+          ApplyRoundedRegion(g_overlay_hwnd, ow, oh, 18);
+          ::ShowWindow(g_overlay_hwnd, SW_SHOWNOACTIVATE);
+          ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+          ::SetTimer(g_overlay_hwnd, kTimerOverlayTopmost, 2000, nullptr);
+        }
+        return TRUE;
+
+      case kCmdHideOverlay:
+        if (g_overlay_hwnd != nullptr) {
+          ::KillTimer(g_overlay_hwnd, kTimerOverlayTopmost);
+          ::ShowWindow(g_overlay_hwnd, SW_HIDE);
+        }
+        return TRUE;
+
+      case kCmdShowToast:
+        g_state.is_purging = false;
+        g_state.toast_text = payload;
+        if (g_overlay_hwnd != nullptr) {
+          ::SetTimer(g_overlay_hwnd, kTimerOverlayToast, 2400, nullptr);
+          if (::IsWindowVisible(g_overlay_hwnd)) {
+            ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+          }
+        }
+        if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+          ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
+        }
+        return TRUE;
+
+      case kCmdToggleTrayPopup:
+        if (g_popup_hwnd != nullptr) {
+          if (::IsWindowVisible(g_popup_hwnd)) {
+            ::ShowWindow(g_popup_hwnd, SW_HIDE);
+          } else {
+            RECT work = {0, 0, 1920, 1080};
+            ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+            const int x =
+                std::max<int>(work.left + 12, work.right - kPopupW - 12);
+            const int y =
+                std::max<int>(work.top + 12, work.bottom - kPopupH - 12);
+            g_state.popup_shown_tick = ::GetTickCount64();
+            ::SetWindowPos(g_popup_hwnd, HWND_TOPMOST, x, y, kPopupW, kPopupH,
+                           SWP_SHOWWINDOW);
+            ApplyRoundedRegion(g_popup_hwnd, kPopupW, kPopupH, 14);
+            ::ShowWindow(g_popup_hwnd, SW_SHOW);
+            ::SetForegroundWindow(g_popup_hwnd);
+            ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
+          }
+        }
+        return TRUE;
+
+      case kCmdHideTrayPopup:
+        if (g_popup_hwnd != nullptr) {
+          ::ShowWindow(g_popup_hwnd, SW_HIDE);
+        }
+        return TRUE;
+
+      case kCmdRestoreMain:
+        RestoreMainWindowNative();
+        return TRUE;
+
+      case kCmdClearMailbox:
+        g_pending_actions.clear();
+        ::SetWindowTextW(hwnd, L"");
+        return TRUE;
+
+      default:
+        return FALSE;
+    }
+  }
+  return ::DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+void InitializeNativeSurfaces(HINSTANCE instance) {
+  // 1. Hidden Mailbox Window
+  WNDCLASSEXW mb_wc = {};
+  mb_wc.cbSize = sizeof(WNDCLASSEXW);
+  mb_wc.lpfnWndProc = MailboxWndProc;
+  mb_wc.hInstance = instance;
+  mb_wc.lpszClassName = kMailboxClassName;
+  ::RegisterClassExW(&mb_wc);
+
+  g_mailbox_hwnd = ::CreateWindowExW(
+      0, kMailboxClassName, kMailboxWindowTitle, WS_POPUP, 0, 0, 0, 0, nullptr,
+      nullptr, instance, nullptr);
+
+  // 2. Always-on-Top Floating Screen Widget (Overlay HUD)
+  WNDCLASSEXW ov_wc = {};
+  ov_wc.cbSize = sizeof(WNDCLASSEXW);
+  ov_wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
+  ov_wc.lpfnWndProc = OverlayWndProc;
+  ov_wc.hInstance = instance;
+  ov_wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+  ov_wc.lpszClassName = kOverlayClassName;
+  ::RegisterClassExW(&ov_wc);
+
+  g_overlay_hwnd = ::CreateWindowExW(
+      WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
+      kOverlayClassName, kOverlayWindowTitle, WS_POPUP, 0, 0, kOverlayCompactW,
+      kOverlayCompactH, nullptr, nullptr, instance, nullptr);
+  if (g_overlay_hwnd != nullptr) {
+    ::SetLayeredWindowAttributes(g_overlay_hwnd, 0, 242, LWA_ALPHA);
+  }
+
+  // 3. System Tray Quick-Action Popup (360x480)
+  WNDCLASSEXW pop_wc = {};
+  pop_wc.cbSize = sizeof(WNDCLASSEXW);
+  pop_wc.style = CS_HREDRAW | CS_VREDRAW;
+  pop_wc.lpfnWndProc = TrayPopupWndProc;
+  pop_wc.hInstance = instance;
+  pop_wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+  pop_wc.lpszClassName = kPopupClassName;
+  ::RegisterClassExW(&pop_wc);
+
+  g_popup_hwnd = ::CreateWindowExW(
+      WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kPopupClassName, kPopupWindowTitle,
+      WS_POPUP, 0, 0, kPopupW, kPopupH, nullptr, nullptr, instance, nullptr);
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t* command_line, _In_ int show_command) {
-  // Attach to console when present (e.g., 'flutter run') or create a
-  // new console when running with a debugger.
+  UNREFERENCED_PARAMETER(prev);
+  UNREFERENCED_PARAMETER(command_line);
+  UNREFERENCED_PARAMETER(show_command);
+
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
   }
 
-  // Initialize COM, so that it is available for use in the library and/or
-  // plugins (required by Shell APIs, WMI, and file/tray dialogs).
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  std::vector<std::string> command_line_arguments = GetCommandLineArguments();
-  const bool is_sub_window = !command_line_arguments.empty() &&
-                             command_line_arguments[0] == "multi_window";
-
-  HANDLE single_instance_mutex = nullptr;
-  if (!is_sub_window) {
-    single_instance_mutex =
-        ::CreateMutexW(nullptr, TRUE, kSingleInstanceMutexName);
-    if (single_instance_mutex != nullptr &&
-        ::GetLastError() == ERROR_ALREADY_EXISTS) {
-      HWND existing_window = ::FindWindowW(nullptr, kMainWindowTitle);
-      if (existing_window != nullptr) {
-        if (::IsIconic(existing_window)) {
-          ::ShowWindow(existing_window, SW_RESTORE);
-        } else {
-          ::ShowWindow(existing_window, SW_SHOW);
-        }
-        ::SetForegroundWindow(existing_window);
+  HANDLE single_instance_mutex =
+      ::CreateMutexW(nullptr, TRUE, kSingleInstanceMutexName);
+  if (single_instance_mutex != nullptr &&
+      ::GetLastError() == ERROR_ALREADY_EXISTS) {
+    HWND existing_window = ::FindWindowW(nullptr, kMainWindowTitle);
+    if (existing_window != nullptr) {
+      ::ShowWindow(existing_window, SW_SHOW);
+      if (::IsIconic(existing_window)) {
+        ::ShowWindow(existing_window, SW_RESTORE);
       }
-      ::CloseHandle(single_instance_mutex);
-      ::CoUninitialize();
-      return EXIT_SUCCESS;
+      ::SetForegroundWindow(existing_window);
     }
+    ::CloseHandle(single_instance_mutex);
+    ::CoUninitialize();
+    return EXIT_SUCCESS;
   }
 
   flutter::DartProject project(L"data");
+  std::vector<std::string> command_line_arguments = GetCommandLineArguments();
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
-
-  // Do NOT re-register main-window singleton plugins (window_manager /
-  // tray_manager) onto secondary engines; desktop_multi_window wires its own
-  // IPC channel automatically.
-  DesktopMultiWindowSetWindowCreatedCallback([](void* /*controller*/) {});
 
   FlutterWindow window(project);
   Win32Window::Point origin(120, 80);
@@ -69,11 +910,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   window.SetQuitOnClose(true);
 
+  g_main_hwnd = ::FindWindowW(nullptr, kMainWindowTitle);
+  InitializeNativeSurfaces(instance);
+
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }
+
+  if (g_overlay_hwnd != nullptr) ::DestroyWindow(g_overlay_hwnd);
+  if (g_popup_hwnd != nullptr) ::DestroyWindow(g_popup_hwnd);
+  if (g_mailbox_hwnd != nullptr) ::DestroyWindow(g_mailbox_hwnd);
 
   if (single_instance_mutex != nullptr) {
     ::ReleaseMutex(single_instance_mutex);

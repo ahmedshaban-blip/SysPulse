@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart' hide OverlayState;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,8 +7,8 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/ipc/multi_window_ipc_service.dart';
-import '../../../../core/windows/native_floating_overlay.dart';
-import '../../../../core/windows/sub_window_win32_helper.dart';
+import '../../../../core/windows/native_windows_surfaces_bridge.dart';
+import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import 'overlay_state.dart';
 
@@ -20,6 +18,7 @@ class OverlayCubit extends Cubit<OverlayState> {
     required MultiWindowIpcService ipcService,
   })  : _prefs = prefs,
         _ipcService = ipcService,
+        _bridge = NativeWindowsSurfacesBridge(),
         super(
           OverlayState(
             themeMode: (prefs.getBool('syspulse_dark_mode') ?? true)
@@ -30,31 +29,49 @@ class OverlayCubit extends Cubit<OverlayState> {
 
   final SharedPreferences _prefs;
   final MultiWindowIpcService _ipcService;
-  NativeFloatingOverlayController? _nativeOverlay;
+  final NativeWindowsSurfacesBridge _bridge;
 
   void initializeIpcCallbacks() {
-    _ipcService.onOpenDashboardRequested = () async {
-      await restoreMainDashboard();
+    _bridge.onOpenDashboard = () {
+      restoreMainDashboard();
     };
-    _ipcService.onToggleOverlayRequested = () async {
-      await toggleFloatingWidget();
-    };
-    _ipcService.onTrayPopupClosed = () {
-      if (state.trayPopupWindowId != null) {
-        _ipcService.unregisterSubWindow(state.trayPopupWindowId!);
-        emit(state.copyWith(clearTrayPopup: true));
+    _bridge.onOverlayHidden = () {
+      if (!isClosed) {
+        emit(state.copyWith(clearFloatingWidget: true));
       }
     };
+    _bridge.onPurgeRam = () async {
+      final result = await sl<OptimizerCubit>().purgeRamNow();
+      final freedMb = result?.freedMb ?? 0.0;
+      _bridge.showOverlayToast(
+        freedMb > 0
+            ? '+${freedMb.toStringAsFixed(0)} MB freed'
+            : 'Standby trimmed',
+      );
+    };
+    _bridge.onKillProcess = (exe, pids) {
+      sl<ProcessCubit>().killByExecutableAndPids(exe, pids);
+    };
+    _bridge.startListening();
+
+    _ipcService.onOpenDashboardRequested = restoreMainDashboard;
+    _ipcService.onToggleOverlayRequested = toggleFloatingWidget;
     _ipcService.onTelemetryUpdated = (payload) {
-      _nativeOverlay?.updateTelemetry(payload);
+      _bridge.updateTelemetry(
+        isDarkMode: state.themeMode == ThemeMode.dark,
+        telemetry: payload,
+      );
     };
   }
 
   Future<void> toggleThemeMode() async {
     final nextDark = state.themeMode != ThemeMode.dark;
     await _prefs.setBool('syspulse_dark_mode', nextDark);
-    _nativeOverlay?.updateTheme(isDarkMode: nextDark);
     emit(state.copyWith(themeMode: nextDark ? ThemeMode.dark : ThemeMode.light));
+    _bridge.updateTelemetry(
+      isDarkMode: nextDark,
+      telemetry: _ipcService.latestTelemetry,
+    );
   }
 
   void selectTab(DashboardTab tab) {
@@ -69,97 +86,51 @@ class OverlayCubit extends Cubit<OverlayState> {
 
   Future<void> restoreMainDashboard() async {
     if (!Platform.isWindows) return;
+    _bridge.hideTrayPopup();
     await windowManager.setSkipTaskbar(false);
     await windowManager.show();
     if (await windowManager.isMinimized()) {
       await windowManager.restore();
     }
     await windowManager.focus();
+    _bridge.restoreMainWindowNative();
   }
 
-  /// Launches or closes the pure native Win32 Always-on-Top Floating Screen
-  /// Widget (`NativeFloatingOverlayController`), bypassing `desktop_multi_window`
-  /// so it stays permanently pinned above all windows without vanishing.
+  /// Launches or hides the native Win32 Always-on-Top Floating Screen Widget
+  /// hosted directly on the main UI thread inside `windows/runner/main.cpp`.
   Future<void> toggleFloatingWidget() async {
     if (!Platform.isWindows) return;
 
-    if (_nativeOverlay != null && _nativeOverlay!.isOpen) {
-      await _nativeOverlay!.close();
-      _nativeOverlay = null;
+    if (state.isFloatingWidgetOpen) {
+      _bridge.hideOverlay();
       emit(state.copyWith(clearFloatingWidget: true));
       return;
     }
 
-    _nativeOverlay = NativeFloatingOverlayController(
-      onPurgeRam: () async {
-        final result = await sl<OptimizerCubit>().purgeRamNow();
-        return result?.freedMb ?? 0.0;
-      },
-      onRestoreDashboard: () {
-        restoreMainDashboard();
-      },
-      onClosed: () {
-        if (!isClosed) {
-          emit(state.copyWith(clearFloatingWidget: true));
-        }
-      },
-    );
-
-    await _nativeOverlay!.open(
+    _bridge.updateTelemetry(
       isDarkMode: state.themeMode == ThemeMode.dark,
-      initialTelemetry: _ipcService.latestTelemetry,
+      telemetry: _ipcService.latestTelemetry,
     );
-
-    emit(state.copyWith(floatingWidgetWindowId: 9001));
+    _bridge.showOverlay();
+    emit(state.copyWith(floatingWidgetWindowId: 1));
   }
 
+  /// Toggles the native Win32 360x480 System Tray Quick-Action Popup anchored
+  /// above the taskbar clock without ever spawning a second Flutter engine.
   Future<void> toggleTrayPopup() async {
     if (!Platform.isWindows) return;
-
-    final existingHwnd =
-        SubWindowWin32Helper.findWindowByTitle('SysPulse Quick Telemetry');
-    if (state.trayPopupWindowId != null && existingHwnd != 0) {
-      final id = state.trayPopupWindowId!;
-      try {
-        await WindowController.fromWindowId(id).close();
-      } catch (_) {}
-      _ipcService.unregisterSubWindow(id);
-      emit(state.copyWith(clearTrayPopup: true));
-      return;
-    }
-
-    if (state.trayPopupWindowId != null) {
-      _ipcService.unregisterSubWindow(state.trayPopupWindowId!);
-      emit(state.copyWith(clearTrayPopup: true));
-    }
-
-    final anchor = SubWindowWin32Helper.getTrayAnchorCoords(
-      popupWidth: 360,
-      popupHeight: 480,
+    _bridge.updateTelemetry(
+      isDarkMode: state.themeMode == ThemeMode.dark,
+      telemetry: _ipcService.latestTelemetry,
     );
-
-    final controller = await DesktopMultiWindow.createWindow(
-      jsonEncode(<String, dynamic>{
-        'windowType': 'tray_popup',
-        'isDarkMode': state.themeMode == ThemeMode.dark,
-        'telemetry': _ipcService.latestTelemetry,
-      }),
-    );
-
-    await controller.setFrame(
-      Offset(anchor.x.toDouble(), anchor.y.toDouble()) &
-          const Size(360, 480),
-    );
-    await controller.setTitle('SysPulse Quick Telemetry');
-    await controller.show();
-
-    _ipcService.registerSubWindow(controller.windowId);
-    emit(state.copyWith(trayPopupWindowId: controller.windowId));
+    _bridge.toggleTrayPopup();
   }
 
   @override
-  Future<void> close() async {
-    await _nativeOverlay?.close();
+  Future<void> close() {
+    _bridge.hideOverlay();
+    _bridge.hideTrayPopup();
+    _bridge.dispose();
     return super.close();
   }
 }

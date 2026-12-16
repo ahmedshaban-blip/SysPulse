@@ -9,11 +9,9 @@ import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 
 /// Native Windows System Tray controller (`tray_manager`).
-/// - Resolves the `.ico` icon from the bundled Flutter assets directory
-///   (or generates it automatically in temp if missing) so the tray icon
-///   ALWAYS registers with Windows `Shell_NotifyIcon`.
-/// - Left-click toggles the anchored 360x480 System Tray Quick-Action Popup.
-/// - Rapid double left-click restores the Main Dashboard window.
+/// - Always keeps the SysPulse icon active in the Windows Notification Area.
+/// - Single left-click toggles the native Win32 360x480 Quick-Action Popup.
+/// - Double left-click restores the Main Dashboard immediately.
 /// - Right-click opens the native context menu.
 class TrayService with TrayListener {
   TrayService({
@@ -29,6 +27,7 @@ class TrayService with TrayListener {
   Future<String> _resolveTrayIconPath() async {
     final exeDir = File(Platform.resolvedExecutable).parent.path;
     final candidates = <String>[
+      p.join(exeDir, 'syspulse_quvlox.ico'),
       p.join(exeDir, 'data', 'flutter_assets', 'assets', 'icons', 'app_icon.ico'),
       p.join('assets', 'icons', 'app_icon.ico'),
       p.join('windows', 'runner', 'resources', 'app_icon.ico'),
@@ -41,7 +40,6 @@ class TrayService with TrayListener {
       }
     }
 
-    // Fallback: synthesize multi-resolution Quvlox `.ico` into temp folder
     final fallbackPath = p.join(
       Directory.systemTemp.path,
       'syspulse_quvlox_tray.ico',
