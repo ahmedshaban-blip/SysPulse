@@ -1,0 +1,16 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Keep the build honest: warnings are errors, style infos are not.
+    unused_import: error
+    unused_local_variable: error
+  exclude:
+    - build/**
+    - windows/**
+
+linter:
+  rules:
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    avoid_print: true
