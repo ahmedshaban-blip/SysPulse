@@ -13,7 +13,7 @@ import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 ///   (or generates it automatically in temp if missing) so the tray icon
 ///   ALWAYS registers with Windows `Shell_NotifyIcon`.
 /// - Left-click toggles the anchored 360x480 System Tray Quick-Action Popup.
-/// - Double-click restores the Main Dashboard window.
+/// - Rapid double left-click restores the Main Dashboard window.
 /// - Right-click opens the native context menu.
 class TrayService with TrayListener {
   TrayService({
@@ -24,6 +24,7 @@ class TrayService with TrayListener {
 
   final OverlayCubit _overlayCubit;
   final OptimizerCubit _optimizerCubit;
+  DateTime? _lastLeftClickAt;
 
   Future<String> _resolveTrayIconPath() async {
     final exeDir = File(Platform.resolvedExecutable).parent.path;
@@ -97,12 +98,16 @@ class TrayService with TrayListener {
 
   @override
   void onTrayIconMouseDown() {
-    _overlayCubit.toggleTrayPopup();
-  }
+    final now = DateTime.now();
+    final prev = _lastLeftClickAt;
+    _lastLeftClickAt = now;
 
-  @override
-  void onTrayIconMouseDoubleClick() {
-    _overlayCubit.restoreMainDashboard();
+    if (prev != null && now.difference(prev).inMilliseconds <= 400) {
+      _overlayCubit.restoreMainDashboard();
+      return;
+    }
+
+    _overlayCubit.toggleTrayPopup();
   }
 
   @override
