@@ -118,7 +118,7 @@ class Win32PowerPlanService {
       final refreshed = await listPowerPlans();
       final match = refreshed.where((p) => p.category == preset).toList();
       if (match.isNotEmpty) {
-        return setActivePowerPlan(match.first.guid);
+        return await setActivePowerPlan(match.first.guid);
       }
     } catch (_) {}
 
