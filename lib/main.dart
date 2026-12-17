@@ -10,12 +10,15 @@ import 'core/theme/app_theme.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
 import 'features/dashboard/presentation/pages/main_dashboard_page.dart';
 import 'features/disk_cleaner/presentation/cubit/cleaner_cubit.dart';
+import 'features/focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import 'features/overlay_widget/presentation/cubit/overlay_cubit.dart';
 import 'features/overlay_widget/presentation/cubit/overlay_state.dart'
     as overlay;
 import 'features/overlay_widget/presentation/services/tray_service.dart';
+import 'features/port_monitor/presentation/cubit/port_monitor_cubit.dart';
 import 'features/process_manager/presentation/cubit/process_cubit.dart';
 import 'features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
+import 'features/services_guard/presentation/cubit/services_guard_cubit.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,8 +28,8 @@ Future<void> main(List<String> args) async {
   if (Platform.isWindows) {
     await windowManager.ensureInitialized();
     const windowOptions = WindowOptions(
-      size: Size(1240, 800),
-      minimumSize: Size(1024, 680),
+      size: Size(1280, 820),
+      minimumSize: Size(1060, 680),
       center: true,
       title: 'SysPulse',
       titleBarStyle: TitleBarStyle.hidden,
@@ -48,6 +51,9 @@ Future<void> main(List<String> args) async {
   await blockerCubit.initialize();
 
   final cleanerCubit = sl<CleanerCubit>()..refreshDriveStats();
+  final portMonitorCubit = sl<PortMonitorCubit>();
+  final focusModeCubit = sl<FocusModeCubit>();
+  final servicesGuardCubit = sl<ServicesGuardCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
   final optimizerCubit = sl<OptimizerCubit>()..startTelemetryStream();
 
@@ -57,7 +63,6 @@ Future<void> main(List<String> args) async {
   );
   await trayService.initialize();
 
-  // Keep System Tray tooltip synchronized with live CPU/RAM metrics
   optimizerCubit.stream.listen((optState) {
     trayService.updateTooltipStats(
       cpuPercent: optState.cpuPercent,
@@ -71,6 +76,9 @@ Future<void> main(List<String> args) async {
       blockerCubit: blockerCubit,
       optimizerCubit: optimizerCubit,
       cleanerCubit: cleanerCubit,
+      portMonitorCubit: portMonitorCubit,
+      focusModeCubit: focusModeCubit,
+      servicesGuardCubit: servicesGuardCubit,
       overlayCubit: overlayCubit,
       trayService: trayService,
     ),
@@ -84,6 +92,9 @@ class SysPulseMainApp extends StatefulWidget {
     required this.blockerCubit,
     required this.optimizerCubit,
     required this.cleanerCubit,
+    required this.portMonitorCubit,
+    required this.focusModeCubit,
+    required this.servicesGuardCubit,
     required this.overlayCubit,
     required this.trayService,
   });
@@ -92,6 +103,9 @@ class SysPulseMainApp extends StatefulWidget {
   final BlockerCubit blockerCubit;
   final OptimizerCubit optimizerCubit;
   final CleanerCubit cleanerCubit;
+  final PortMonitorCubit portMonitorCubit;
+  final FocusModeCubit focusModeCubit;
+  final ServicesGuardCubit servicesGuardCubit;
   final OverlayCubit overlayCubit;
   final TrayService trayService;
 
@@ -111,8 +125,6 @@ class _SysPulseMainAppState extends State<SysPulseMainApp>
 
   @override
   void onWindowClose() async {
-    // Closing the main window hides SysPulse cleanly to the System Tray
-    // so the background Watchdog and Floating Widget stay active.
     await widget.overlayCubit.hideToSystemTray();
   }
 
@@ -133,6 +145,11 @@ class _SysPulseMainAppState extends State<SysPulseMainApp>
         BlocProvider<BlockerCubit>.value(value: widget.blockerCubit),
         BlocProvider<OptimizerCubit>.value(value: widget.optimizerCubit),
         BlocProvider<CleanerCubit>.value(value: widget.cleanerCubit),
+        BlocProvider<PortMonitorCubit>.value(value: widget.portMonitorCubit),
+        BlocProvider<FocusModeCubit>.value(value: widget.focusModeCubit),
+        BlocProvider<ServicesGuardCubit>.value(
+          value: widget.servicesGuardCubit,
+        ),
         BlocProvider<OverlayCubit>.value(value: widget.overlayCubit),
       ],
       child: BlocBuilder<OverlayCubit, overlay.OverlayState>(

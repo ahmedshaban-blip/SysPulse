@@ -4,15 +4,18 @@ import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/windows/syspulse_icon_builder.dart';
+import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
+import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 
 /// Native Windows System Tray controller (`tray_manager`).
 /// - Always keeps the SysPulse icon active in the Windows Notification Area.
 /// - Single left-click toggles the native Win32 360x480 Quick-Action Popup.
 /// - Double left-click restores the Main Dashboard immediately.
-/// - Right-click opens the native context menu.
+/// - Right-click opens the native context menu (including Focus Mode & safe exit).
 class TrayService with TrayListener {
   TrayService({
     required OverlayCubit overlayCubit,
@@ -67,6 +70,10 @@ class TrayService with TrayListener {
             label: 'Quick Action Popup',
           ),
           MenuItem(
+            key: 'toggle_focus',
+            label: 'Toggle Focus & Game Mode',
+          ),
+          MenuItem(
             key: 'purge_ram',
             label: 'Purge RAM Now',
           ),
@@ -77,7 +84,7 @@ class TrayService with TrayListener {
           MenuItem.separator(),
           MenuItem(
             key: 'exit_app',
-            label: 'Exit SysPulse (Stop Watchdog)',
+            label: 'Exit SysPulse (Resume Apps & Stop Watchdog)',
           ),
         ],
       ),
@@ -120,11 +127,15 @@ class TrayService with TrayListener {
         _overlayCubit.restoreMainDashboard();
       case 'quick_popup':
         _overlayCubit.toggleTrayPopup();
+      case 'toggle_focus':
+        sl<FocusModeCubit>().toggleFocusMode();
       case 'purge_ram':
         _optimizerCubit.purgeRamNow();
       case 'toggle_overlay':
         _overlayCubit.toggleFloatingWidget();
       case 'exit_app':
+        // Safety: always resume any suspended apps before terminating SysPulse
+        sl<ProcessCubit>().resumeAllSuspended();
         windowManager.setPreventClose(false);
         windowManager.destroy();
         exit(0);

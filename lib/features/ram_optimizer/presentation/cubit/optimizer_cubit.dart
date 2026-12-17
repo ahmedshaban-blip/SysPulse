@@ -102,7 +102,6 @@ class OptimizerCubit extends Cubit<OptimizerState> {
       highSeconds = 0;
     }
 
-    // Evaluate CPU Spike Auto-Throttle (ProBalance-style)
     List<CpuThrottleLogEntry>? updatedLogs;
     if (state.cpuGuardEnabled) {
       updatedLogs = _evaluateCpuSpikeGuard(processCubit);
@@ -291,12 +290,16 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     final refreshed = await _powerPlanService.listPowerPlans();
     if (isClosed) return;
 
+    final activePlans = refreshed.where((p) => p.isActive).toList();
+    final resolvedName =
+        displayName ?? (activePlans.isNotEmpty ? activePlans.first.name : guid);
+
     emit(
       state.copyWith(
         isSwitchingPowerPlan: false,
         powerPlans: refreshed,
         powerPlanBannerMessage: ok
-            ? 'Power Plan switched to ${displayName ?? refreshed.firstWhere((p) => p.isActive, orElse: () => refreshed.first).name}.'
+            ? 'Power Plan switched to $resolvedName.'
             : 'Could not switch Windows Power Plan.',
       ),
     );
@@ -309,16 +312,15 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     final refreshed = await _powerPlanService.listPowerPlans();
     if (isClosed) return;
 
-    final activeName = refreshed
-        .where((p) => p.isActive)
-        .map((p) => p.name)
-        .firstOrNull;
+    final activePlans = refreshed.where((p) => p.isActive).toList();
+    final activeName =
+        activePlans.isNotEmpty ? activePlans.first.name : preset.name;
     emit(
       state.copyWith(
         isSwitchingPowerPlan: false,
         powerPlans: refreshed,
         powerPlanBannerMessage: ok
-            ? 'Active Power Plan: ${activeName ?? preset.name}.'
+            ? 'Active Power Plan: $activeName.'
             : 'Preset unavailable on this hardware (Modern Standby restriction).',
       ),
     );

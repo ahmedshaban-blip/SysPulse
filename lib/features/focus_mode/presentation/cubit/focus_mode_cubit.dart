@@ -67,11 +67,11 @@ class FocusModeCubit extends Cubit<FocusModeState> {
       if (state.useSuspendMode) {
         ok = processCubit.setSuspendedByName(normalized, suspend: true);
       } else {
-        final match = processCubit.state.allApps
+        final matches = processCubit.state.allApps
             .where((a) => a.executableName.toLowerCase() == normalized)
-            .firstOrNull;
-        if (match != null) {
-          ok = processCubit.applyThrottleToApp(match, useEcoQos: true);
+            .toList();
+        if (matches.isNotEmpty) {
+          ok = processCubit.applyThrottleToApp(matches.first, useEcoQos: true);
         }
       }
       if (ok) affected.add(normalized);
@@ -88,7 +88,8 @@ class FocusModeCubit extends Cubit<FocusModeState> {
     String? prevGuid;
     if (state.switchPowerPlanOnActivate) {
       final plans = await _powerPlanService.listPowerPlans();
-      prevGuid = plans.where((p) => p.isActive).map((p) => p.guid).firstOrNull;
+      final activePlans = plans.where((p) => p.isActive).toList();
+      prevGuid = activePlans.isNotEmpty ? activePlans.first.guid : null;
 
       if (state.targetPowerPlanGuid.isNotEmpty) {
         await _powerPlanService.setActivePowerPlan(state.targetPowerPlanGuid);
@@ -119,17 +120,18 @@ class FocusModeCubit extends Cubit<FocusModeState> {
     emit(state.copyWith(isTransitioning: true, clearStatus: true));
     final processCubit = sl<ProcessCubit>();
     final optimizerCubit = sl<OptimizerCubit>();
+    final restoredCount = state.activeAffectedApps.length;
 
     // 1. Restore suspended or throttled apps
     for (final exe in state.activeAffectedApps) {
       if (state.useSuspendMode) {
         processCubit.setSuspendedByName(exe, suspend: false);
       } else {
-        final match = processCubit.state.allApps
+        final matches = processCubit.state.allApps
             .where((a) => a.executableName.toLowerCase() == exe)
-            .firstOrNull;
-        if (match != null && processCubit.state.isEcoQos(exe)) {
-          await processCubit.toggleEcoQos(match);
+            .toList();
+        if (matches.isNotEmpty && processCubit.state.isEcoQos(exe)) {
+          await processCubit.toggleEcoQos(matches.first);
         }
       }
     }
@@ -149,7 +151,7 @@ class FocusModeCubit extends Cubit<FocusModeState> {
         activeAffectedApps: const <String>[],
         clearPreviousPlan: true,
         statusMessage:
-            'Focus Mode OFF: Restored ${state.activeAffectedApps.length} app(s) and original Power Plan.',
+            'Focus Mode OFF: Restored $restoredCount app(s) and original Power Plan.',
       ),
     );
     _scheduleStatusDismiss();

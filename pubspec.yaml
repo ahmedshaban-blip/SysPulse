@@ -1,10 +1,10 @@
 name: syspulse
 description: >
   SysPulse — High-precision Windows Desktop system telemetry, process tree controller,
-  IFEO app blocker, memory optimizer, and C: drive cleaner built with Flutter Desktop
-  and Quvlox Core Telemetry design tokens.
+  IFEO app blocker, memory optimizer, CPU EcoQoS/Suspend controller, Focus Mode,
+  Port Monitor, Large File Hunter, and Safe Services Guard.
 publish_to: "none"
-version: 1.0.3+4
+version: 1.1.0+5
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
