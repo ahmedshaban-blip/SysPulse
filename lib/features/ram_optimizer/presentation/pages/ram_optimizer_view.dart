@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/windows/win32_power_plan_service.dart';
+import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../cubit/optimizer_cubit.dart';
 import '../cubit/optimizer_state.dart';
 
@@ -17,265 +19,710 @@ class RamOptimizerView extends StatelessWidget {
       builder: (context, state) {
         final mem = state.memoryStats;
 
-        return Column(
-          children: <Widget>[
-            // Top Row: Live RAM & CPU Telemetry Area Charts
-            Expanded(
-              flex: 5,
+        return SingleChildScrollView(
+          child: Column(
+            children: <Widget>[
+              // Row 1: Live RAM & CPU Telemetry Area Charts
+              SizedBox(
+                height: 210,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _TelemetryChartCard(
+                        title: 'Physical Memory Utilization',
+                        headlineValue:
+                            '${mem.usedPercent.toStringAsFixed(1)}%  (${mem.usedGb.toStringAsFixed(2)} / ${mem.totalGb.toStringAsFixed(2)} GB)',
+                        subtitle:
+                            'Available Standby + Free: ${mem.availableGb.toStringAsFixed(2)} GB',
+                        series: state.ramHistory,
+                        strokeColor: tokens.chart1,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _TelemetryChartCard(
+                        title: 'Total CPU Load',
+                        headlineValue:
+                            '${state.cpuPercent.toStringAsFixed(1)}%',
+                        subtitle: 'Real-time kernel + user delta telemetry',
+                        series: state.cpuHistory,
+                        strokeColor: tokens.chart1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Row 2: One-Click EmptyWorkingSet Purge + RAM Auto-Clean Guard
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(
+                      child: _RamPurgeCard(state: state),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _RamAutoCleanCard(state: state),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Row 3: CPU Spike Auto-Throttle (ProBalance) + Windows Power Plan Switcher
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(
+                      flex: 6,
+                      child: _CpuSpikeGuardCard(state: state),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      flex: 5,
+                      child: _PowerPlanSwitcherCard(state: state),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RamPurgeCard extends StatelessWidget {
+  const _RamPurgeCard({required this.state});
+  final OptimizerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.borderSubtle, width: 1),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Win32 Working-Set Memory Purge',
+            style: AppTheme.display(context, fontSize: 15),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Invokes psapi.dll EmptyWorkingSet across non-whitelisted user processes to release bloated standby pages safely.',
+            style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+          ),
+          const Spacer(),
+          const SizedBox(height: 12),
+          if (state.showPurgeBanner && state.lastPurgeResult != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: tokens.successSubtle,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: tokens.success, width: 1),
+              ),
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: _TelemetryChartCard(
-                      title: 'Physical Memory Utilization',
-                      headlineValue:
-                          '${mem.usedPercent.toStringAsFixed(1)}%  (${mem.usedGb.toStringAsFixed(2)} / ${mem.totalGb.toStringAsFixed(2)} GB)',
-                      subtitle:
-                          'Available Standby + Free: ${mem.availableGb.toStringAsFixed(2)} GB',
-                      series: state.ramHistory,
-                      strokeColor: tokens.chart1,
+                    child: Text(
+                      'Reclaimed ${state.lastPurgeResult!.freedMb.toStringAsFixed(1)} MB (${state.lastPurgeResult!.beforeUsedPercent.toStringAsFixed(1)}% -> ${state.lastPurgeResult!.afterUsedPercent.toStringAsFixed(1)}%)',
+                      style: AppTheme.mono(
+                        context,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.success,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _TelemetryChartCard(
-                      title: 'Total CPU Load',
-                      headlineValue: '${state.cpuPercent.toStringAsFixed(1)}%',
-                      subtitle: 'Real-time kernel + user delta telemetry',
-                      series: state.cpuHistory,
-                      strokeColor: tokens.chart1,
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 22, minHeight: 22),
+                    onPressed: () =>
+                        context.read<OptimizerCubit>().dismissPurgeBanner(),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 15,
+                      color: tokens.success,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            // Bottom Row: One-Click EmptyWorkingSet Purge + Auto-Clean Threshold Rule
-            Expanded(
-              flex: 4,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: tokens.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: tokens.borderSubtle,
-                          width: 1,
-                        ),
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Win32 Working-Set Memory Purge',
-                            style: AppTheme.display(context, fontSize: 16),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Invokes psapi.dll EmptyWorkingSet across non-whitelisted user processes to release bloated standby pages safely.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: tokens.textSecondary,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (state.showPurgeBanner &&
-                              state.lastPurgeResult != null)
-                            Container(
-                              width: double.infinity,
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tokens.successSubtle,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: tokens.success,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      'Reclaimed ${state.lastPurgeResult!.freedMb.toStringAsFixed(1)} MB (${state.lastPurgeResult!.beforeUsedPercent.toStringAsFixed(1)}% -> ${state.lastPurgeResult!.afterUsedPercent.toStringAsFixed(1)}%) across ${state.lastPurgeResult!.trimmedProcessCount} processes.',
-                                      style: AppTheme.mono(
-                                        context,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: tokens.success,
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 24,
-                                      minHeight: 24,
-                                    ),
-                                    onPressed: () => context
-                                        .read<OptimizerCubit>()
-                                        .dismissPurgeBanner(),
-                                    icon: Icon(
-                                      Icons.close_rounded,
-                                      size: 16,
-                                      color: tokens.success,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: state.isPurging
-                                  ? null
-                                  : () => context
-                                      .read<OptimizerCubit>()
-                                      .purgeRamNow(),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: tokens.primary,
-                                foregroundColor: tokens.onPrimary,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              icon: const Icon(Icons.bolt_rounded, size: 18),
-                              label: Text(
-                                state.isPurging
-                                    ? 'Trimming Working Sets...'
-                                    : 'Purge RAM Now',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: state.isPurging
+                  ? null
+                  : () => context.read<OptimizerCubit>().purgeRamNow(),
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.primary,
+                foregroundColor: tokens.onPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              icon: const Icon(Icons.bolt_rounded, size: 18),
+              label: Text(
+                state.isPurging ? 'Trimming Working Sets...' : 'Purge RAM Now',
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RamAutoCleanCard extends StatelessWidget {
+  const _RamAutoCleanCard({required this.state});
+  final OptimizerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.borderSubtle, width: 1),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Text(
+                'RAM Auto-Clean Threshold',
+                style: AppTheme.display(context, fontSize: 15),
+              ),
+              const Spacer(),
+              Switch(
+                value: state.autoCleanEnabled,
+                activeThumbColor: tokens.primary,
+                onChanged: (val) =>
+                    context.read<OptimizerCubit>().setAutoCleanEnabled(val),
+              ),
+            ],
+          ),
+          Text(
+            'Auto-purge RAM if usage exceeds ${state.autoCleanThresholdPercent}% for ${state.autoCleanSustainedSeconds}s.',
+            style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Text(
+                'RAM Threshold:',
+                style: TextStyle(fontSize: 12, color: tokens.textPrimary),
+              ),
+              Expanded(
+                child: Slider(
+                  value: state.autoCleanThresholdPercent.toDouble(),
+                  min: 50,
+                  max: 95,
+                  divisions: 9,
+                  activeColor: tokens.primary,
+                  onChanged: (v) => context
+                      .read<OptimizerCubit>()
+                      .setAutoCleanThreshold(v.round()),
+                ),
+              ),
+              Text(
+                '${state.autoCleanThresholdPercent}%',
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: <Widget>[
+              Text(
+                'Sustained:',
+                style: TextStyle(fontSize: 12, color: tokens.textPrimary),
+              ),
+              Expanded(
+                child: Slider(
+                  value: state.autoCleanSustainedSeconds.toDouble(),
+                  min: 5,
+                  max: 60,
+                  divisions: 11,
+                  activeColor: tokens.primary,
+                  onChanged: (v) => context
+                      .read<OptimizerCubit>()
+                      .setAutoCleanSustainedSeconds(v.round()),
+                ),
+              ),
+              Text(
+                '${state.autoCleanSustainedSeconds}s',
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CpuSpikeGuardCard extends StatelessWidget {
+  const _CpuSpikeGuardCard({required this.state});
+  final OptimizerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.borderSubtle, width: 1),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.speed_rounded, size: 17, color: tokens.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'CPU Spike Auto-Throttle (ProBalance)',
+                  style: AppTheme.display(context, fontSize: 15),
+                ),
+              ),
+              Switch(
+                value: state.cpuGuardEnabled,
+                activeThumbColor: tokens.primary,
+                onChanged: (val) =>
+                    context.read<OptimizerCubit>().setCpuGuardEnabled(val),
+              ),
+            ],
+          ),
+          Text(
+            'Automatically lowers CPU priority of apps exceeding ${state.cpuSpikeThresholdPercent}% CPU for more than ${state.cpuSpikeSustainedSeconds}s.',
+            style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Text(
+                'CPU Spike %:',
+                style: TextStyle(fontSize: 12, color: tokens.textPrimary),
+              ),
+              Expanded(
+                child: Slider(
+                  value: state.cpuSpikeThresholdPercent.toDouble(),
+                  min: 15,
+                  max: 80,
+                  divisions: 13,
+                  activeColor: tokens.primary,
+                  onChanged: (v) => context
+                      .read<OptimizerCubit>()
+                      .setCpuSpikeThreshold(v.round()),
+                ),
+              ),
+              Text(
+                '${state.cpuSpikeThresholdPercent}%',
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: <Widget>[
+              Text(
+                'Duration:',
+                style: TextStyle(fontSize: 12, color: tokens.textPrimary),
+              ),
+              Expanded(
+                child: Slider(
+                  value: state.cpuSpikeSustainedSeconds.toDouble(),
+                  min: 5,
+                  max: 60,
+                  divisions: 11,
+                  activeColor: tokens.primary,
+                  onChanged: (v) => context
+                      .read<OptimizerCubit>()
+                      .setCpuSpikeSustainedSeconds(v.round()),
+                ),
+              ),
+              Text(
+                '${state.cpuSpikeSustainedSeconds}s',
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              FilterChip(
+                label: const Text('Background Apps Only'),
+                selected: state.cpuGuardBackgroundOnly,
+                onSelected: (v) => context
+                    .read<OptimizerCubit>()
+                    .setCpuGuardBackgroundOnly(v),
+              ),
+              ChoiceChip(
+                label: const Text('EcoQoS + Idle'),
+                selected: state.cpuGuardUseEcoQos,
+                onSelected: (_) =>
+                    context.read<OptimizerCubit>().setCpuGuardUseEcoQos(true),
+              ),
+              ChoiceChip(
+                label: const Text('Below Normal'),
+                selected: !state.cpuGuardUseEcoQos,
+                onSelected: (_) =>
+                    context.read<OptimizerCubit>().setCpuGuardUseEcoQos(false),
+              ),
+              OutlinedButton(
+                onPressed: () =>
+                    context.read<ProcessCubit>().restoreAllThrottled(),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tokens.primary,
+                  side: BorderSide(color: tokens.borderSubtle, width: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+                child: const Text(
+                  'Restore All Throttled',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            height: 76,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: tokens.surfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: tokens.borderSubtle, width: 1),
+            ),
+            child: state.cpuGuardLogs.isEmpty
+                ? Center(
+                    child: Text(
+                      state.cpuGuardEnabled
+                          ? 'Watching background processes for CPU spikes...'
+                          : 'Enable CPU Spike Guard to auto-throttle runaway apps.',
+                      style: AppTheme.mono(
+                        context,
+                        fontSize: 11,
+                        color: tokens.textSecondary,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: tokens.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: tokens.borderSubtle,
-                          width: 1,
+                  )
+                : ListView.builder(
+                    itemCount: state.cpuGuardLogs.length,
+                    itemBuilder: (context, i) {
+                      final log = state.cpuGuardLogs[i];
+                      final ts =
+                          '${log.timestamp.hour.toString().padLeft(2, '0')}:${log.timestamp.minute.toString().padLeft(2, '0')}:${log.timestamp.second.toString().padLeft(2, '0')}';
+                      return Text(
+                        '[$ts] ${log.executableName} (${log.cpuPercent.toStringAsFixed(1)}% CPU) -> ${log.modeLabel}',
+                        style: AppTheme.mono(
+                          context,
+                          fontSize: 11,
+                          color: tokens.success,
                         ),
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Text(
-                                'Auto-Clean Threshold Guard',
-                                style: AppTheme.display(context, fontSize: 16),
-                              ),
-                              const Spacer(),
-                              Switch(
-                                value: state.autoCleanEnabled,
-                                activeThumbColor: tokens.primary,
-                                onChanged: (val) => context
-                                    .read<OptimizerCubit>()
-                                    .setAutoCleanEnabled(val),
-                              ),
-                            ],
-                          ),
-                          Text(
-                            'Automatically purge RAM when usage exceeds ${state.autoCleanThresholdPercent}% for more than ${state.autoCleanSustainedSeconds} seconds.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: tokens.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: <Widget>[
-                              Text(
-                                'RAM Threshold:',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: tokens.textPrimary,
-                                ),
-                              ),
-                              Expanded(
-                                child: Slider(
-                                  value: state.autoCleanThresholdPercent
-                                      .toDouble(),
-                                  min: 50,
-                                  max: 95,
-                                  divisions: 9,
-                                  activeColor: tokens.primary,
-                                  onChanged: (v) => context
-                                      .read<OptimizerCubit>()
-                                      .setAutoCleanThreshold(v.round()),
-                                ),
-                              ),
-                              Text(
-                                '${state.autoCleanThresholdPercent}%',
-                                style: AppTheme.mono(
-                                  context,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: <Widget>[
-                              Text(
-                                'Sustained Duration:',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: tokens.textPrimary,
-                                ),
-                              ),
-                              Expanded(
-                                child: Slider(
-                                  value: state.autoCleanSustainedSeconds
-                                      .toDouble(),
-                                  min: 5,
-                                  max: 60,
-                                  divisions: 11,
-                                  activeColor: tokens.primary,
-                                  onChanged: (v) => context
-                                      .read<OptimizerCubit>()
-                                      .setAutoCleanSustainedSeconds(v.round()),
-                                ),
-                              ),
-                              Text(
-                                '${state.autoCleanSustainedSeconds}s',
-                                style: AppTheme.mono(
-                                  context,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PowerPlanSwitcherCard extends StatelessWidget {
+  const _PowerPlanSwitcherCard({required this.state});
+  final OptimizerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+    final activePlan = state.activePowerPlan;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.borderSubtle, width: 1),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.power_settings_new_rounded,
+                  size: 17, color: tokens.primary),
+              const SizedBox(width: 8),
+              Text(
+                'Windows Power Plan Switcher',
+                style: AppTheme.display(context, fontSize: 15),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Refresh Windows Power Plans',
+                visualDensity: VisualDensity.compact,
+                onPressed: () =>
+                    context.read<OptimizerCubit>().refreshPowerPlans(),
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+              ),
+            ],
+          ),
+          Text(
+            'Active Scheme: ${activePlan?.name ?? "Detecting..."}',
+            style: AppTheme.mono(
+              context,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: tokens.primary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          // 3 Quick Presets: Quiet / Balanced / High Performance
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _PowerPresetButton(
+                  icon: Icons.eco_outlined,
+                  label: 'Quiet / Cool',
+                  isSelected: activePlan?.category == PowerPlanCategory.quiet,
+                  onTap: state.isSwitchingPowerPlan
+                      ? null
+                      : () => context
+                          .read<OptimizerCubit>()
+                          .activatePowerPreset(PowerPlanCategory.quiet),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PowerPresetButton(
+                  icon: Icons.balance_rounded,
+                  label: 'Balanced',
+                  isSelected:
+                      activePlan?.category == PowerPlanCategory.balanced,
+                  onTap: state.isSwitchingPowerPlan
+                      ? null
+                      : () => context
+                          .read<OptimizerCubit>()
+                          .activatePowerPreset(PowerPlanCategory.balanced),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PowerPresetButton(
+                  icon: Icons.rocket_launch_outlined,
+                  label: 'High Perf',
+                  isSelected: activePlan?.category ==
+                      PowerPlanCategory.highPerformance,
+                  onTap: state.isSwitchingPowerPlan
+                      ? null
+                      : () => context
+                          .read<OptimizerCubit>()
+                          .activatePowerPreset(
+                            PowerPlanCategory.highPerformance,
+                          ),
+                ),
+              ),
+            ],
+          ),
+          if (state.powerPlanBannerMessage != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: tokens.infoSubtle,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: tokens.info, width: 1),
+              ),
+              child: Text(
+                state.powerPlanBannerMessage!,
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 11,
+                  color: tokens.info,
+                ),
               ),
             ),
           ],
-        );
-      },
+          const SizedBox(height: 10),
+          Text(
+            'INSTALLED SCHEMES (${state.powerPlans.length})',
+            style: AppTheme.mono(
+              context,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: tokens.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...state.powerPlans.take(4).map((plan) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: InkWell(
+                onTap: () => context
+                    .read<OptimizerCubit>()
+                    .switchPowerPlan(plan.guid, displayName: plan.name),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: plan.isActive
+                        ? tokens.surfaceElevated
+                        : tokens.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color:
+                          plan.isActive ? tokens.primary : tokens.borderSubtle,
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        plan.isActive
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        size: 14,
+                        color: plan.isActive
+                            ? tokens.primary
+                            : tokens.textSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          plan.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: plan.isActive
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (plan.isActive)
+                        Text(
+                          'ACTIVE',
+                          style: AppTheme.mono(
+                            context,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _PowerPresetButton extends StatelessWidget {
+  const _PowerPresetButton({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? tokens.primary : tokens.surfaceSubtle,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? tokens.primary : tokens.borderSubtle,
+            width: 1,
+          ),
+        ),
+        child: Column(
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? tokens.onPrimary : tokens.textSecondary,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? tokens.onPrimary : tokens.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -305,7 +752,7 @@ class _TelemetryChartCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: tokens.borderSubtle, width: 1),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -317,12 +764,12 @@ class _TelemetryChartCard extends StatelessWidget {
               color: tokens.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             headlineValue,
             style: AppTheme.mono(
               context,
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -330,7 +777,7 @@ class _TelemetryChartCard extends StatelessWidget {
             subtitle,
             style: TextStyle(fontSize: 11, color: tokens.textSecondary),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Expanded(
             child: Container(
               width: double.infinity,
@@ -339,7 +786,7 @@ class _TelemetryChartCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: tokens.borderSubtle, width: 1),
               ),
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(6),
               child: CustomPaint(
                 painter: _QuvloxAreaChartPainter(
                   points: series,

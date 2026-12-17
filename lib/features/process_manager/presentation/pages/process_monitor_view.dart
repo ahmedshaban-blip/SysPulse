@@ -29,11 +29,14 @@ class ProcessMonitorView extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              // Toolbar: Search + Filter Chips + Sort Dropdown
-              Row(
+              // Toolbar: Search + Filter Chips + Bulk Resume + Sort Dropdown
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   SizedBox(
-                    width: 280,
+                    width: 240,
                     child: TextField(
                       onChanged: context.read<ProcessCubit>().setSearchQuery,
                       decoration: const InputDecoration(
@@ -42,7 +45,6 @@ class ProcessMonitorView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
                   _FilterChipButton(
                     label: 'All (${state.allApps.length})',
                     selected: state.filterMode == ProcessFilterMode.all,
@@ -50,17 +52,14 @@ class ProcessMonitorView extends StatelessWidget {
                         .read<ProcessCubit>()
                         .setFilterMode(ProcessFilterMode.all),
                   ),
-                  const SizedBox(width: 6),
                   _FilterChipButton(
-                    label:
-                        'Background / Tray (${state.backgroundAppCount})',
+                    label: 'Background (${state.backgroundAppCount})',
                     selected:
                         state.filterMode == ProcessFilterMode.backgroundOnly,
                     onTap: () => context
                         .read<ProcessCubit>()
                         .setFilterMode(ProcessFilterMode.backgroundOnly),
                   ),
-                  const SizedBox(width: 6),
                   _FilterChipButton(
                     label: 'Heavy RAM (>150 MB)',
                     selected: state.filterMode == ProcessFilterMode.heavyRam,
@@ -68,7 +67,35 @@ class ProcessMonitorView extends StatelessWidget {
                         .read<ProcessCubit>()
                         .setFilterMode(ProcessFilterMode.heavyRam),
                   ),
-                  const Spacer(),
+                  _FilterChipButton(
+                    label: 'Eco / Suspended (${state.managedCount})',
+                    selected:
+                        state.filterMode == ProcessFilterMode.ecoOrSuspended,
+                    onTap: () => context
+                        .read<ProcessCubit>()
+                        .setFilterMode(ProcessFilterMode.ecoOrSuspended),
+                  ),
+                  if (state.suspendedExecutables.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          context.read<ProcessCubit>().resumeAllSuspended(),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: tokens.primary,
+                        side: BorderSide(color: tokens.primary, width: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                      label: Text(
+                        'Resume All (${state.suspendedExecutables.length})',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   DropdownButton<ProcessSortField>(
                     value: state.sortField,
                     underline: const SizedBox.shrink(),
@@ -101,6 +128,8 @@ class ProcessMonitorView extends StatelessWidget {
                   child: _FeedbackBanner(
                     message: state.errorMessage ?? state.statusMessage!,
                     isError: state.errorMessage != null,
+                    onDismiss: () =>
+                        context.read<ProcessCubit>().dismissFeedback(),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -128,9 +157,9 @@ class ProcessMonitorView extends StatelessWidget {
                       ),
                     ),
                     SizedBox(
-                      width: 90,
+                      width: 68,
                       child: Text(
-                        'INSTANCES',
+                        'PROCS',
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -140,7 +169,7 @@ class ProcessMonitorView extends StatelessWidget {
                       ),
                     ),
                     SizedBox(
-                      width: 110,
+                      width: 96,
                       child: Text(
                         'RAM (MB)',
                         style: AppTheme.mono(
@@ -152,7 +181,7 @@ class ProcessMonitorView extends StatelessWidget {
                       ),
                     ),
                     SizedBox(
-                      width: 85,
+                      width: 72,
                       child: Text(
                         'CPU %',
                         style: AppTheme.mono(
@@ -163,7 +192,19 @@ class ProcessMonitorView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 210),
+                    SizedBox(
+                      width: 318,
+                      child: Text(
+                        'EXECUTION CONTROLS',
+                        textAlign: TextAlign.right,
+                        style: AppTheme.mono(
+                          context,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -178,7 +219,12 @@ class ProcessMonitorView extends StatelessWidget {
                         itemCount: apps.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 6),
                         itemBuilder: (context, index) {
-                          return _GroupedAppRow(app: apps[index]);
+                          final app = apps[index];
+                          return _GroupedAppRow(
+                            app: app,
+                            isEcoQos: state.isEcoQos(app.executableName),
+                            isSuspended: state.isSuspended(app.executableName),
+                          );
                         },
                       ),
               ),
@@ -191,9 +237,15 @@ class ProcessMonitorView extends StatelessWidget {
 }
 
 class _GroupedAppRow extends StatelessWidget {
-  const _GroupedAppRow({required this.app});
+  const _GroupedAppRow({
+    required this.app,
+    required this.isEcoQos,
+    required this.isSuspended,
+  });
 
   final GroupedAppProcess app;
+  final bool isEcoQos;
+  final bool isSuspended;
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +256,12 @@ class _GroupedAppRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.surfaceSubtle,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: tokens.borderSubtle, width: 1),
+        border: Border.all(
+          color: isSuspended
+              ? tokens.warning
+              : (isEcoQos ? tokens.success : tokens.borderSubtle),
+          width: 1,
+        ),
       ),
       child: Row(
         children: <Widget>[
@@ -223,15 +280,23 @@ class _GroupedAppRow extends StatelessWidget {
                   child: Icon(
                     app.isProtected
                         ? Icons.shield_outlined
-                        : (app.isBackgroundOrTray
-                            ? Icons.layers_outlined
-                            : Icons.apps_rounded),
+                        : (isSuspended
+                            ? Icons.pause_circle_outline_rounded
+                            : (isEcoQos
+                                ? Icons.eco_outlined
+                                : (app.isBackgroundOrTray
+                                    ? Icons.layers_outlined
+                                    : Icons.apps_rounded))),
                     size: 16,
                     color: app.isProtected
                         ? tokens.info
-                        : (app.isBackgroundOrTray
+                        : (isSuspended
                             ? tokens.warning
-                            : tokens.primary),
+                            : (isEcoQos
+                                ? tokens.success
+                                : (app.isBackgroundOrTray
+                                    ? tokens.warning
+                                    : tokens.primary))),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -239,31 +304,47 @@ class _GroupedAppRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              app.displayName,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
+                          Text(
+                            app.displayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
                             ),
                           ),
-                          const SizedBox(width: 6),
                           if (app.isProtected)
                             _StatusTag(
                               label: 'PROTECTED',
                               bg: tokens.infoSubtle,
                               fg: tokens.info,
                             )
-                          else if (app.isBackgroundOrTray)
-                            _StatusTag(
-                              label: 'BACKGROUND / TRAY',
-                              bg: tokens.warningSubtle,
-                              fg: tokens.warning,
-                            ),
+                          else ...<Widget>[
+                            if (isSuspended)
+                              _StatusTag(
+                                label: 'SUSPENDED 0% CPU',
+                                bg: tokens.warningSubtle,
+                                fg: tokens.warning,
+                              ),
+                            if (isEcoQos)
+                              _StatusTag(
+                                label: 'ECOQOS',
+                                bg: tokens.successSubtle,
+                                fg: tokens.success,
+                              ),
+                            if (app.isBackgroundOrTray &&
+                                !isSuspended &&
+                                !isEcoQos)
+                              _StatusTag(
+                                label: 'BACKGROUND',
+                                bg: tokens.warningSubtle,
+                                fg: tokens.warning,
+                              ),
+                          ],
                         ],
                       ),
                       Text(
@@ -282,12 +363,12 @@ class _GroupedAppRow extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 90,
+            width: 68,
             child: Align(
               alignment: Alignment.centerLeft,
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: tokens.surface,
                   borderRadius: BorderRadius.circular(5),
@@ -305,7 +386,7 @@ class _GroupedAppRow extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 110,
+            width: 96,
             child: Text(
               '${app.totalRamMb.toStringAsFixed(1)} MB',
               style: AppTheme.mono(
@@ -319,21 +400,23 @@ class _GroupedAppRow extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 85,
+            width: 72,
             child: Text(
-              '${app.cpuPercent.toStringAsFixed(1)}%',
+              isSuspended ? '0.0%' : '${app.cpuPercent.toStringAsFixed(1)}%',
               style: AppTheme.mono(
                 context,
                 fontSize: 12,
-                color: app.cpuPercent > 25
-                    ? tokens.accent
-                    : tokens.textSecondary,
+                color: isSuspended
+                    ? tokens.warning
+                    : (app.cpuPercent > 25
+                        ? tokens.accent
+                        : tokens.textSecondary),
               ),
             ),
           ),
-          // Freeze & Kill Process Tree CTAs (reserved Terracotta Coral accent)
+          // Execution Controls: EcoQoS | Suspend/Resume | Freeze | Kill Tree
           SizedBox(
-            width: 210,
+            width: 318,
             child: app.isProtected
                 ? Align(
                     alignment: Alignment.centerRight,
@@ -348,41 +431,141 @@ class _GroupedAppRow extends StatelessWidget {
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: <Widget>[
-                      OutlinedButton(
-                        onPressed: () {
-                          context
-                              .read<BlockerCubit>()
-                              .addBlockedExecutable(app.executableName);
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: tokens.accent,
-                          side: BorderSide(color: tokens.accent, width: 1),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
+                      Tooltip(
+                        message: isEcoQos
+                            ? 'Disable Efficiency Mode (Restore Normal Priority)'
+                            : 'Enable Windows 11 EcoQoS Efficiency Mode',
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              context.read<ProcessCubit>().toggleEcoQos(app),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor:
+                                isEcoQos ? tokens.successSubtle : null,
+                            foregroundColor: isEcoQos
+                                ? tokens.success
+                                : tokens.textSecondary,
+                            side: BorderSide(
+                              color: isEcoQos
+                                  ? tokens.success
+                                  : tokens.borderSubtle,
+                              width: 1,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 7,
+                            ),
+                            minimumSize: const Size(52, 30),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        child: const Text(
-                          'Freeze',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const Icon(Icons.eco_outlined, size: 13),
+                              const SizedBox(width: 4),
+                              Text(
+                                isEcoQos ? 'Eco On' : 'Eco',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
+                      Tooltip(
+                        message: isSuspended
+                            ? 'Resume Process (NtResumeProcess)'
+                            : 'Suspend Process to 0.0% CPU (keeps tabs open)',
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              context.read<ProcessCubit>().toggleSuspend(app),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor:
+                                isSuspended ? tokens.warningSubtle : null,
+                            foregroundColor: isSuspended
+                                ? tokens.warning
+                                : tokens.primary,
+                            side: BorderSide(
+                              color: isSuspended
+                                  ? tokens.warning
+                                  : tokens.primary,
+                              width: 1,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 7,
+                            ),
+                            minimumSize: const Size(74, 30),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                isSuspended
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.pause_rounded,
+                                size: 14,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                isSuspended ? 'Resume' : 'Suspend',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Tooltip(
+                        message: 'Block permanently in App Blocker Watchdog',
+                        child: OutlinedButton(
+                          onPressed: () {
+                            context
+                                .read<BlockerCubit>()
+                                .addBlockedExecutable(app.executableName);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: tokens.accent,
+                            side: BorderSide(color: tokens.accent, width: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 7,
+                            ),
+                            minimumSize: const Size(54, 30),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          child: const Text(
+                            'Block',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
                       FilledButton(
                         onPressed: () => _confirmKillTree(context, app),
                         style: FilledButton.styleFrom(
                           backgroundColor: tokens.accent,
                           foregroundColor: tokens.onAccent,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 10,
+                            vertical: 7,
                           ),
+                          minimumSize: const Size(64, 30),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(6),
                           ),
@@ -523,10 +706,12 @@ class _FeedbackBanner extends StatelessWidget {
   const _FeedbackBanner({
     required this.message,
     required this.isError,
+    required this.onDismiss,
   });
 
   final String message;
   final bool isError;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -543,13 +728,30 @@ class _FeedbackBanner extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: Text(
-        message,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: isError ? tokens.error : tokens.success,
-        ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isError ? tokens.error : tokens.success,
+              ),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            onPressed: onDismiss,
+            icon: Icon(
+              Icons.close_rounded,
+              size: 16,
+              color: isError ? tokens.error : tokens.success,
+            ),
+          ),
+        ],
       ),
     );
   }

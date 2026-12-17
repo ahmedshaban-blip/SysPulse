@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../../core/windows/win32_disk_cleaner_service.dart';
+import '../../../../core/windows/win32_large_file_hunter_service.dart';
 import '../cubit/cleaner_cubit.dart';
 import '../cubit/cleaner_state.dart';
 
@@ -28,156 +29,556 @@ class DiskCleanerView extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              // Header + Storage Bar + Actions
+              // Sub-Tab Switcher + Drive Space Header
               Row(
                 children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'C: Drive Deep Cleaner & Revo Leftover Scanner',
-                          style: AppTheme.display(context, fontSize: 16),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Free: ${drive.freeGb.toStringAsFixed(1)} GB of ${drive.totalGb.toStringAsFixed(1)} GB  •  Selected Reclaimable: ${state.selectedReclaimableMb.toStringAsFixed(1)} MB',
-                          style: AppTheme.mono(
-                            context,
-                            fontSize: 12,
-                            color: tokens.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: state.isScanning
-                        ? null
-                        : () => context.read<CleanerCubit>().scanDrive(),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: tokens.primary,
-                      side: BorderSide(color: tokens.primary, width: 1),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                    ),
-                    icon: const Icon(Icons.radar_rounded, size: 16),
-                    label: Text(
-                      state.isScanning ? 'Scanning C:...' : 'Scan C: Drive',
-                    ),
+                  _SubTabButton(
+                    icon: Icons.cleaning_services_outlined,
+                    label: 'Junk & AppData Cleaner',
+                    selected:
+                        state.activeSubTab == DiskCleanerSubTab.junkCleaner,
+                    onTap: () => context
+                        .read<CleanerCubit>()
+                        .selectSubTab(DiskCleanerSubTab.junkCleaner),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: (state.isCleaning ||
-                            state.selectedReclaimableBytes == 0)
-                        ? null
-                        : () => context.read<CleanerCubit>().cleanSelected(),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tokens.primary,
-                      foregroundColor: tokens.onPrimary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    icon: const Icon(Icons.delete_sweep_outlined, size: 17),
-                    label: Text(
-                      state.isCleaning
-                          ? 'Cleaning...'
-                          : 'Clean Selected (${state.selectedReclaimableMb.toStringAsFixed(1)} MB)',
+                  _SubTabButton(
+                    icon: Icons.travel_explore_rounded,
+                    label: 'Large File & Folder Hunter (C:)',
+                    selected:
+                        state.activeSubTab == DiskCleanerSubTab.largeFileHunter,
+                    onTap: () => context
+                        .read<CleanerCubit>()
+                        .selectSubTab(DiskCleanerSubTab.largeFileHunter),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'C: FREE ${drive.freeGb.toStringAsFixed(1)} / ${drive.totalGb.toStringAsFixed(1)} GB',
+                    style: AppTheme.mono(
+                      context,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.primary,
                     ),
                   ),
                 ],
               ),
-              if (state.showReportBanner && state.lastReport != null) ...<Widget>[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: tokens.successSubtle,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: tokens.success, width: 1),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          'Cleanup Complete: Reclaimed ${state.lastReport!.reclaimedMb.toStringAsFixed(1)} MB (${state.lastReport!.deletedFilesCount} files deleted, ${state.lastReport!.skippedLockedCount} locked files safely skipped).',
-                          style: AppTheme.mono(
-                            context,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.success,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 24,
-                          minHeight: 24,
-                        ),
-                        onPressed: () =>
-                            context.read<CleanerCubit>().dismissReportBanner(),
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 16,
-                          color: tokens.success,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               const SizedBox(height: 14),
               Expanded(
-                child: state.isScanning
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            CircularProgressIndicator(color: tokens.primary),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Scanning Temp, Prefetch, Browser Caches & Orphaned AppData...',
-                              style: TextStyle(
-                                color: tokens.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _TargetCategoryColumn(
-                              header:
-                                  'SYSTEM & BROWSER JUNK (${state.systemJunkTargets.length})',
-                              items: state.systemJunkTargets,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: _TargetCategoryColumn(
-                              header:
-                                  'ORPHANED APPDATA / PROGRAMDATA LEFTOVERS (${state.leftoverTargets.length})',
-                              items: state.leftoverTargets,
-                            ),
-                          ),
-                        ],
-                      ),
+                child: state.activeSubTab == DiskCleanerSubTab.junkCleaner
+                    ? _JunkCleanerBody(state: state)
+                    : _LargeFileHunterBody(state: state),
               ),
             ],
           );
         },
       ),
     );
+  }
+}
+
+class _JunkCleanerBody extends StatelessWidget {
+  const _JunkCleanerBody({required this.state});
+  final CleanerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                'Selected Reclaimable: ${state.selectedReclaimableMb.toStringAsFixed(1)} MB across Temp, Prefetch, Browser Caches & Orphaned AppData.',
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 12,
+                  color: tokens.textSecondary,
+                ),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: state.isScanning
+                  ? null
+                  : () => context.read<CleanerCubit>().scanDrive(),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tokens.primary,
+                side: BorderSide(color: tokens.primary, width: 1),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              ),
+              icon: const Icon(Icons.radar_rounded, size: 16),
+              label: Text(
+                state.isScanning ? 'Scanning C:...' : 'Scan C: Drive',
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed:
+                  (state.isCleaning || state.selectedReclaimableBytes == 0)
+                      ? null
+                      : () => context.read<CleanerCubit>().cleanSelected(),
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.primary,
+                foregroundColor: tokens.onPrimary,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              ),
+              icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+              label: Text(
+                state.isCleaning
+                    ? 'Cleaning...'
+                    : 'Clean Selected (${state.selectedReclaimableMb.toStringAsFixed(1)} MB)',
+              ),
+            ),
+          ],
+        ),
+        if (state.showReportBanner && state.lastReport != null) ...<Widget>[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: tokens.successSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: tokens.success, width: 1),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    'Cleanup Complete: Reclaimed ${state.lastReport!.reclaimedMb.toStringAsFixed(1)} MB (${state.lastReport!.deletedFilesCount} files deleted, ${state.lastReport!.skippedLockedCount} locked skipped).',
+                    style: AppTheme.mono(
+                      context,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.success,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 24, minHeight: 24),
+                  onPressed: () =>
+                      context.read<CleanerCubit>().dismissReportBanner(),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: tokens.success,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Expanded(
+          child: state.isScanning
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      CircularProgressIndicator(color: tokens.primary),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Scanning Temp, Prefetch, Browser Caches & Orphaned AppData...',
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _TargetCategoryColumn(
+                        header:
+                            'SYSTEM & BROWSER JUNK (${state.systemJunkTargets.length})',
+                        items: state.systemJunkTargets,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _TargetCategoryColumn(
+                        header:
+                            'ORPHANED APPDATA / PROGRAMDATA (${state.leftoverTargets.length})',
+                        items: state.leftoverTargets,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LargeFileHunterBody extends StatelessWidget {
+  const _LargeFileHunterBody({required this.state});
+  final CleanerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+    final report = state.huntReport;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Text(
+              'Min Size:',
+              style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+            ),
+            DropdownButton<int>(
+              value: state.minHuntSizeMb,
+              underline: const SizedBox.shrink(),
+              dropdownColor: tokens.surfaceElevated,
+              items: const <DropdownMenuItem<int>>[
+                DropdownMenuItem(value: 50, child: Text('>= 50 MB')),
+                DropdownMenuItem(value: 100, child: Text('>= 100 MB')),
+                DropdownMenuItem(value: 250, child: Text('>= 250 MB')),
+                DropdownMenuItem(value: 500, child: Text('>= 500 MB')),
+                DropdownMenuItem(value: 1024, child: Text('>= 1 GB')),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  context.read<CleanerCubit>().setMinHuntSizeMb(v);
+                }
+              },
+            ),
+            Text(
+              'Show Top:',
+              style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+            ),
+            DropdownButton<int>(
+              value: state.maxHuntResults,
+              underline: const SizedBox.shrink(),
+              dropdownColor: tokens.surfaceElevated,
+              items: const <DropdownMenuItem<int>>[
+                DropdownMenuItem(value: 20, child: Text('Top 20')),
+                DropdownMenuItem(value: 50, child: Text('Top 50')),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  context.read<CleanerCubit>().setMaxHuntResults(v);
+                }
+              },
+            ),
+            FilledButton.icon(
+              onPressed: state.isHunting
+                  ? null
+                  : () => context.read<CleanerCubit>().huntLargeItems(),
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.primary,
+                foregroundColor: tokens.onPrimary,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              ),
+              icon: const Icon(Icons.search_rounded, size: 16),
+              label: Text(
+                state.isHunting
+                    ? 'Hunting Large Items...'
+                    : 'Hunt Largest Files & Folders',
+              ),
+            ),
+            if (report != null)
+              Text(
+                'Scanned ${report.scannedFilesCount} files',
+                style: AppTheme.mono(
+                  context,
+                  fontSize: 11,
+                  color: tokens.textSecondary,
+                ),
+              ),
+          ],
+        ),
+        if (state.hunterFeedbackMessage != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: tokens.successSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: tokens.success, width: 1),
+            ),
+            child: Text(
+              state.hunterFeedbackMessage!,
+              style: AppTheme.mono(
+                context,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: tokens.success,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Expanded(
+          child: state.isHunting
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      CircularProgressIndicator(color: tokens.primary),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Scanning Downloads, CrashDumps, ISOs, Gradle/Pub & AppData...',
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _LargeItemsListColumn(
+                        header:
+                            'TOP LARGEST FILES (${report?.largestFiles.length ?? 0})',
+                        emptyText:
+                            'Click "Hunt Largest Files & Folders" to find ISOs, Crash Dumps & heavy archives.',
+                        items: report?.largestFiles ?? const <LargeStorageItem>[],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _LargeItemsListColumn(
+                        header:
+                            'HEAVIEST RECLAIMABLE FOLDERS (${report?.largestFolders.length ?? 0})',
+                        emptyText:
+                            'Gradle, Pub, npm, CrashDumps & AppData folders >= ${state.minHuntSizeMb} MB appear here.',
+                        items:
+                            report?.largestFolders ?? const <LargeStorageItem>[],
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LargeItemsListColumn extends StatelessWidget {
+  const _LargeItemsListColumn({
+    required this.header,
+    required this.emptyText,
+    required this.items,
+  });
+
+  final String header;
+  final String emptyText;
+  final List<LargeStorageItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          header,
+          style: AppTheme.mono(
+            context,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: tokens.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: items.isEmpty
+              ? Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: tokens.borderSubtle, width: 1),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    emptyText,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: tokens.textSecondary, fontSize: 12),
+                  ),
+                )
+              : ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  itemBuilder: (context, i) {
+                    final item = items[i];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(8),
+                        border:
+                            Border.all(color: tokens.borderSubtle, width: 1),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(
+                            item.isDirectory
+                                ? Icons.folder_outlined
+                                : Icons.insert_drive_file_outlined,
+                            size: 17,
+                            color: tokens.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Row(
+                                  children: <Widget>[
+                                    Flexible(
+                                      child: Text(
+                                        item.name,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: tokens.infoSubtle,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        item.category.toUpperCase(),
+                                        style: AppTheme.mono(
+                                          context,
+                                          fontSize: 9,
+                                          color: tokens.info,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  item.fullPath,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.mono(
+                                    context,
+                                    fontSize: 10,
+                                    color: tokens.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            item.formattedSize,
+                            style: AppTheme.mono(
+                              context,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: item.sizeMb >= 500
+                                  ? tokens.warning
+                                  : tokens.textPrimary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Open in File Explorer',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => context
+                                .read<CleanerCubit>()
+                                .revealLargeItem(item),
+                            icon: Icon(
+                              Icons.folder_open_rounded,
+                              size: 16,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete Permanently',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _confirmDeleteItem(context, item),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: tokens.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDeleteItem(
+    BuildContext context,
+    LargeStorageItem item,
+  ) async {
+    final tokens = context.quvlox;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            'Delete ${item.isDirectory ? "Folder" : "File"}?',
+            style: AppTheme.display(dialogContext, fontSize: 17),
+          ),
+          content: Text(
+            'Permanently delete "${item.name}" (${item.formattedSize})?\n\nPath: ${item.fullPath}',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: tokens.textSecondary),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.accent,
+                foregroundColor: tokens.onAccent,
+              ),
+              child: const Text('Delete Permanently'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && context.mounted) {
+      await context.read<CleanerCubit>().deleteLargeItem(item);
+    }
   }
 }
 
@@ -328,6 +729,60 @@ class _TargetCategoryColumn extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _SubTabButton extends StatelessWidget {
+  const _SubTabButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.quvlox;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? tokens.primary : tokens.surfaceSubtle,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? tokens.primary : tokens.borderSubtle,
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? tokens.onPrimary : tokens.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected ? tokens.onPrimary : tokens.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
