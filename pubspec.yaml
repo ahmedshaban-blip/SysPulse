@@ -4,7 +4,7 @@ description: >
   IFEO app blocker, memory optimizer, and C: drive cleaner built with Flutter Desktop
   and Quvlox Core Telemetry design tokens.
 publish_to: "none"
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

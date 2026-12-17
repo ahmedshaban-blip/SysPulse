@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection_container.dart';
@@ -11,6 +13,23 @@ class BlockerCubit extends Cubit<BlockerState> {
         super(const BlockerState());
 
   final Win32AppBlockerService _blockerService;
+  Timer? _feedbackTimer;
+
+  void _scheduleAutoDismiss() {
+    _feedbackTimer?.cancel();
+    _feedbackTimer = Timer(const Duration(seconds: 4), () {
+      if (!isClosed) {
+        emit(state.copyWith(clearFeedback: true));
+      }
+    });
+  }
+
+  void dismissFeedback() {
+    _feedbackTimer?.cancel();
+    if (!isClosed) {
+      emit(state.copyWith(clearFeedback: true));
+    }
+  }
 
   Future<void> initialize() async {
     final isElevated = sl<Win32PrivilegeService>().isElevated();
@@ -61,6 +80,7 @@ class BlockerCubit extends Cubit<BlockerState> {
           errorMessage: null,
         ),
       );
+      _scheduleAutoDismiss();
     } catch (e) {
       emit(
         state.copyWith(
@@ -68,6 +88,7 @@ class BlockerCubit extends Cubit<BlockerState> {
           statusMessage: null,
         ),
       );
+      _scheduleAutoDismiss();
     }
   }
 
@@ -81,6 +102,7 @@ class BlockerCubit extends Cubit<BlockerState> {
         errorMessage: null,
       ),
     );
+    _scheduleAutoDismiss();
   }
 
   Future<void> toggleIfeoLock(String executableName, bool lock) async {
@@ -93,6 +115,7 @@ class BlockerCubit extends Cubit<BlockerState> {
           statusMessage: null,
         ),
       );
+      _scheduleAutoDismiss();
       return;
     }
     emit(
@@ -105,6 +128,7 @@ class BlockerCubit extends Cubit<BlockerState> {
         errorMessage: null,
       ),
     );
+    _scheduleAutoDismiss();
   }
 
   Future<void> toggleWatchdog(bool enabled) async {
@@ -118,6 +142,7 @@ class BlockerCubit extends Cubit<BlockerState> {
         errorMessage: null,
       ),
     );
+    _scheduleAutoDismiss();
   }
 
   Future<void> toggleStartupGuardItem(
@@ -139,6 +164,7 @@ class BlockerCubit extends Cubit<BlockerState> {
             : 'Could not modify ${item.name}. Administrator rights may be required.',
       ),
     );
+    _scheduleAutoDismiss();
   }
 
   Future<void> refreshStartupItems() async {
@@ -150,5 +176,11 @@ class BlockerCubit extends Cubit<BlockerState> {
 
   Future<void> requestAdminElevation() async {
     await sl<Win32PrivilegeService>().requestAdminElevation();
+  }
+
+  @override
+  Future<void> close() {
+    _feedbackTimer?.cancel();
+    return super.close();
   }
 }

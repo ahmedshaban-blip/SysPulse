@@ -40,6 +40,7 @@ class OptimizerCubit extends Cubit<OptimizerState> {
   final MultiWindowIpcService _ipcService;
 
   Timer? _telemetryTimer;
+  Timer? _bannerDismissTimer;
 
   void startTelemetryStream() {
     _ipcService.onPurgeRamRequested = () {
@@ -51,6 +52,13 @@ class OptimizerCubit extends Cubit<OptimizerState> {
       const Duration(milliseconds: 1500),
       (_) => _sampleTelemetry(),
     );
+  }
+
+  void dismissPurgeBanner() {
+    _bannerDismissTimer?.cancel();
+    if (!isClosed) {
+      emit(state.copyWith(showPurgeBanner: false));
+    }
   }
 
   Future<void> _sampleTelemetry() async {
@@ -88,7 +96,6 @@ class OptimizerCubit extends Cubit<OptimizerState> {
       );
     }
 
-    // Broadcast synchronized telemetry to Tray Popup & Floating Overlay
     final cFreeGb = sl<CleanerCubit>().state.driveStats.freeGb;
     await _ipcService.broadcastTelemetry(<String, dynamic>{
       'cpuPercent': cpu,
@@ -122,8 +129,15 @@ class OptimizerCubit extends Cubit<OptimizerState> {
             isPurging: false,
             memoryStats: freshMem,
             lastPurgeResult: result,
+            showPurgeBanner: true,
           ),
         );
+        _bannerDismissTimer?.cancel();
+        _bannerDismissTimer = Timer(const Duration(seconds: 4), () {
+          if (!isClosed) {
+            emit(state.copyWith(showPurgeBanner: false));
+          }
+        });
       }
       await _processService.captureGroupedSnapshot();
       return result;
@@ -160,6 +174,7 @@ class OptimizerCubit extends Cubit<OptimizerState> {
   @override
   Future<void> close() {
     _telemetryTimer?.cancel();
+    _bannerDismissTimer?.cancel();
     return super.close();
   }
 }

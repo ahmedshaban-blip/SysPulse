@@ -1,84 +1,94 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
-final class _CopyDataStruct extends Struct {
-  @IntPtr()
-  external int dwData;
-
-  @Uint32()
-  external int cbData;
-
-  external Pointer<Void> lpData;
-}
-
-/// Bridges Dart state & Cubits directly to the native Win32 C++ UI surfaces
-/// hosted on the main Win32 UI thread inside `windows/runner/main.cpp`:
+/// Lock-free Win32 IPC bridge between Dart Cubits and the native C++ Win32
+/// surfaces hosted on the main UI thread inside `windows/runner/main.cpp`:
 /// - Mode B: System Tray Quick-Action Popup (`QuvloxSysPulseTrayPopup`)
 /// - Mode C: Always-on-Top Floating Screen Widget (`QuvloxSysPulseOverlayHUD`)
 ///
-/// Uses synchronous `WM_COPYDATA` for Dart -> C++ updates and polls the hidden
-/// `QuvloxSysPulseMailbox` window text for C++ -> Dart user click events.
+/// Uses `SetWindowTextW` + `PostMessageW(WM_APP + N)` — completely eliminating
+/// `WM_COPYDATA` struct-alignment / cross-thread `SendMessage` failures.
 class NativeWindowsSurfacesBridge {
   static const String _mailboxClass = 'QuvloxSysPulseMailboxClass';
   static const String _mailboxTitle = 'QuvloxSysPulseMailbox';
+  static const String _telemetryBufTitle = 'QuvloxSysPulseTelemetryBuf';
+  static const String _toastBufTitle = 'QuvloxSysPulseToastBuf';
 
-  static const int _wmCopyData = 0x004A;
-  static const int _cmdUpdateTelemetry = 1;
-  static const int _cmdShowOverlay = 2;
-  static const int _cmdHideOverlay = 3;
-  static const int _cmdShowToast = 4;
-  static const int _cmdToggleTrayPopup = 5;
-  static const int _cmdHideTrayPopup = 6;
-  static const int _cmdRestoreMain = 7;
-  static const int _cmdClearMailbox = 8;
+  static const int _wmApp = 0x8000;
+  static const int _msgUpdateTelemetry = _wmApp + 1;
+  static const int _msgShowOverlay = _wmApp + 2;
+  static const int _msgHideOverlay = _wmApp + 3;
+  static const int _msgShowToast = _wmApp + 4;
+  static const int _msgToggleTrayPopup = _wmApp + 5;
+  static const int _msgHideTrayPopup = _wmApp + 6;
+  static const int _msgRestoreMain = _wmApp + 7;
+  static const int _msgHideMain = _wmApp + 8;
+  static const int _msgClearMailbox = _wmApp + 9;
 
   Timer? _actionPollTimer;
+  int _cachedMailboxHwnd = 0;
+  int _cachedTelemetryHwnd = 0;
+  int _cachedToastHwnd = 0;
 
   void Function()? onPurgeRam;
   void Function()? onOpenDashboard;
   void Function()? onOverlayHidden;
   void Function(String executableName, List<int> pids)? onKillProcess;
 
-  int _findMailboxHwnd() {
+  int _findWindow(String? className, String title) {
     if (!Platform.isWindows) return 0;
-    final classPtr = _mailboxClass.toNativeUtf16();
-    final titlePtr = _mailboxTitle.toNativeUtf16();
+    final classPtr = className != null ? className.toNativeUtf16() : nullptr;
+    final titlePtr = title.toNativeUtf16();
     try {
       return FindWindow(classPtr, titlePtr);
     } finally {
-      calloc.free(classPtr);
+      if (classPtr != nullptr) calloc.free(classPtr);
       calloc.free(titlePtr);
     }
   }
 
-  void _sendCommand(int commandId, [String payload = '']) {
+  int _mailboxHwnd() {
+    if (_cachedMailboxHwnd != 0 && IsWindow(_cachedMailboxHwnd) != 0) {
+      return _cachedMailboxHwnd;
+    }
+    _cachedMailboxHwnd = _findWindow(_mailboxClass, _mailboxTitle);
+    return _cachedMailboxHwnd;
+  }
+
+  int _telemetryHwnd() {
+    if (_cachedTelemetryHwnd != 0 && IsWindow(_cachedTelemetryHwnd) != 0) {
+      return _cachedTelemetryHwnd;
+    }
+    _cachedTelemetryHwnd = _findWindow('STATIC', _telemetryBufTitle);
+    return _cachedTelemetryHwnd;
+  }
+
+  int _toastHwnd() {
+    if (_cachedToastHwnd != 0 && IsWindow(_cachedToastHwnd) != 0) {
+      return _cachedToastHwnd;
+    }
+    _cachedToastHwnd = _findWindow('STATIC', _toastBufTitle);
+    return _cachedToastHwnd;
+  }
+
+  void _post(int msg) {
     if (!Platform.isWindows) return;
-    final hwnd = _findMailboxHwnd();
+    final hwnd = _mailboxHwnd();
     if (hwnd == 0) return;
+    PostMessage(hwnd, msg, 0, 0);
+  }
 
-    final bytes = utf8.encode(payload);
-    final dataPtr = bytes.isNotEmpty ? calloc<Uint8>(bytes.length) : nullptr;
-    final cds = calloc<_CopyDataStruct>();
-
+  void _writeBufferText(int targetHwnd, String text) {
+    if (!Platform.isWindows || targetHwnd == 0) return;
+    final ptr = text.toNativeUtf16();
     try {
-      if (bytes.isNotEmpty) {
-        dataPtr.asTypedList(bytes.length).setAll(0, bytes);
-      }
-      cds.ref.dwData = commandId;
-      cds.ref.cbData = bytes.length;
-      cds.ref.lpData = dataPtr.cast<Void>();
-
-      SendMessage(hwnd, _wmCopyData, 0, cds.address);
+      SetWindowText(targetHwnd, ptr);
     } finally {
-      calloc.free(cds);
-      if (dataPtr != nullptr) {
-        calloc.free(dataPtr);
-      }
+      calloc.free(ptr);
     }
   }
 
@@ -92,7 +102,7 @@ class NativeWindowsSurfacesBridge {
   }
 
   void _pollMailboxActions() {
-    final hwnd = _findMailboxHwnd();
+    final hwnd = _mailboxHwnd();
     if (hwnd == 0) return;
 
     final len = GetWindowTextLength(hwnd);
@@ -103,7 +113,7 @@ class NativeWindowsSurfacesBridge {
       final copied = GetWindowText(hwnd, buf, len + 1);
       if (copied <= 0) return;
       final raw = buf.toDartString();
-      _sendCommand(_cmdClearMailbox);
+      _post(_msgClearMailbox);
 
       for (final line in raw.split('\n')) {
         final trimmed = line.trim();
@@ -180,20 +190,26 @@ class NativeWindowsSurfacesBridge {
         ..write(pids.join(','));
     }
 
-    _sendCommand(_cmdUpdateTelemetry, sb.toString());
+    _writeBufferText(_telemetryHwnd(), sb.toString());
+    _post(_msgUpdateTelemetry);
   }
 
-  void showOverlay() => _sendCommand(_cmdShowOverlay);
+  void showOverlay() => _post(_msgShowOverlay);
 
-  void hideOverlay() => _sendCommand(_cmdHideOverlay);
+  void hideOverlay() => _post(_msgHideOverlay);
 
-  void showOverlayToast(String message) => _sendCommand(_cmdShowToast, message);
+  void showOverlayToast(String message) {
+    _writeBufferText(_toastHwnd(), message);
+    _post(_msgShowToast);
+  }
 
-  void toggleTrayPopup() => _sendCommand(_cmdToggleTrayPopup);
+  void toggleTrayPopup() => _post(_msgToggleTrayPopup);
 
-  void hideTrayPopup() => _sendCommand(_cmdHideTrayPopup);
+  void hideTrayPopup() => _post(_msgHideTrayPopup);
 
-  void restoreMainWindowNative() => _sendCommand(_cmdRestoreMain);
+  void hideMainWindowNative() => _post(_msgHideMain);
+
+  void restoreMainWindowNative() => _post(_msgRestoreMain);
 
   void dispose() {
     _actionPollTimer?.cancel();

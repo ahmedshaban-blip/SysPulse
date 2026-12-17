@@ -15,6 +15,7 @@ class OptimizerState extends Equatable {
     this.cpuHistory = const <double>[],
     this.isPurging = false,
     this.lastPurgeResult,
+    this.showPurgeBanner = false,
     this.autoCleanEnabled = false,
     this.autoCleanThresholdPercent = 75,
     this.autoCleanSustainedSeconds = 10,
@@ -27,6 +28,7 @@ class OptimizerState extends Equatable {
   final List<double> cpuHistory;
   final bool isPurging;
   final RamPurgeResult? lastPurgeResult;
+  final bool showPurgeBanner;
   final bool autoCleanEnabled;
   final int autoCleanThresholdPercent;
   final int autoCleanSustainedSeconds;
@@ -39,6 +41,7 @@ class OptimizerState extends Equatable {
     List<double>? cpuHistory,
     bool? isPurging,
     RamPurgeResult? lastPurgeResult,
+    bool? showPurgeBanner,
     bool? autoCleanEnabled,
     int? autoCleanThresholdPercent,
     int? autoCleanSustainedSeconds,
@@ -51,6 +54,7 @@ class OptimizerState extends Equatable {
       cpuHistory: cpuHistory ?? this.cpuHistory,
       isPurging: isPurging ?? this.isPurging,
       lastPurgeResult: lastPurgeResult ?? this.lastPurgeResult,
+      showPurgeBanner: showPurgeBanner ?? this.showPurgeBanner,
       autoCleanEnabled: autoCleanEnabled ?? this.autoCleanEnabled,
       autoCleanThresholdPercent:
           autoCleanThresholdPercent ?? this.autoCleanThresholdPercent,
@@ -69,6 +73,7 @@ class OptimizerState extends Equatable {
         cpuHistory,
         isPurging,
         lastPurgeResult,
+        showPurgeBanner,
         autoCleanEnabled,
         autoCleanThresholdPercent,
         autoCleanSustainedSeconds,

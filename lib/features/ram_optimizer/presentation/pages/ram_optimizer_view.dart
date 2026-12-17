@@ -81,11 +81,15 @@ class RamOptimizerView extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          if (state.lastPurgeResult != null)
+                          if (state.showPurgeBanner &&
+                              state.lastPurgeResult != null)
                             Container(
                               width: double.infinity,
                               margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: tokens.successSubtle,
                                 borderRadius: BorderRadius.circular(8),
@@ -94,14 +98,36 @@ class RamOptimizerView extends StatelessWidget {
                                   width: 1,
                                 ),
                               ),
-                              child: Text(
-                                'Reclaimed ${state.lastPurgeResult!.freedMb.toStringAsFixed(1)} MB (${state.lastPurgeResult!.beforeUsedPercent.toStringAsFixed(1)}% -> ${state.lastPurgeResult!.afterUsedPercent.toStringAsFixed(1)}%) across ${state.lastPurgeResult!.trimmedProcessCount} processes.',
-                                style: AppTheme.mono(
-                                  context,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: tokens.success,
-                                ),
+                              child: Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: Text(
+                                      'Reclaimed ${state.lastPurgeResult!.freedMb.toStringAsFixed(1)} MB (${state.lastPurgeResult!.beforeUsedPercent.toStringAsFixed(1)}% -> ${state.lastPurgeResult!.afterUsedPercent.toStringAsFixed(1)}%) across ${state.lastPurgeResult!.trimmedProcessCount} processes.',
+                                      style: AppTheme.mono(
+                                        context,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: tokens.success,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 24,
+                                      minHeight: 24,
+                                    ),
+                                    onPressed: () => context
+                                        .read<OptimizerCubit>()
+                                        .dismissPurgeBanner(),
+                                    icon: Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: tokens.success,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           SizedBox(
@@ -372,7 +398,6 @@ class _QuvloxAreaChartPainter extends CustomPainter {
       ..lineTo(0, size.height)
       ..close();
 
-    // Exclusive Quvlox brand gradient permitted on chart area fills
     final fillPaint = Paint()
       ..shader = QuvloxTokens.heroAndChartGradient.createShader(
         Rect.fromLTWH(0, 0, size.width, size.height),

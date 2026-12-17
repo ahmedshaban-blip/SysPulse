@@ -13,6 +13,7 @@ class CleanerState extends Equatable {
     this.isScanning = false,
     this.isCleaning = false,
     this.lastReport,
+    this.showReportBanner = false,
   });
 
   final DriveSpaceStats driveStats;
@@ -20,6 +21,7 @@ class CleanerState extends Equatable {
   final bool isScanning;
   final bool isCleaning;
   final DiskCleanupReport? lastReport;
+  final bool showReportBanner;
 
   List<CleanupTargetItem> get systemJunkTargets =>
       targets.where((t) => !t.isLeftoverFolder).toList();
@@ -40,6 +42,7 @@ class CleanerState extends Equatable {
     bool? isScanning,
     bool? isCleaning,
     DiskCleanupReport? lastReport,
+    bool? showReportBanner,
   }) {
     return CleanerState(
       driveStats: driveStats ?? this.driveStats,
@@ -47,6 +50,7 @@ class CleanerState extends Equatable {
       isScanning: isScanning ?? this.isScanning,
       isCleaning: isCleaning ?? this.isCleaning,
       lastReport: lastReport ?? this.lastReport,
+      showReportBanner: showReportBanner ?? this.showReportBanner,
     );
   }
 
@@ -57,5 +61,6 @@ class CleanerState extends Equatable {
         isScanning,
         isCleaning,
         lastReport,
+        showReportBanner,
       ];
 }

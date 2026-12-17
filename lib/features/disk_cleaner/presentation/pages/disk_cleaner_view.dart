@@ -91,24 +91,46 @@ class DiskCleanerView extends StatelessWidget {
                   ),
                 ],
               ),
-              if (state.lastReport != null) ...<Widget>[
+              if (state.showReportBanner && state.lastReport != null) ...<Widget>[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: tokens.successSubtle,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: tokens.success, width: 1),
                   ),
-                  child: Text(
-                    'Cleanup Complete: Reclaimed ${state.lastReport!.reclaimedMb.toStringAsFixed(1)} MB (${state.lastReport!.deletedFilesCount} files deleted, ${state.lastReport!.skippedLockedCount} locked files safely skipped).',
-                    style: AppTheme.mono(
-                      context,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: tokens.success,
-                    ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          'Cleanup Complete: Reclaimed ${state.lastReport!.reclaimedMb.toStringAsFixed(1)} MB (${state.lastReport!.deletedFilesCount} files deleted, ${state.lastReport!.skippedLockedCount} locked files safely skipped).',
+                          style: AppTheme.mono(
+                            context,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.success,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 24,
+                          minHeight: 24,
+                        ),
+                        onPressed: () =>
+                            context.read<CleanerCubit>().dismissReportBanner(),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: tokens.success,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

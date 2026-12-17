@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/windows/win32_disk_cleaner_service.dart';
@@ -9,6 +11,7 @@ class CleanerCubit extends Cubit<CleanerState> {
         super(const CleanerState());
 
   final Win32DiskCleanerService _cleanerService;
+  Timer? _bannerDismissTimer;
 
   void refreshDriveStats() {
     final stats = _cleanerService.getCDriveStats();
@@ -18,7 +21,7 @@ class CleanerCubit extends Cubit<CleanerState> {
   Future<void> scanDrive() async {
     if (state.isScanning) return;
     refreshDriveStats();
-    emit(state.copyWith(isScanning: true));
+    emit(state.copyWith(isScanning: true, showReportBanner: false));
     final scanned = await _cleanerService.scanAllTargets();
     if (isClosed) return;
     emit(
@@ -48,19 +51,50 @@ class CleanerCubit extends Cubit<CleanerState> {
     emit(state.copyWith(targets: updated));
   }
 
+  void dismissReportBanner() {
+    _bannerDismissTimer?.cancel();
+    if (!isClosed) {
+      emit(state.copyWith(showReportBanner: false));
+    }
+  }
+
   Future<void> cleanSelected() async {
     if (state.isCleaning) return;
     emit(state.copyWith(isCleaning: true));
     final report = await _cleanerService.cleanSelectedTargets(state.targets);
-    final rescanned = await _cleanerService.scanAllTargets();
     if (isClosed) return;
+
+    // Immediately zero out cleaned targets instead of triggering a slow rescan
+    final updatedTargets = state.targets
+        .where((t) => !(t.isSelected && t.isLeftoverFolder))
+        .map(
+          (t) => t.isSelected
+              ? t.copyWith(sizeBytes: 0, fileCount: 0, isSelected: false)
+              : t,
+        )
+        .toList();
+
     emit(
       state.copyWith(
         isCleaning: false,
         lastReport: report,
-        targets: rescanned,
+        showReportBanner: true,
+        targets: updatedTargets,
         driveStats: _cleanerService.getCDriveStats(),
       ),
     );
+
+    _bannerDismissTimer?.cancel();
+    _bannerDismissTimer = Timer(const Duration(seconds: 4), () {
+      if (!isClosed) {
+        emit(state.copyWith(showReportBanner: false));
+      }
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _bannerDismissTimer?.cancel();
+    return super.close();
   }
 }

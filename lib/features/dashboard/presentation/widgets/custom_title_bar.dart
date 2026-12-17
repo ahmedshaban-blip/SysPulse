@@ -278,26 +278,31 @@ class _TitleBarActionButton extends StatelessWidget {
 
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          width: 32,
-          height: 30,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          decoration: BoxDecoration(
-            color: isActive ? tokens.surfaceElevated : Colors.transparent,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Material(
+          color: isActive ? tokens.surfaceElevated : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(6),
-            border: isActive
-                ? Border.all(color: tokens.primary, width: 1)
-                : null,
-          ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: isDestructive
-                ? tokens.accent
-                : (isActive ? tokens.primary : tokens.textSecondary),
+            child: Container(
+              width: 32,
+              height: 30,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                border: isActive
+                    ? Border.all(color: tokens.primary, width: 1)
+                    : null,
+              ),
+              child: Icon(
+                icon,
+                size: 16,
+                color: isDestructive
+                    ? tokens.accent
+                    : (isActive ? tokens.primary : tokens.textSecondary),
+              ),
+            ),
           ),
         ),
       ),

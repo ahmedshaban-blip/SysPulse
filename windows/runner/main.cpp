@@ -19,6 +19,8 @@ constexpr wchar_t kMainWindowTitle[] = L"SysPulse";
 
 constexpr wchar_t kMailboxClassName[] = L"QuvloxSysPulseMailboxClass";
 constexpr wchar_t kMailboxWindowTitle[] = L"QuvloxSysPulseMailbox";
+constexpr wchar_t kTelemetryBufferTitle[] = L"QuvloxSysPulseTelemetryBuf";
+constexpr wchar_t kToastBufferTitle[] = L"QuvloxSysPulseToastBuf";
 
 constexpr wchar_t kOverlayClassName[] = L"QuvloxSysPulseOverlayHUDClass";
 constexpr wchar_t kOverlayWindowTitle[] = L"QuvloxSysPulseOverlayHUD";
@@ -26,14 +28,15 @@ constexpr wchar_t kOverlayWindowTitle[] = L"QuvloxSysPulseOverlayHUD";
 constexpr wchar_t kPopupClassName[] = L"QuvloxSysPulseTrayPopupClass";
 constexpr wchar_t kPopupWindowTitle[] = L"QuvloxSysPulseTrayPopup";
 
-constexpr ULONG_PTR kCmdUpdateTelemetry = 1;
-constexpr ULONG_PTR kCmdShowOverlay = 2;
-constexpr ULONG_PTR kCmdHideOverlay = 3;
-constexpr ULONG_PTR kCmdShowToast = 4;
-constexpr ULONG_PTR kCmdToggleTrayPopup = 5;
-constexpr ULONG_PTR kCmdHideTrayPopup = 6;
-constexpr ULONG_PTR kCmdRestoreMain = 7;
-constexpr ULONG_PTR kCmdClearMailbox = 8;
+constexpr UINT kMsgUpdateTelemetry = WM_APP + 1;
+constexpr UINT kMsgShowOverlay = WM_APP + 2;
+constexpr UINT kMsgHideOverlay = WM_APP + 3;
+constexpr UINT kMsgShowToast = WM_APP + 4;
+constexpr UINT kMsgToggleTrayPopup = WM_APP + 5;
+constexpr UINT kMsgHideTrayPopup = WM_APP + 6;
+constexpr UINT kMsgRestoreMain = WM_APP + 7;
+constexpr UINT kMsgHideMain = WM_APP + 8;
+constexpr UINT kMsgClearMailbox = WM_APP + 9;
 
 constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
@@ -121,19 +124,21 @@ struct TelemetryState {
 
 HWND g_main_hwnd = nullptr;
 HWND g_mailbox_hwnd = nullptr;
+HWND g_telemetry_hwnd = nullptr;
+HWND g_toast_hwnd = nullptr;
 HWND g_overlay_hwnd = nullptr;
 HWND g_popup_hwnd = nullptr;
 TelemetryState g_state;
 std::wstring g_pending_actions;
 
-std::wstring Utf8ToWide(const char* data, size_t len) {
-  if (data == nullptr || len == 0) return L"";
-  const int needed = ::MultiByteToWideChar(
-      CP_UTF8, 0, data, static_cast<int>(len), nullptr, 0);
-  if (needed <= 0) return L"";
-  std::wstring out(static_cast<size_t>(needed), L'\0');
-  ::MultiByteToWideChar(CP_UTF8, 0, data, static_cast<int>(len), out.data(),
-                        needed);
+std::wstring ReadWindowTextWide(HWND hwnd) {
+  if (hwnd == nullptr || !::IsWindow(hwnd)) return L"";
+  const int len = ::GetWindowTextLengthW(hwnd);
+  if (len <= 0) return L"";
+  std::wstring out(static_cast<size_t>(len) + 1, L'\0');
+  const int copied = ::GetWindowTextW(hwnd, out.data(), len + 1);
+  if (copied <= 0) return L"";
+  out.resize(static_cast<size_t>(copied));
   return out;
 }
 
@@ -178,11 +183,29 @@ void PushActionToDart(const std::wstring& action_line) {
   }
 }
 
-void RestoreMainWindowNative() {
-  HWND target = g_main_hwnd;
-  if (target == nullptr || !::IsWindow(target)) {
-    target = ::FindWindowW(nullptr, kMainWindowTitle);
+HWND ResolveMainHwnd() {
+  if (g_main_hwnd != nullptr && ::IsWindow(g_main_hwnd)) {
+    return g_main_hwnd;
   }
+  HWND found = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kMainWindowTitle);
+  if (found == nullptr) {
+    found = ::FindWindowW(nullptr, kMainWindowTitle);
+  }
+  if (found != nullptr) {
+    g_main_hwnd = found;
+  }
+  return g_main_hwnd;
+}
+
+void HideMainWindowNative() {
+  HWND target = ResolveMainHwnd();
+  if (target != nullptr) {
+    ::ShowWindow(target, SW_HIDE);
+  }
+}
+
+void RestoreMainWindowNative() {
+  HWND target = ResolveMainHwnd();
   if (target != nullptr) {
     ::ShowWindow(target, SW_SHOW);
     if (::IsIconic(target)) {
@@ -192,10 +215,34 @@ void RestoreMainWindowNative() {
   }
 }
 
+RECT GetActiveMonitorWorkArea(bool prefer_cursor) {
+  HMONITOR monitor = nullptr;
+  if (prefer_cursor) {
+    POINT pt = {};
+    if (::GetCursorPos(&pt)) {
+      monitor = ::MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    }
+  } else {
+    HWND main_h = ResolveMainHwnd();
+    if (main_h != nullptr) {
+      monitor = ::MonitorFromWindow(main_h, MONITOR_DEFAULTTONEAREST);
+    }
+  }
+  if (monitor != nullptr) {
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(MONITORINFO);
+    if (::GetMonitorInfoW(monitor, &mi)) {
+      return mi.rcWork;
+    }
+  }
+  RECT work = {0, 0, 1920, 1080};
+  ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+  return work;
+}
+
 void ApplyRoundedRegion(HWND hwnd, int w, int h, int radius) {
   HRGN rgn = ::CreateRoundRectRgn(0, 0, w + 1, h + 1, radius, radius);
   if (rgn != nullptr) {
-    // OS takes ownership of rgn when SetWindowRgn succeeds.
     if (::SetWindowRgn(hwnd, rgn, TRUE) == 0) {
       ::DeleteObject(rgn);
     }
@@ -272,6 +319,10 @@ void PaintOverlayHud(HWND hwnd) {
   ::GetClientRect(hwnd, &rc);
   const int w = rc.right - rc.left;
   const int h = rc.bottom - rc.top;
+  if (w <= 0 || h <= 0) {
+    ::EndPaint(hwnd, &ps);
+    return;
+  }
 
   HDC mem_dc = ::CreateCompatibleDC(hdc);
   HBITMAP mem_bmp = ::CreateCompatibleBitmap(hdc, w, h);
@@ -280,7 +331,6 @@ void PaintOverlayHud(HWND hwnd) {
   const Palette& pal = g_state.is_dark ? kDarkPalette : kLightPalette;
   ::SetBkMode(mem_dc, TRANSPARENT);
 
-  // Outer card surface + 1px hairline border
   DrawRoundRectBox(mem_dc, 0, 0, w, h, 18, pal.surface, pal.border_subtle);
 
   HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD);
@@ -344,9 +394,9 @@ void PaintOverlayHud(HWND hwnd) {
   if (g_state.overlay_expanded) {
     FillSolidRect(mem_dc, 12, 72, w - 12, 73, pal.border_subtle);
 
-    DrawStyledText(mem_dc, L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB",
-                   12, 80, w - 92, 98, mono_small, pal.text_secondary,
-                   DT_SINGLELINE | DT_VCENTER);
+    DrawStyledText(
+        mem_dc, L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, 80,
+        w - 92, 98, mono_small, pal.text_secondary, DT_SINGLELINE | DT_VCENTER);
 
     // Hide overlay button ("Hide")
     DrawRoundRectBox(mem_dc, w - 58, 79, w - 12, 99, 6, pal.surface_subtle,
@@ -422,7 +472,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, nw, nh,
                        SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         ApplyRoundedRegion(hwnd, nw, nh, 18);
-        ::InvalidateRect(hwnd, nullptr, FALSE);
+        ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
         return 0;
       }
       if (g_state.overlay_expanded &&
@@ -461,7 +511,6 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       return 0;
 
     case WM_CLOSE:
-      // Hide only; NEVER destroy or terminate the main process.
       ::KillTimer(hwnd, kTimerOverlayTopmost);
       ::ShowWindow(hwnd, SW_HIDE);
       PushActionToDart(L"OVERLAY_HIDDEN");
@@ -483,6 +532,10 @@ void PaintTrayPopup(HWND hwnd) {
   ::GetClientRect(hwnd, &rc);
   const int w = rc.right - rc.left;
   const int h = rc.bottom - rc.top;
+  if (w <= 0 || h <= 0) {
+    ::EndPaint(hwnd, &ps);
+    return;
+  }
 
   HDC mem_dc = ::CreateCompatibleDC(hdc);
   HBITMAP mem_bmp = ::CreateCompatibleBitmap(hdc, w, h);
@@ -499,13 +552,11 @@ void PaintTrayPopup(HWND hwnd) {
   HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_NORMAL);
   HFONT ui_bold = CreateUiFont(L"Segoe UI", 13, FW_SEMIBOLD);
 
-  // Header
   DrawStyledText(mem_dc, L"SysPulse Quick Control", 16, 14, w - 64, 38,
                  title_font, pal.text_primary, DT_VCENTER | DT_SINGLELINE);
   DrawStyledText(mem_dc, L"LIVE", w - 60, 14, w - 16, 38, section_font,
                  pal.success, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
-  // Two Gauge Cards: RAM LOAD & CPU LOAD
   auto draw_gauge = [&](int x, int card_w, const wchar_t* title, double pct,
                         const std::wstring& detail) {
     const double clamped = std::clamp(pct, 0.0, 100.0);
@@ -540,7 +591,6 @@ void PaintTrayPopup(HWND hwnd) {
   draw_gauge(16 + card_w + 10, card_w, L"CPU LOAD", g_state.cpu_percent,
              L"C: " + FormatFixed1(g_state.c_free_gb) + L" GB Free");
 
-  // Top 4 Apps Section
   DrawStyledText(mem_dc, L"TOP RESOURCE-HEAVY APPS", 16, 134, w - 16, 152,
                  section_font, pal.text_secondary, DT_SINGLELINE);
 
@@ -566,7 +616,6 @@ void PaintTrayPopup(HWND hwnd) {
                      w - 92, row_y + 42, mono_small, pal.text_secondary,
                      DT_SINGLELINE);
 
-      // [Kill] CTA (Terracotta Coral Accent)
       DrawRoundRectBox(mem_dc, w - 82, row_y + 9, w - 26, row_y + 37, 6,
                        pal.accent, pal.accent);
       DrawStyledText(mem_dc, L"Kill", w - 82, row_y + 9, w - 26, row_y + 37,
@@ -577,7 +626,6 @@ void PaintTrayPopup(HWND hwnd) {
     }
   }
 
-  // [Purge RAM Now] Primary CTA
   DrawRoundRectBox(mem_dc, 16, h - 98, w - 16, h - 60, 8, pal.primary,
                    pal.primary);
   DrawStyledText(mem_dc,
@@ -585,7 +633,6 @@ void PaintTrayPopup(HWND hwnd) {
                  h - 98, w - 16, h - 60, ui_bold, pal.on_primary,
                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
-  // [Open Full Dashboard] Secondary CTA
   DrawRoundRectBox(mem_dc, 16, h - 52, w - 16, h - 16, 8, pal.surface,
                    pal.border_subtle);
   DrawStyledText(mem_dc, L"Open Full Dashboard", 16, h - 52, w - 16, h - 16,
@@ -614,7 +661,7 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
     case WM_ACTIVATE:
       if (LOWORD(wparam) == WA_INACTIVE) {
         const ULONGLONG elapsed = ::GetTickCount64() - g_state.popup_shown_tick;
-        if (elapsed > 300) {
+        if (elapsed > 350) {
           ::ShowWindow(hwnd, SW_HIDE);
         }
       }
@@ -624,7 +671,6 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       const int cx = static_cast<short>(LOWORD(lparam));
       const int cy = static_cast<short>(HIWORD(lparam));
 
-      // Check [Kill] buttons on top 4 apps
       int row_y = 158;
       const size_t app_count = std::min<size_t>(4, g_state.top_apps.size());
       for (size_t i = 0; i < app_count; ++i) {
@@ -637,7 +683,6 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         row_y += 52;
       }
 
-      // Check [Purge RAM Now]
       if (PointInRectCoords(cx, cy, 16, kPopupH - 98, kPopupW - 16,
                             kPopupH - 60)) {
         if (!g_state.is_purging) {
@@ -648,7 +693,6 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         return 0;
       }
 
-      // Check [Open Full Dashboard]
       if (PointInRectCoords(cx, cy, 16, kPopupH - 52, kPopupW - 16,
                             kPopupH - 16)) {
         ::ShowWindow(hwnd, SW_HIDE);
@@ -664,7 +708,6 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       return 0;
 
     case WM_CLOSE:
-      // Hide only; NEVER destroy or terminate the main process.
       ::ShowWindow(hwnd, SW_HIDE);
       return 0;
 
@@ -674,7 +717,7 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
 }
 
 // ---------------------------------------------------------------------------
-// Command Mailbox Window (Receives WM_COPYDATA from Dart Main Isolate)
+// Command Mailbox Window (Lock-Free PostMessage WM_APP + Window Text Buffers)
 // ---------------------------------------------------------------------------
 
 void ParseTelemetryPayload(const std::wstring& payload) {
@@ -708,117 +751,114 @@ void ParseTelemetryPayload(const std::wstring& payload) {
 
 LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
                                 LPARAM lparam) {
-  if (msg == WM_COPYDATA) {
-    const auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
-    if (cds == nullptr) return FALSE;
-
-    const std::wstring payload =
-        (cds->lpData != nullptr && cds->cbData > 0)
-            ? Utf8ToWide(reinterpret_cast<const char*>(cds->lpData),
-                         cds->cbData)
-            : L"";
-
-    switch (cds->dwData) {
-      case kCmdUpdateTelemetry:
+  switch (msg) {
+    case kMsgUpdateTelemetry: {
+      const std::wstring payload = ReadWindowTextWide(g_telemetry_hwnd);
+      if (!payload.empty()) {
         ParseTelemetryPayload(payload);
-        if (g_overlay_hwnd != nullptr && ::IsWindowVisible(g_overlay_hwnd)) {
-          ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
-        }
-        if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
-          ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
-        }
-        return TRUE;
-
-      case kCmdShowOverlay:
-        if (g_overlay_hwnd != nullptr) {
-          const int ow = OverlayWidth();
-          const int oh = OverlayHeight();
-          if (!g_state.overlay_positioned) {
-            RECT work = {0, 0, 1920, 1080};
-            ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-            const int x = std::max<int>(work.left + 16, work.right - ow - 24);
-            const int y = work.top + 24;
-            ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, x, y, ow, oh,
-                           SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            g_state.overlay_positioned = true;
-          } else {
-            ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, 0, 0, ow, oh,
-                           SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-          }
-          ApplyRoundedRegion(g_overlay_hwnd, ow, oh, 18);
-          ::ShowWindow(g_overlay_hwnd, SW_SHOWNOACTIVATE);
-          ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
-          ::SetTimer(g_overlay_hwnd, kTimerOverlayTopmost, 2000, nullptr);
-        }
-        return TRUE;
-
-      case kCmdHideOverlay:
-        if (g_overlay_hwnd != nullptr) {
-          ::KillTimer(g_overlay_hwnd, kTimerOverlayTopmost);
-          ::ShowWindow(g_overlay_hwnd, SW_HIDE);
-        }
-        return TRUE;
-
-      case kCmdShowToast:
-        g_state.is_purging = false;
-        g_state.toast_text = payload;
-        if (g_overlay_hwnd != nullptr) {
-          ::SetTimer(g_overlay_hwnd, kTimerOverlayToast, 2400, nullptr);
-          if (::IsWindowVisible(g_overlay_hwnd)) {
-            ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
-          }
-        }
-        if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
-          ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
-        }
-        return TRUE;
-
-      case kCmdToggleTrayPopup:
-        if (g_popup_hwnd != nullptr) {
-          if (::IsWindowVisible(g_popup_hwnd)) {
-            ::ShowWindow(g_popup_hwnd, SW_HIDE);
-          } else {
-            RECT work = {0, 0, 1920, 1080};
-            ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-            const int x =
-                std::max<int>(work.left + 12, work.right - kPopupW - 12);
-            const int y =
-                std::max<int>(work.top + 12, work.bottom - kPopupH - 12);
-            g_state.popup_shown_tick = ::GetTickCount64();
-            ::SetWindowPos(g_popup_hwnd, HWND_TOPMOST, x, y, kPopupW, kPopupH,
-                           SWP_SHOWWINDOW);
-            ApplyRoundedRegion(g_popup_hwnd, kPopupW, kPopupH, 14);
-            ::ShowWindow(g_popup_hwnd, SW_SHOW);
-            ::SetForegroundWindow(g_popup_hwnd);
-            ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
-          }
-        }
-        return TRUE;
-
-      case kCmdHideTrayPopup:
-        if (g_popup_hwnd != nullptr) {
-          ::ShowWindow(g_popup_hwnd, SW_HIDE);
-        }
-        return TRUE;
-
-      case kCmdRestoreMain:
-        RestoreMainWindowNative();
-        return TRUE;
-
-      case kCmdClearMailbox:
-        g_pending_actions.clear();
-        ::SetWindowTextW(hwnd, L"");
-        return TRUE;
-
-      default:
-        return FALSE;
+      }
+      if (g_overlay_hwnd != nullptr && ::IsWindowVisible(g_overlay_hwnd)) {
+        ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+      }
+      if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+        ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
+      }
+      return 0;
     }
+
+    case kMsgShowOverlay:
+      if (g_overlay_hwnd != nullptr) {
+        const int ow = OverlayWidth();
+        const int oh = OverlayHeight();
+        if (!g_state.overlay_positioned) {
+          const RECT work = GetActiveMonitorWorkArea(false);
+          const int x = std::max<int>(work.left + 16, work.right - ow - 24);
+          const int y = work.top + 24;
+          ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, x, y, ow, oh,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+          g_state.overlay_positioned = true;
+        } else {
+          ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, 0, 0, ow, oh,
+                         SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+        ApplyRoundedRegion(g_overlay_hwnd, ow, oh, 18);
+        ::ShowWindow(g_overlay_hwnd, SW_SHOWNOACTIVATE);
+        ::RedrawWindow(g_overlay_hwnd, nullptr, nullptr,
+                       RDW_INVALIDATE | RDW_UPDATENOW);
+        ::SetTimer(g_overlay_hwnd, kTimerOverlayTopmost, 1500, nullptr);
+      }
+      return 0;
+
+    case kMsgHideOverlay:
+      if (g_overlay_hwnd != nullptr) {
+        ::KillTimer(g_overlay_hwnd, kTimerOverlayTopmost);
+        ::ShowWindow(g_overlay_hwnd, SW_HIDE);
+      }
+      return 0;
+
+    case kMsgShowToast:
+      g_state.is_purging = false;
+      g_state.toast_text = ReadWindowTextWide(g_toast_hwnd);
+      if (g_overlay_hwnd != nullptr) {
+        ::SetTimer(g_overlay_hwnd, kTimerOverlayToast, 2400, nullptr);
+        if (::IsWindowVisible(g_overlay_hwnd)) {
+          ::RedrawWindow(g_overlay_hwnd, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+      }
+      if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+        ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
+      }
+      return 0;
+
+    case kMsgToggleTrayPopup:
+      if (g_popup_hwnd != nullptr) {
+        if (::IsWindowVisible(g_popup_hwnd)) {
+          ::ShowWindow(g_popup_hwnd, SW_HIDE);
+        } else {
+          const RECT work = GetActiveMonitorWorkArea(true);
+          const int x =
+              std::max<int>(work.left + 12, work.right - kPopupW - 12);
+          const int y =
+              std::max<int>(work.top + 12, work.bottom - kPopupH - 12);
+          g_state.popup_shown_tick = ::GetTickCount64();
+          ::SetWindowPos(g_popup_hwnd, HWND_TOPMOST, x, y, kPopupW, kPopupH,
+                         SWP_SHOWWINDOW);
+          ApplyRoundedRegion(g_popup_hwnd, kPopupW, kPopupH, 14);
+          ::ShowWindow(g_popup_hwnd, SW_SHOW);
+          ::SetForegroundWindow(g_popup_hwnd);
+          ::RedrawWindow(g_popup_hwnd, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+      }
+      return 0;
+
+    case kMsgHideTrayPopup:
+      if (g_popup_hwnd != nullptr) {
+        ::ShowWindow(g_popup_hwnd, SW_HIDE);
+      }
+      return 0;
+
+    case kMsgRestoreMain:
+      RestoreMainWindowNative();
+      return 0;
+
+    case kMsgHideMain:
+      HideMainWindowNative();
+      return 0;
+
+    case kMsgClearMailbox:
+      g_pending_actions.clear();
+      ::SetWindowTextW(hwnd, L"");
+      return 0;
+
+    default:
+      return ::DefWindowProcW(hwnd, msg, wparam, lparam);
   }
-  return ::DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
 void InitializeNativeSurfaces(HINSTANCE instance) {
-  // 1. Hidden Mailbox Window
+  // 1. Hidden IPC Mailbox + Text Buffer Windows (zero WM_COPYDATA marshaling)
   WNDCLASSEXW mb_wc = {};
   mb_wc.cbSize = sizeof(WNDCLASSEXW);
   mb_wc.lpfnWndProc = MailboxWndProc;
@@ -830,7 +870,15 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
       0, kMailboxClassName, kMailboxWindowTitle, WS_POPUP, 0, 0, 0, 0, nullptr,
       nullptr, instance, nullptr);
 
-  // 2. Always-on-Top Floating Screen Widget (Overlay HUD)
+  g_telemetry_hwnd = ::CreateWindowExW(
+      0, L"STATIC", kTelemetryBufferTitle, WS_POPUP, 0, 0, 0, 0, nullptr,
+      nullptr, instance, nullptr);
+
+  g_toast_hwnd = ::CreateWindowExW(
+      0, L"STATIC", kToastBufferTitle, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+      instance, nullptr);
+
+  // 2. Always-on-Top Floating Screen Widget (Opaque crisp WS_POPUP)
   WNDCLASSEXW ov_wc = {};
   ov_wc.cbSize = sizeof(WNDCLASSEXW);
   ov_wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
@@ -841,12 +889,9 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
   ::RegisterClassExW(&ov_wc);
 
   g_overlay_hwnd = ::CreateWindowExW(
-      WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
-      kOverlayClassName, kOverlayWindowTitle, WS_POPUP, 0, 0, kOverlayCompactW,
+      WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kOverlayClassName,
+      kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlayCompactW,
       kOverlayCompactH, nullptr, nullptr, instance, nullptr);
-  if (g_overlay_hwnd != nullptr) {
-    ::SetLayeredWindowAttributes(g_overlay_hwnd, 0, 242, LWA_ALPHA);
-  }
 
   // 3. System Tray Quick-Action Popup (360x480)
   WNDCLASSEXW pop_wc = {};
@@ -860,7 +905,8 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
 
   g_popup_hwnd = ::CreateWindowExW(
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kPopupClassName, kPopupWindowTitle,
-      WS_POPUP, 0, 0, kPopupW, kPopupH, nullptr, nullptr, instance, nullptr);
+      WS_POPUP | WS_CLIPCHILDREN, 0, 0, kPopupW, kPopupH, nullptr, nullptr,
+      instance, nullptr);
 }
 
 }  // namespace
@@ -881,7 +927,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       ::CreateMutexW(nullptr, TRUE, kSingleInstanceMutexName);
   if (single_instance_mutex != nullptr &&
       ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    HWND existing_window = ::FindWindowW(nullptr, kMainWindowTitle);
+    HWND existing_window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW",
+                                         kMainWindowTitle);
+    if (existing_window == nullptr) {
+      existing_window = ::FindWindowW(nullptr, kMainWindowTitle);
+    }
     if (existing_window != nullptr) {
       ::ShowWindow(existing_window, SW_SHOW);
       if (::IsIconic(existing_window)) {
@@ -910,7 +960,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   window.SetQuitOnClose(true);
 
-  g_main_hwnd = ::FindWindowW(nullptr, kMainWindowTitle);
+  g_main_hwnd = window.GetHandle();
   InitializeNativeSurfaces(instance);
 
   ::MSG msg;
@@ -921,6 +971,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   if (g_overlay_hwnd != nullptr) ::DestroyWindow(g_overlay_hwnd);
   if (g_popup_hwnd != nullptr) ::DestroyWindow(g_popup_hwnd);
+  if (g_toast_hwnd != nullptr) ::DestroyWindow(g_toast_hwnd);
+  if (g_telemetry_hwnd != nullptr) ::DestroyWindow(g_telemetry_hwnd);
   if (g_mailbox_hwnd != nullptr) ::DestroyWindow(g_mailbox_hwnd);
 
   if (single_instance_mutex != nullptr) {

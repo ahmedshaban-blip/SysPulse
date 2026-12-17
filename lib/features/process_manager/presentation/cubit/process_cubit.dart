@@ -18,6 +18,7 @@ class ProcessCubit extends Cubit<ProcessState> {
   final MultiWindowIpcService _ipcService;
 
   Timer? _pollTimer;
+  Timer? _feedbackTimer;
   bool _isPolling = false;
 
   void startPolling() {
@@ -48,6 +49,22 @@ class ProcessCubit extends Cubit<ProcessState> {
     }
   }
 
+  void _scheduleAutoDismiss() {
+    _feedbackTimer?.cancel();
+    _feedbackTimer = Timer(const Duration(seconds: 4), () {
+      if (!isClosed) {
+        emit(state.copyWith(clearFeedback: true));
+      }
+    });
+  }
+
+  void dismissFeedback() {
+    _feedbackTimer?.cancel();
+    if (!isClosed) {
+      emit(state.copyWith(clearFeedback: true));
+    }
+  }
+
   void setSearchQuery(String query) {
     emit(state.copyWith(searchQuery: query, clearFeedback: true));
   }
@@ -73,6 +90,7 @@ class ProcessCubit extends Cubit<ProcessState> {
           errorMessage: null,
         ),
       );
+      _scheduleAutoDismiss();
       await refreshNow();
     } catch (e) {
       emit(
@@ -81,6 +99,7 @@ class ProcessCubit extends Cubit<ProcessState> {
           statusMessage: null,
         ),
       );
+      _scheduleAutoDismiss();
     }
   }
 
@@ -123,6 +142,7 @@ class ProcessCubit extends Cubit<ProcessState> {
   @override
   Future<void> close() {
     _pollTimer?.cancel();
+    _feedbackTimer?.cancel();
     return super.close();
   }
 }

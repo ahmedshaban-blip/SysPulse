@@ -78,26 +78,30 @@ class OverlayCubit extends Cubit<OverlayState> {
     emit(state.copyWith(activeTab: tab));
   }
 
+  /// Hides the main dashboard directly via Win32 `SW_HIDE` (never stalls on
+  /// `window_manager.setSkipTaskbar`) while keeping System Tray & Watchdog active.
   Future<void> hideToSystemTray() async {
     if (!Platform.isWindows) return;
-    await windowManager.setSkipTaskbar(true);
-    await windowManager.hide();
+    _bridge.hideMainWindowNative();
+    try {
+      await windowManager.hide();
+    } catch (_) {}
   }
 
   Future<void> restoreMainDashboard() async {
     if (!Platform.isWindows) return;
     _bridge.hideTrayPopup();
-    await windowManager.setSkipTaskbar(false);
-    await windowManager.show();
-    if (await windowManager.isMinimized()) {
-      await windowManager.restore();
-    }
-    await windowManager.focus();
     _bridge.restoreMainWindowNative();
+    try {
+      await windowManager.show();
+      if (await windowManager.isMinimized()) {
+        await windowManager.restore();
+      }
+      await windowManager.focus();
+    } catch (_) {}
   }
 
-  /// Launches or hides the native Win32 Always-on-Top Floating Screen Widget
-  /// hosted directly on the main UI thread inside `windows/runner/main.cpp`.
+  /// Launches or hides the native Win32 Always-on-Top Floating Screen Widget.
   Future<void> toggleFloatingWidget() async {
     if (!Platform.isWindows) return;
 
@@ -115,8 +119,7 @@ class OverlayCubit extends Cubit<OverlayState> {
     emit(state.copyWith(floatingWidgetWindowId: 1));
   }
 
-  /// Toggles the native Win32 360x480 System Tray Quick-Action Popup anchored
-  /// above the taskbar clock without ever spawning a second Flutter engine.
+  /// Toggles the native Win32 360x480 System Tray Quick-Action Popup.
   Future<void> toggleTrayPopup() async {
     if (!Platform.isWindows) return;
     _bridge.updateTelemetry(
