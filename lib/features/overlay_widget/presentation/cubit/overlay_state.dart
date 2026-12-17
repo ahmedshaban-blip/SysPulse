@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 
 enum DashboardTab {
   processMonitor,
-  appBlocker,
   ramOptimizer,
   diskCleaner,
+  focusMode,
+  appBlocker,
+  portMonitor,
+  servicesGuard,
 }
 
 class OverlayState extends Equatable {

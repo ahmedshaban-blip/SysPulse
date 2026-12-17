@@ -2,7 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/windows/win32_process_service.dart';
 
-enum ProcessFilterMode { all, backgroundOnly, heavyRam }
+enum ProcessFilterMode { all, backgroundOnly, heavyRam, ecoOrSuspended }
 
 enum ProcessSortField { ram, cpu, instances }
 
@@ -15,6 +15,8 @@ class ProcessState extends Equatable {
     this.searchQuery = '',
     this.filterMode = ProcessFilterMode.all,
     this.sortField = ProcessSortField.ram,
+    this.ecoQosExecutables = const <String>{},
+    this.suspendedExecutables = const <String>{},
     this.statusMessage,
     this.errorMessage,
   });
@@ -26,8 +28,19 @@ class ProcessState extends Equatable {
   final String searchQuery;
   final ProcessFilterMode filterMode;
   final ProcessSortField sortField;
+  final Set<String> ecoQosExecutables;
+  final Set<String> suspendedExecutables;
   final String? statusMessage;
   final String? errorMessage;
+
+  bool isEcoQos(String executableName) =>
+      ecoQosExecutables.contains(executableName.toLowerCase());
+
+  bool isSuspended(String executableName) =>
+      suspendedExecutables.contains(executableName.toLowerCase());
+
+  int get managedCount =>
+      <String>{...ecoQosExecutables, ...suspendedExecutables}.length;
 
   List<GroupedAppProcess> get filteredApps {
     final query = searchQuery.trim().toLowerCase();
@@ -37,6 +50,11 @@ class ProcessState extends Equatable {
         return false;
       }
       if (filterMode == ProcessFilterMode.heavyRam && app.totalRamMb < 150) {
+        return false;
+      }
+      if (filterMode == ProcessFilterMode.ecoOrSuspended &&
+          !isEcoQos(app.executableName) &&
+          !isSuspended(app.executableName)) {
         return false;
       }
       if (query.isNotEmpty) {
@@ -69,6 +87,8 @@ class ProcessState extends Equatable {
     String? searchQuery,
     ProcessFilterMode? filterMode,
     ProcessSortField? sortField,
+    Set<String>? ecoQosExecutables,
+    Set<String>? suspendedExecutables,
     String? statusMessage,
     String? errorMessage,
     bool clearFeedback = false,
@@ -82,6 +102,8 @@ class ProcessState extends Equatable {
       searchQuery: searchQuery ?? this.searchQuery,
       filterMode: filterMode ?? this.filterMode,
       sortField: sortField ?? this.sortField,
+      ecoQosExecutables: ecoQosExecutables ?? this.ecoQosExecutables,
+      suspendedExecutables: suspendedExecutables ?? this.suspendedExecutables,
       statusMessage:
           clearFeedback ? null : (statusMessage ?? this.statusMessage),
       errorMessage: clearFeedback ? null : (errorMessage ?? this.errorMessage),
@@ -97,6 +119,8 @@ class ProcessState extends Equatable {
         searchQuery,
         filterMode,
         sortField,
+        ecoQosExecutables,
+        suspendedExecutables,
         statusMessage,
         errorMessage,
       ];

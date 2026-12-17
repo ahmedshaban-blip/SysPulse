@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/ipc/multi_window_ipc_service.dart';
+import '../../../../core/windows/win32_power_plan_service.dart';
 import '../../../../core/windows/win32_process_service.dart';
 import '../../../../core/windows/win32_ram_service.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_cubit.dart';
@@ -15,10 +16,12 @@ class OptimizerCubit extends Cubit<OptimizerState> {
   OptimizerCubit({
     required Win32RamService ramService,
     required Win32ProcessService processService,
+    required Win32PowerPlanService powerPlanService,
     required SharedPreferences prefs,
     required MultiWindowIpcService ipcService,
   })  : _ramService = ramService,
         _processService = processService,
+        _powerPlanService = powerPlanService,
         _prefs = prefs,
         _ipcService = ipcService,
         super(
@@ -29,6 +32,16 @@ class OptimizerCubit extends Cubit<OptimizerState> {
                 prefs.getInt('syspulse_autoclean_threshold') ?? 75,
             autoCleanSustainedSeconds:
                 prefs.getInt('syspulse_autoclean_seconds') ?? 10,
+            cpuGuardEnabled:
+                prefs.getBool('syspulse_cpuguard_enabled') ?? false,
+            cpuSpikeThresholdPercent:
+                prefs.getInt('syspulse_cpuguard_threshold') ?? 25,
+            cpuSpikeSustainedSeconds:
+                prefs.getInt('syspulse_cpuguard_seconds') ?? 10,
+            cpuGuardBackgroundOnly:
+                prefs.getBool('syspulse_cpuguard_bg_only') ?? true,
+            cpuGuardUseEcoQos:
+                prefs.getBool('syspulse_cpuguard_ecoqos') ?? true,
           ),
         );
 
@@ -36,16 +49,21 @@ class OptimizerCubit extends Cubit<OptimizerState> {
 
   final Win32RamService _ramService;
   final Win32ProcessService _processService;
+  final Win32PowerPlanService _powerPlanService;
   final SharedPreferences _prefs;
   final MultiWindowIpcService _ipcService;
 
+  final Map<String, int> _highCpuSecondsByExe = <String, int>{};
+
   Timer? _telemetryTimer;
   Timer? _bannerDismissTimer;
+  Timer? _powerBannerTimer;
 
   void startTelemetryStream() {
     _ipcService.onPurgeRamRequested = () {
       purgeRamNow();
     };
+    refreshPowerPlans();
     _telemetryTimer?.cancel();
     _sampleTelemetry();
     _telemetryTimer = Timer.periodic(
@@ -84,6 +102,14 @@ class OptimizerCubit extends Cubit<OptimizerState> {
       highSeconds = 0;
     }
 
+    // Evaluate CPU Spike Auto-Throttle (ProBalance-style)
+    List<CpuThrottleLogEntry>? updatedLogs;
+    if (state.cpuGuardEnabled) {
+      updatedLogs = _evaluateCpuSpikeGuard(processCubit);
+    } else if (_highCpuSecondsByExe.isNotEmpty) {
+      _highCpuSecondsByExe.clear();
+    }
+
     if (!isClosed) {
       emit(
         state.copyWith(
@@ -92,6 +118,7 @@ class OptimizerCubit extends Cubit<OptimizerState> {
           ramHistory: nextRamHistory,
           cpuHistory: nextCpuHistory,
           consecutiveHighSeconds: highSeconds,
+          cpuGuardLogs: updatedLogs ?? state.cpuGuardLogs,
         ),
       );
     }
@@ -115,6 +142,59 @@ class OptimizerCubit extends Cubit<OptimizerState> {
       emit(state.copyWith(consecutiveHighSeconds: 0));
       await purgeRamNow();
     }
+  }
+
+  List<CpuThrottleLogEntry>? _evaluateCpuSpikeGuard(ProcessCubit processCubit) {
+    final activeKeys = <String>{};
+    List<CpuThrottleLogEntry>? nextLogs;
+
+    for (final app in processCubit.state.allApps) {
+      if (app.isProtected) continue;
+      if (state.cpuGuardBackgroundOnly && !app.isBackgroundOrTray) continue;
+
+      final key = app.executableName.toLowerCase();
+      activeKeys.add(key);
+
+      if (processCubit.state.isEcoQos(key) ||
+          processCubit.state.isSuspended(key)) {
+        _highCpuSecondsByExe.remove(key);
+        continue;
+      }
+
+      if (app.cpuPercent >= state.cpuSpikeThresholdPercent) {
+        final accumulated = (_highCpuSecondsByExe[key] ?? 0) + 2;
+        if (accumulated >= state.cpuSpikeSustainedSeconds) {
+          _highCpuSecondsByExe.remove(key);
+          final throttled = processCubit.applyThrottleToApp(
+            app,
+            useEcoQos: state.cpuGuardUseEcoQos,
+          );
+          if (throttled) {
+            nextLogs ??= List<CpuThrottleLogEntry>.of(state.cpuGuardLogs);
+            nextLogs.insert(
+              0,
+              CpuThrottleLogEntry(
+                executableName: app.executableName,
+                cpuPercent: app.cpuPercent,
+                modeLabel:
+                    state.cpuGuardUseEcoQos ? 'EcoQoS + Idle' : 'Below Normal',
+                timestamp: DateTime.now(),
+              ),
+            );
+            if (nextLogs.length > 30) {
+              nextLogs.removeLast();
+            }
+          }
+        } else {
+          _highCpuSecondsByExe[key] = accumulated;
+        }
+      } else {
+        _highCpuSecondsByExe.remove(key);
+      }
+    }
+
+    _highCpuSecondsByExe.removeWhere((k, _) => !activeKeys.contains(k));
+    return nextLogs;
   }
 
   Future<RamPurgeResult?> purgeRamNow() async {
@@ -149,14 +229,10 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     }
   }
 
+  // RAM Auto-Clean settings
   Future<void> setAutoCleanEnabled(bool enabled) async {
     await _prefs.setBool('syspulse_autoclean_enabled', enabled);
-    emit(
-      state.copyWith(
-        autoCleanEnabled: enabled,
-        consecutiveHighSeconds: 0,
-      ),
-    );
+    emit(state.copyWith(autoCleanEnabled: enabled, consecutiveHighSeconds: 0));
   }
 
   Future<void> setAutoCleanThreshold(int percent) async {
@@ -171,10 +247,98 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     emit(state.copyWith(autoCleanSustainedSeconds: clamped));
   }
 
+  // CPU Spike Auto-Throttle settings
+  Future<void> setCpuGuardEnabled(bool enabled) async {
+    await _prefs.setBool('syspulse_cpuguard_enabled', enabled);
+    _highCpuSecondsByExe.clear();
+    emit(state.copyWith(cpuGuardEnabled: enabled));
+  }
+
+  Future<void> setCpuSpikeThreshold(int percent) async {
+    final clamped = percent.clamp(15, 80);
+    await _prefs.setInt('syspulse_cpuguard_threshold', clamped);
+    emit(state.copyWith(cpuSpikeThresholdPercent: clamped));
+  }
+
+  Future<void> setCpuSpikeSustainedSeconds(int seconds) async {
+    final clamped = seconds.clamp(5, 60);
+    await _prefs.setInt('syspulse_cpuguard_seconds', clamped);
+    emit(state.copyWith(cpuSpikeSustainedSeconds: clamped));
+  }
+
+  Future<void> setCpuGuardBackgroundOnly(bool backgroundOnly) async {
+    await _prefs.setBool('syspulse_cpuguard_bg_only', backgroundOnly);
+    _highCpuSecondsByExe.clear();
+    emit(state.copyWith(cpuGuardBackgroundOnly: backgroundOnly));
+  }
+
+  Future<void> setCpuGuardUseEcoQos(bool useEcoQos) async {
+    await _prefs.setBool('syspulse_cpuguard_ecoqos', useEcoQos);
+    emit(state.copyWith(cpuGuardUseEcoQos: useEcoQos));
+  }
+
+  // Power Plan Switcher
+  Future<void> refreshPowerPlans() async {
+    final plans = await _powerPlanService.listPowerPlans();
+    if (!isClosed) {
+      emit(state.copyWith(powerPlans: plans));
+    }
+  }
+
+  Future<void> switchPowerPlan(String guid, {String? displayName}) async {
+    emit(state.copyWith(isSwitchingPowerPlan: true));
+    final ok = await _powerPlanService.setActivePowerPlan(guid);
+    final refreshed = await _powerPlanService.listPowerPlans();
+    if (isClosed) return;
+
+    emit(
+      state.copyWith(
+        isSwitchingPowerPlan: false,
+        powerPlans: refreshed,
+        powerPlanBannerMessage: ok
+            ? 'Power Plan switched to ${displayName ?? refreshed.firstWhere((p) => p.isActive, orElse: () => refreshed.first).name}.'
+            : 'Could not switch Windows Power Plan.',
+      ),
+    );
+    _schedulePowerBannerDismiss();
+  }
+
+  Future<void> activatePowerPreset(PowerPlanCategory preset) async {
+    emit(state.copyWith(isSwitchingPowerPlan: true));
+    final ok = await _powerPlanService.ensureAndActivatePreset(preset);
+    final refreshed = await _powerPlanService.listPowerPlans();
+    if (isClosed) return;
+
+    final activeName = refreshed
+        .where((p) => p.isActive)
+        .map((p) => p.name)
+        .firstOrNull;
+    emit(
+      state.copyWith(
+        isSwitchingPowerPlan: false,
+        powerPlans: refreshed,
+        powerPlanBannerMessage: ok
+            ? 'Active Power Plan: ${activeName ?? preset.name}.'
+            : 'Preset unavailable on this hardware (Modern Standby restriction).',
+      ),
+    );
+    _schedulePowerBannerDismiss();
+  }
+
+  void _schedulePowerBannerDismiss() {
+    _powerBannerTimer?.cancel();
+    _powerBannerTimer = Timer(const Duration(seconds: 4), () {
+      if (!isClosed) {
+        emit(state.copyWith(clearPowerPlanBanner: true));
+      }
+    });
+  }
+
   @override
   Future<void> close() {
     _telemetryTimer?.cancel();
     _bannerDismissTimer?.cancel();
+    _powerBannerTimer?.cancel();
     return super.close();
   }
 }

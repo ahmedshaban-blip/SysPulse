@@ -3,15 +3,33 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/windows/win32_disk_cleaner_service.dart';
+import '../../../../core/windows/win32_large_file_hunter_service.dart';
 import 'cleaner_state.dart';
 
 class CleanerCubit extends Cubit<CleanerState> {
-  CleanerCubit({required Win32DiskCleanerService cleanerService})
-      : _cleanerService = cleanerService,
+  CleanerCubit({
+    required Win32DiskCleanerService cleanerService,
+    required Win32LargeFileHunterService hunterService,
+  })  : _cleanerService = cleanerService,
+        _hunterService = hunterService,
         super(const CleanerState());
 
   final Win32DiskCleanerService _cleanerService;
+  final Win32LargeFileHunterService _hunterService;
   Timer? _bannerDismissTimer;
+  Timer? _hunterFeedbackTimer;
+
+  void selectSubTab(DiskCleanerSubTab tab) {
+    emit(state.copyWith(activeSubTab: tab));
+  }
+
+  void setMinHuntSizeMb(int mb) {
+    emit(state.copyWith(minHuntSizeMb: mb));
+  }
+
+  void setMaxHuntResults(int count) {
+    emit(state.copyWith(maxHuntResults: count));
+  }
 
   void refreshDriveStats() {
     final stats = _cleanerService.getCDriveStats();
@@ -31,6 +49,62 @@ class CleanerCubit extends Cubit<CleanerState> {
         driveStats: _cleanerService.getCDriveStats(),
       ),
     );
+  }
+
+  Future<void> huntLargeItems() async {
+    if (state.isHunting) return;
+    emit(state.copyWith(isHunting: true, clearHunterFeedback: true));
+    final report = await _hunterService.huntLargeItems(
+      minSizeMb: state.minHuntSizeMb,
+      maxResults: state.maxHuntResults,
+    );
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        isHunting: false,
+        huntReport: report,
+        driveStats: _cleanerService.getCDriveStats(),
+      ),
+    );
+  }
+
+  Future<void> revealLargeItem(LargeStorageItem item) async {
+    await _hunterService.revealInExplorer(item.fullPath);
+  }
+
+  Future<void> deleteLargeItem(LargeStorageItem item) async {
+    final deleted = await _hunterService.deleteItemSafely(item);
+    if (isClosed) return;
+
+    LargeHuntReport? nextReport = state.huntReport;
+    if (deleted && nextReport != null) {
+      nextReport = LargeHuntReport(
+        largestFiles: nextReport.largestFiles
+            .where((f) => f.fullPath != item.fullPath)
+            .toList(),
+        largestFolders: nextReport.largestFolders
+            .where((f) => f.fullPath != item.fullPath)
+            .toList(),
+        scannedFilesCount: nextReport.scannedFilesCount,
+      );
+    }
+
+    emit(
+      state.copyWith(
+        huntReport: nextReport,
+        driveStats: _cleanerService.getCDriveStats(),
+        hunterFeedbackMessage: deleted
+            ? 'Deleted ${item.name} and reclaimed ${item.formattedSize}.'
+            : 'Could not delete ${item.name} (file locked or protected by Windows).',
+      ),
+    );
+
+    _hunterFeedbackTimer?.cancel();
+    _hunterFeedbackTimer = Timer(const Duration(seconds: 4), () {
+      if (!isClosed) {
+        emit(state.copyWith(clearHunterFeedback: true));
+      }
+    });
   }
 
   void toggleTargetSelection(String id, bool selected) {
@@ -64,7 +138,6 @@ class CleanerCubit extends Cubit<CleanerState> {
     final report = await _cleanerService.cleanSelectedTargets(state.targets);
     if (isClosed) return;
 
-    // Immediately zero out cleaned targets instead of triggering a slow rescan
     final updatedTargets = state.targets
         .where((t) => !(t.isSelected && t.isLeftoverFolder))
         .map(
@@ -95,6 +168,7 @@ class CleanerCubit extends Cubit<CleanerState> {
   @override
   Future<void> close() {
     _bannerDismissTimer?.cancel();
+    _hunterFeedbackTimer?.cancel();
     return super.close();
   }
 }
