@@ -7,7 +7,6 @@ import 'package:window_manager/window_manager.dart';
 import 'core/di/injection_container.dart';
 import 'core/ipc/multi_window_ipc_service.dart';
 import 'core/theme/app_theme.dart';
-import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
 import 'features/dashboard/presentation/pages/main_dashboard_page.dart';
 import 'features/disk_cleaner/presentation/cubit/cleaner_cubit.dart';
@@ -24,9 +23,6 @@ import 'features/services_guard/presentation/cubit/services_guard_cubit.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final launchedFromStartup =
-      StartupRegistrationService.launchedFromStartup(args);
-
   await configureDependencies();
 
   if (Platform.isWindows) {
@@ -40,14 +36,8 @@ Future<void> main(List<String> args) async {
     );
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
       await windowManager.setPreventClose(true);
-      if (launchedFromStartup) {
-        // Started by the Windows startup entry: the widget is the window, and
-        // the dashboard stays closed until it is asked for.
-        await windowManager.hide();
-      } else {
-        await windowManager.show();
-        await windowManager.focus();
-      }
+      await windowManager.show();
+      await windowManager.focus();
     });
   }
 
@@ -65,10 +55,6 @@ Future<void> main(List<String> args) async {
   final focusModeCubit = sl<FocusModeCubit>();
   final servicesGuardCubit = sl<ServicesGuardCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
-  if (launchedFromStartup) {
-    // The whole service runs here, with the dashboard never shown.
-    await overlayCubit.showFloatingWidget();
-  }
   final optimizerCubit = sl<OptimizerCubit>()..startTelemetryStream();
 
   final trayService = TrayService(

@@ -119,19 +119,6 @@ class OverlayCubit extends Cubit<OverlayState> {
     emit(state.copyWith(floatingWidgetWindowId: 1));
   }
 
-  /// Brings the floating widget up without touching the dashboard, used when
-  /// the app is launched by its Windows startup entry.
-  Future<void> showFloatingWidget() async {
-    if (!Platform.isWindows) return;
-    if (state.isFloatingWidgetOpen) return;
-    _bridge.updateTelemetry(
-      isDarkMode: state.themeMode == ThemeMode.dark,
-      telemetry: _ipcService.latestTelemetry,
-    );
-    _bridge.showOverlay();
-    emit(state.copyWith(floatingWidgetWindowId: 1));
-  }
-
   /// Toggles the native Win32 360x480 System Tray Quick-Action Popup.
   Future<void> toggleTrayPopup() async {
     if (!Platform.isWindows) return;
