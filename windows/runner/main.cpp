@@ -287,6 +287,24 @@ void FillSolidRect(HDC dc, int l, int t, int r, int b, COLORREF fill) {
   ::DeleteObject(brush);
 }
 
+// The floating widget is light glass in both of its states, whatever theme the
+// dashboard is in, so the resting square and the wide bar never flip colour as
+// it grows.
+constexpr Palette kOverlayPalette = {
+    RgbHex(0xF2F4F0),  // background
+    RgbHex(0xF2F4F0),  // surface
+    RgbHex(0xFFFFFF),  // surface_subtle (bar tracks)
+    RgbHex(0xD1E5E0),  // border_subtle
+    RgbHex(0x16A37F),  // primary (bar fill)
+    RgbHex(0xFFFFFF),  // on_primary
+    RgbHex(0xF07156),  // accent (above 80%)
+    RgbHex(0xFFFFFF),  // on_accent
+    RgbHex(0x0F172A),  // text_primary (values)
+    RgbHex(0x475569),  // text_secondary (labels)
+    RgbHex(0x15803D),  // success
+    RgbHex(0xDCFCE7),  // success_subtle
+};
+
 // ---------------------------------------------------------------------------
 // Acrylic backdrop for the floating widget (DWM composition attribute)
 // ---------------------------------------------------------------------------
@@ -386,7 +404,9 @@ void DrawStyledTextShadowed(HDC dc, const std::wstring& text, int l, int t,
 }
 
 COLORREF OverlayTextShadow() {
-  return g_state.is_dark ? RGB(0, 0, 0) : RGB(255, 255, 255);
+  // Dark text on light glass: the shadow lifts the glyph edges off the tint
+  // without darkening them.
+  return RGB(255, 255, 255);
 }
 
 std::wstring FormatFixed1(double value) {
@@ -506,7 +526,9 @@ void PaintOverlayHud(HWND hwnd) {
   HBITMAP mem_bmp = ::CreateCompatibleBitmap(hdc, w, h);
   HGDIOBJ old_bmp = ::SelectObject(mem_dc, mem_bmp);
 
-  const Palette& pal = g_state.is_dark ? kDarkPalette : kLightPalette;
+  // Always the light glass palette: the widget does not follow the dashboard
+  // theme, so the two states stay the same colour through the hover.
+  const Palette& pal = kOverlayPalette;
   ::SetBkMode(mem_dc, TRANSPARENT);
 
   // With the acrylic backdrop live DWM composites pure black away, so the shell
@@ -995,12 +1017,7 @@ void ParseTelemetryPayload(const std::wstring& payload) {
 
   const auto header = SplitWide(lines[0], L'\t');
   if (header.size() >= 6) {
-    const bool was_dark = g_state.is_dark;
     g_state.is_dark = (header[0] == L"1");
-    if (was_dark != g_state.is_dark && g_state.overlay_acrylic &&
-        g_overlay_hwnd != nullptr) {
-      ApplyOverlayAcrylic(g_overlay_hwnd, g_state.is_dark);
-    }
     g_state.cpu_percent = ParseDoubleSafe(header[1]);
     g_state.ram_percent = ParseDoubleSafe(header[2]);
     g_state.ram_used_gb = ParseDoubleSafe(header[3]);
@@ -1168,7 +1185,8 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kOverlayClassName,
       kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlaySquareW,
       kOverlaySquareH, nullptr, nullptr, instance, nullptr);
-  g_state.overlay_acrylic = ApplyOverlayAcrylic(g_overlay_hwnd, g_state.is_dark);
+  // Light tint in both states, matching the light glass palette above.
+  g_state.overlay_acrylic = ApplyOverlayAcrylic(g_overlay_hwnd, false);
   ApplyRoundedRegion(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH, 18);
 
   // 3. System Tray Quick-Action Popup (360x480)
