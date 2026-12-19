@@ -298,15 +298,15 @@ void DrawRoundRectBox(HDC dc, int l, int t, int r, int b, int radius,
 // real coverage and composited by overlay::Frame.
 overlay::HudPalette OverlayAcrylicPalette() {
   overlay::HudPalette palette;
-  palette.glass = {255, 255, 255, 77};       // 30% white glass
+  palette.glass = {0x0B, 0x12, 0x20, 140};   // dark glass at 55%
   palette.border = {255, 255, 255, 115};     // 45% white hairline
   palette.highlight = {255, 255, 255, 89};   // 35% highlight along the top
   palette.inner_edge = {0, 0, 0, 115};       // 1px dark inner edge
   palette.track = {0x47, 0x55, 0x69, 255};   // #475569, opaque
   palette.ram = {0x2D, 0xD4, 0xBF, 255};     // #2DD4BF, opaque
   palette.cpu = {0x86, 0xEF, 0xAC, 255};     // #86EFAC, opaque
-  palette.value = {0x0F, 0x17, 0x2A, 255};   // #0F172A values
-  palette.label = {0x47, 0x55, 0x69, 255};   // #475569 labels
+  palette.value = {255, 255, 255, 255};      // plain white values
+  palette.label = {0xD1, 0xD5, 0xDB, 255};   // #D1D5DB labels
   palette.on_accent = {255, 255, 255, 255};
   palette.chip = {255, 255, 255, 26};
   palette.chip_border = {255, 255, 255, 51};
@@ -318,17 +318,17 @@ overlay::HudPalette OverlayAcrylicPalette() {
 // text on an opaque white panel has nothing behind it to be read against.
 overlay::HudPalette OverlayOpaquePalette() {
   overlay::HudPalette palette;
-  palette.glass = {0xF4, 0xF6, 0xF5, 255};
-  palette.border = {0xB4, 0xB4, 0xB4, 255};
+  palette.glass = {0x0B, 0x12, 0x20, 255};
+  palette.border = {0x3A, 0x44, 0x55, 255};
   palette.highlight = {255, 255, 255, 0};
   palette.inner_edge = {0, 0, 0, 0};
-  palette.track = {0xE2, 0xE8, 0xE6, 255};
+  palette.track = {0x47, 0x55, 0x69, 255};
   palette.ram = {0x2D, 0xD4, 0xBF, 255};
   palette.cpu = {0x86, 0xEF, 0xAC, 255};
-  palette.value = {0x0F, 0x17, 0x2A, 255};
-  palette.label = {0x47, 0x55, 0x69, 255};
-  palette.chip = {0xE8, 0xEC, 0xEF, 255};
-  palette.chip_border = {0xD1, 0xE5, 0xE0, 255};
+  palette.value = {255, 255, 255, 255};
+  palette.label = {0xD1, 0xD5, 0xDB, 255};
+  palette.chip = {255, 255, 255, 26};
+  palette.chip_border = {255, 255, 255, 51};
   return palette;
 }
 

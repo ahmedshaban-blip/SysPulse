@@ -42,18 +42,22 @@ int Red(std::uint32_t pixel) { return static_cast<int>((pixel >> 16) & 0xFF); }
 int Green(std::uint32_t pixel) { return static_cast<int>((pixel >> 8) & 0xFF); }
 int Blue(std::uint32_t pixel) { return static_cast<int>(pixel & 0xFF); }
 
-// The glass body is one translucent white sheet: 30% coverage everywhere inside
-// the rounded shape, fully transparent outside it.
+// The glass body is one translucent sheet: its own colour at its own coverage
+// everywhere inside the rounded shape, fully transparent outside it.
 void TestGlassBody() {
   overlay::Frame frame(72, 72);
   overlay::HudPalette palette;
   overlay::PaintGlass(frame, 20.0f, palette);
 
   const std::uint32_t centre = frame.Pixel(36, 36);
-  CheckNear(Alpha(centre), 77, 1, "glass alpha is 30%");
-  CheckNear(Red(centre), 77, 1, "glass red is premultiplied white at 30%");
-  CheckNear(Green(centre), 77, 1, "glass green is premultiplied white at 30%");
-  CheckNear(Blue(centre), 77, 1, "glass blue is premultiplied white at 30%");
+  const int glass_alpha = palette.glass.a;
+  CheckNear(Alpha(centre), glass_alpha, 1, "glass alpha is the palette coverage");
+  CheckNear(Red(centre), (palette.glass.r * glass_alpha) / 255, 1,
+            "glass red is the palette colour premultiplied");
+  CheckNear(Green(centre), (palette.glass.g * glass_alpha) / 255, 1,
+            "glass green is the palette colour premultiplied");
+  CheckNear(Blue(centre), (palette.glass.b * glass_alpha) / 255, 1,
+            "glass blue is the palette colour premultiplied");
 
   Check(Alpha(frame.Pixel(0, 0)) == 0, "corner outside the radius is clear");
   Check(Alpha(frame.Pixel(71, 71)) == 0, "opposite corner is clear");
@@ -157,7 +161,8 @@ void TestWholeFrame() {
     Check(frame.IsPremultiplied(), "composed frame is premultiplied");
 
     const std::uint32_t body = frame.Pixel(size / 2, 10);
-    Check(Alpha(body) >= 77, "the glass body is at least the 30% tint");
+    Check(Alpha(body) >= palette.glass.a,
+          "the glass body carries at least the palette tint");
 
     const std::uint32_t border = frame.Pixel(0, 36);
     Check(Alpha(border) > 90, "the hairline is visible on the edge");
