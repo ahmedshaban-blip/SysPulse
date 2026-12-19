@@ -59,7 +59,8 @@ class Frame {
   Frame(int width, int height)
       : width_(std::max(width, 0)),
         height_(std::max(height, 0)),
-        pixels_(static_cast<std::size_t>(width_) * height_ * 4, 0) {
+        pixels_(static_cast<std::size_t>(width_) * height_ * 4,
+              static_cast<std::uint8_t>(0)) {
     ResetClip();
   }
 
@@ -70,7 +71,9 @@ class Frame {
   // composites.
   const std::uint8_t* bits() const { return pixels_.data(); }
 
-  void Clear() { std::fill(pixels_.begin(), pixels_.end(), 0); }
+  void Clear() {
+    std::fill(pixels_.begin(), pixels_.end(), static_cast<std::uint8_t>(0));
+  }
 
   // Everything drawn outside this rectangle is dropped. The frame starts with
   // no clip at all.
