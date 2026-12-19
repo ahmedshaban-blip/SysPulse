@@ -46,6 +46,15 @@ constexpr int kOverlayCompactH = 72;
 constexpr int kOverlayExpandedW = 268;
 constexpr int kOverlayExpandedH = 186;
 
+// Resting state of the floating widget: a 72x72 glass square that grows into
+// the 252x72 bar while the pointer is over it and shrinks back when it leaves.
+constexpr int kOverlaySquareW = 72;
+constexpr int kOverlaySquareH = 72;
+constexpr UINT_PTR kTimerOverlayHover = 3;
+constexpr int kOverlayHoverPollMs = 40;
+constexpr double kOverlayGrowStep = 0.16;
+constexpr ULONGLONG kOverlayHoverExitDelayMs = 320;
+
 constexpr int kPopupW = 360;
 constexpr int kPopupH = 480;
 
@@ -117,6 +126,11 @@ struct TelemetryState {
   std::vector<TopAppEntry> top_apps;
   bool overlay_expanded = false;
   bool overlay_positioned = false;
+  double overlay_grow = 0.0;
+  ULONGLONG overlay_hover_exit_tick = 0;
+  bool overlay_acrylic = false;
+  int overlay_anchor_right = 0;
+  int overlay_anchor_top = 0;
   bool is_purging = false;
   std::wstring toast_text;
   ULONGLONG popup_shown_tick = 0;
@@ -269,6 +283,74 @@ void FillSolidRect(HDC dc, int l, int t, int r, int b, COLORREF fill) {
   ::DeleteObject(brush);
 }
 
+// ---------------------------------------------------------------------------
+// Acrylic backdrop for the floating widget (DWM composition attribute)
+// ---------------------------------------------------------------------------
+
+#ifndef WCA_ACCENT_POLICY
+#define WCA_ACCENT_POLICY 19
+#endif
+#ifndef ACCENT_ENABLE_ACRYLICBLURBEHIND
+#define ACCENT_ENABLE_ACRYLICBLURBEHIND 4
+#endif
+
+struct AccentPolicyNative {
+  int accent_state;
+  int accent_flags;
+  int gradient_color;
+  int animation_id;
+};
+
+struct WindowCompositionAttributeDataNative {
+  int attribute;
+  void* data;
+  unsigned long data_size;
+};
+
+using SetWindowCompositionAttributeFn =
+    BOOL(WINAPI*)(HWND, WindowCompositionAttributeDataNative*);
+
+SetWindowCompositionAttributeFn ResolveSetWindowCompositionAttribute() {
+  static SetWindowCompositionAttributeFn cached = [] {
+    HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+    if (user32 == nullptr) {
+      return static_cast<SetWindowCompositionAttributeFn>(nullptr);
+    }
+    return reinterpret_cast<SetWindowCompositionAttributeFn>(
+        ::GetProcAddress(user32, "SetWindowCompositionAttribute"));
+  }();
+  return cached;
+}
+
+// Real acrylic behind the widget with a translucent tint. Returns false when
+// the OS does not expose the composition attribute, in which case the widget
+// paints its own translucent tint over an opaque surface instead.
+bool ApplyOverlayAcrylic(HWND hwnd, bool dark) {
+  if (hwnd == nullptr) return false;
+  auto set_attr = ResolveSetWindowCompositionAttribute();
+  if (set_attr == nullptr) return false;
+
+  // 0xAABBGGRR tint laid over the blurred desktop behind the window.
+  const int tint = dark ? static_cast<int>(0xB4141E24)
+                        : static_cast<int>(0xB4E9F2F0);
+
+  AccentPolicyNative policy = {};
+  policy.accent_state = ACCENT_ENABLE_ACRYLICBLURBEHIND;
+  policy.accent_flags = 0;
+  policy.gradient_color = tint;
+  policy.animation_id = 0;
+
+  WindowCompositionAttributeDataNative data = {};
+  data.attribute = WCA_ACCENT_POLICY;
+  data.data = &policy;
+  data.data_size = sizeof(policy);
+  if (set_attr(hwnd, &data) != FALSE) return true;
+
+  // Older Windows 10 builds: plain blur behind the same tint.
+  policy.accent_state = 3;  // ACCENT_ENABLE_BLURBEHIND
+  return set_attr(hwnd, &data) != FALSE;
+}
+
 HFONT CreateUiFont(const wchar_t* face, int height_px, int weight) {
   return ::CreateFontW(-height_px, 0, 0, 0, weight, FALSE, FALSE, FALSE,
                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -300,12 +382,76 @@ std::wstring FormatFixed0(double value) {
 // Mode C: Always-on-Top Floating Screen Widget (Native Win32 HUD)
 // ---------------------------------------------------------------------------
 
+double OverlayGrow() {
+  return g_state.overlay_expanded
+             ? 1.0
+             : std::clamp(g_state.overlay_grow, 0.0, 1.0);
+}
+
 int OverlayWidth() {
-  return g_state.overlay_expanded ? kOverlayExpandedW : kOverlayCompactW;
+  if (g_state.overlay_expanded) return kOverlayExpandedW;
+  const double grow = OverlayGrow();
+  return kOverlaySquareW + static_cast<int>(std::lround(
+                              (kOverlayCompactW - kOverlaySquareW) * grow));
 }
 
 int OverlayHeight() {
   return g_state.overlay_expanded ? kOverlayExpandedH : kOverlayCompactH;
+}
+
+// Grows and shrinks around the widget's right edge so it never runs off the
+// right of the work area while the pointer is on it.
+void ResizeOverlayAnchored(HWND hwnd) {
+  RECT rc;
+  if (::GetWindowRect(hwnd, &rc) == 0) return;
+  const int right =
+      g_state.overlay_anchor_right > 0 ? g_state.overlay_anchor_right : rc.right;
+  const int top =
+      g_state.overlay_anchor_top != 0 ? g_state.overlay_anchor_top : rc.top;
+  const int nw = OverlayWidth();
+  const int nh = OverlayHeight();
+  if (nw == rc.right - rc.left && nh == rc.bottom - rc.top && right == rc.right &&
+      top == rc.top) {
+    return;
+  }
+  ::SetWindowPos(hwnd, nullptr, right - nw, top, nw, nh,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  ApplyRoundedRegion(hwnd, nw, nh, 18);
+  ::InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+void PaintOverlaySquare(HDC dc, int w, int h, const Palette& pal) {
+  HFONT label_font = CreateUiFont(L"Consolas", 11, FW_BOLD);
+  const int pad = 10;
+
+  auto draw_mini = [&](const wchar_t* label, double pct, int label_y) {
+    const double clamped = std::clamp(pct, 0.0, 100.0);
+    const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
+
+    DrawStyledText(dc, label, pad, label_y, w - pad - 22, label_y + 12,
+                   label_font, pal.text_secondary,
+                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawStyledText(dc, FormatFixed0(clamped) + L"%", w - pad - 24, label_y,
+                   w - pad, label_y + 12, label_font, pal.text_primary,
+                   DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+
+    const int track_l = pad;
+    const int track_r = w - pad;
+    const int track_t = label_y + 14;
+    const int track_b = label_y + 20;
+    DrawRoundRectBox(dc, track_l, track_t, track_r, track_b, 4,
+                     pal.surface_subtle, pal.border_subtle);
+    const int fill_w =
+        static_cast<int>(std::round((track_r - track_l) * (clamped / 100.0)));
+    if (fill_w > 2) {
+      DrawRoundRectBox(dc, track_l, track_t, track_l + fill_w, track_b, 4,
+                       bar_col, bar_col);
+    }
+  };
+
+  draw_mini(L"RAM", g_state.ram_percent, 16);
+  draw_mini(L"CPU", g_state.cpu_percent, 40);
+  ::DeleteObject(label_font);
 }
 
 bool PointInRectCoords(int x, int y, int l, int t, int r, int b) {
@@ -331,99 +477,104 @@ void PaintOverlayHud(HWND hwnd) {
   const Palette& pal = g_state.is_dark ? kDarkPalette : kLightPalette;
   ::SetBkMode(mem_dc, TRANSPARENT);
 
-  DrawRoundRectBox(mem_dc, 0, 0, w, h, 18, pal.surface, pal.border_subtle);
+  // With the acrylic backdrop live DWM composites pure black away, so the shell
+  // stays black and the tinted blur behind it shows through. Without acrylic
+  // the shell paints its own solid surface.
+  const bool square = !g_state.overlay_expanded && OverlayGrow() < 0.5;
+  const COLORREF shell = g_state.overlay_acrylic ? RGB(0, 0, 0) : pal.surface;
+  DrawRoundRectBox(mem_dc, 0, 0, w, h, square ? 16 : 18, shell,
+                   pal.border_subtle);
 
-  HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD);
-  HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_SEMIBOLD);
-  HFONT ui_font = CreateUiFont(L"Segoe UI", 12, FW_SEMIBOLD);
-  HFONT boost_font = CreateUiFont(L"Segoe UI Symbol", 15, FW_BOLD);
-
-  const int left_end = w - 78;
-  if (!g_state.toast_text.empty()) {
-    DrawRoundRectBox(mem_dc, 12, 18, left_end, 54, 10, pal.success_subtle,
-                     pal.success);
-    DrawStyledText(mem_dc, g_state.toast_text, 14, 18, left_end - 2, 54,
-                   mono_bold, pal.success,
-                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+  if (square) {
+    PaintOverlaySquare(mem_dc, w, h, pal);
   } else {
-    auto draw_bar = [&](const wchar_t* label, double pct, int top_y) {
-      const double clamped = std::clamp(pct, 0.0, 100.0);
-      const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
+    HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD);
+    HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_SEMIBOLD);
+    HFONT ui_font = CreateUiFont(L"Segoe UI", 12, FW_SEMIBOLD);
+    HFONT boost_font = CreateUiFont(L"Segoe UI Symbol", 15, FW_BOLD);
 
-      DrawStyledText(mem_dc, label, 12, top_y - 2, 44, top_y + 16, mono_bold,
-                     pal.text_secondary, DT_VCENTER | DT_SINGLELINE);
+    const int left_end = w - 78;
+    if (!g_state.toast_text.empty()) {
+      DrawRoundRectBox(mem_dc, 12, 18, left_end, 54, 10, pal.success_subtle,
+                       pal.success);
+      DrawStyledText(mem_dc, g_state.toast_text, 14, 18, left_end - 2, 54,
+                     mono_bold, pal.success,
+                     DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    } else {
+      auto draw_bar = [&](const wchar_t* label, double pct, int top_y) {
+        const double clamped = std::clamp(pct, 0.0, 100.0);
+        const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
 
-      const int track_l = 46;
-      const int track_r = left_end - 38;
-      const int track_t = top_y + 4;
-      const int track_b = top_y + 11;
-      DrawRoundRectBox(mem_dc, track_l, track_t, track_r, track_b, 4,
-                       pal.surface_subtle, pal.border_subtle);
+        DrawStyledText(mem_dc, label, 12, top_y - 2, 44, top_y + 16, mono_bold,
+                       pal.text_secondary, DT_VCENTER | DT_SINGLELINE);
 
-      const int fill_w =
-          static_cast<int>(std::round((track_r - track_l) * (clamped / 100.0)));
-      if (fill_w > 2) {
-        DrawRoundRectBox(mem_dc, track_l, track_t, track_l + fill_w, track_b, 4,
-                         bar_col, bar_col);
+        const int track_l = 46;
+        const int track_r = left_end - 38;
+        const int track_t = top_y + 4;
+        const int track_b = top_y + 11;
+        DrawRoundRectBox(mem_dc, track_l, track_t, track_r, track_b, 4,
+                         pal.surface_subtle, pal.border_subtle);
+
+        const int fill_w =
+            static_cast<int>(std::round((track_r - track_l) * (clamped / 100.0)));
+        if (fill_w > 2) {
+          DrawRoundRectBox(mem_dc, track_l, track_t, track_l + fill_w, track_b, 4,
+                           bar_col, bar_col);
+        }
+
+        DrawStyledText(mem_dc, FormatFixed0(clamped) + L"%", left_end - 36,
+                       top_y - 2, left_end, top_y + 16, mono_bold,
+                       pal.text_primary, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+      };
+
+      draw_bar(L"RAM", g_state.ram_percent, 16);
+      draw_bar(L"CPU", g_state.cpu_percent, 42);
+    }
+
+    // Boost / Clean RAM button
+    const int boost_l = w - 70;
+    const int boost_r = w - 34;
+    DrawRoundRectBox(mem_dc, boost_l, 18, boost_r, 54, 10,
+                     g_state.is_purging ? pal.surface_subtle : pal.primary,
+                     pal.primary);
+    DrawStyledText(mem_dc, L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
+                   g_state.is_purging ? pal.primary : pal.on_primary,
+                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+    // Expand / Collapse button
+    DrawStyledText(mem_dc, g_state.overlay_expanded ? L"\u25B2" : L"\u25BC",
+                   w - 30, 18, w - 8, 54, mono_small, pal.text_secondary,
+                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+    if (g_state.overlay_expanded) {
+      FillSolidRect(mem_dc, 12, 72, w - 12, 73, pal.border_subtle);
+
+      DrawStyledText(
+          mem_dc, L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, 80,
+          w - 92, 98, mono_small, pal.text_secondary, DT_SINGLELINE | DT_VCENTER);
+
+      // Hide overlay button ("Hide")
+      DrawRoundRectBox(mem_dc, w - 58, 79, w - 12, 99, 6, pal.surface_subtle,
+                       pal.border_subtle);
+      DrawStyledText(mem_dc, L"Hide", w - 58, 79, w - 12, 99, mono_small,
+                     pal.text_secondary, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+      int row_y = 106;
+      const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
+      for (size_t i = 0; i < max_rows; ++i) {
+        const auto& app = g_state.top_apps[i];
+        DrawRoundRectBox(mem_dc, 12, row_y, w - 12, row_y + 28, 8,
+                         pal.surface_subtle, pal.border_subtle);
+        DrawStyledText(mem_dc, app.display_name, 20, row_y, w - 82, row_y + 28,
+                       ui_font, pal.text_primary,
+                       DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        DrawStyledText(mem_dc, FormatFixed0(app.ram_mb) + L" MB", w - 80, row_y,
+                       w - 18, row_y + 28, mono_small, pal.text_secondary,
+                       DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        row_y += 34;
       }
-
-      DrawStyledText(mem_dc, FormatFixed0(clamped) + L"%", left_end - 36,
-                     top_y - 2, left_end, top_y + 16, mono_bold,
-                     pal.text_primary, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    };
-
-    draw_bar(L"RAM", g_state.ram_percent, 16);
-    draw_bar(L"CPU", g_state.cpu_percent, 42);
-  }
-
-  // Boost / Clean RAM button
-  const int boost_l = w - 70;
-  const int boost_r = w - 34;
-  DrawRoundRectBox(mem_dc, boost_l, 18, boost_r, 54, 10,
-                   g_state.is_purging ? pal.surface_subtle : pal.primary,
-                   pal.primary);
-  DrawStyledText(mem_dc, L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
-                 g_state.is_purging ? pal.primary : pal.on_primary,
-                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-  // Expand / Collapse button
-  DrawStyledText(mem_dc, g_state.overlay_expanded ? L"\u25B2" : L"\u25BC",
-                 w - 30, 18, w - 8, 54, mono_small, pal.text_secondary,
-                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-  if (g_state.overlay_expanded) {
-    FillSolidRect(mem_dc, 12, 72, w - 12, 73, pal.border_subtle);
-
-    DrawStyledText(
-        mem_dc, L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, 80,
-        w - 92, 98, mono_small, pal.text_secondary, DT_SINGLELINE | DT_VCENTER);
-
-    // Hide overlay button ("Hide")
-    DrawRoundRectBox(mem_dc, w - 58, 79, w - 12, 99, 6, pal.surface_subtle,
-                     pal.border_subtle);
-    DrawStyledText(mem_dc, L"Hide", w - 58, 79, w - 12, 99, mono_small,
-                   pal.text_secondary, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-    int row_y = 106;
-    const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
-    for (size_t i = 0; i < max_rows; ++i) {
-      const auto& app = g_state.top_apps[i];
-      DrawRoundRectBox(mem_dc, 12, row_y, w - 12, row_y + 28, 8,
-                       pal.surface_subtle, pal.border_subtle);
-      DrawStyledText(mem_dc, app.display_name, 20, row_y, w - 82, row_y + 28,
-                     ui_font, pal.text_primary,
-                     DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-      DrawStyledText(mem_dc, FormatFixed0(app.ram_mb) + L" MB", w - 80, row_y,
-                     w - 18, row_y + 28, mono_small, pal.text_secondary,
-                     DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-      row_y += 34;
     }
   }
-
-  ::DeleteObject(mono_bold);
-  ::DeleteObject(mono_small);
-  ::DeleteObject(ui_font);
-  ::DeleteObject(boost_font);
 
   ::BitBlt(hdc, 0, 0, w, h, mem_dc, 0, 0, SRCCOPY);
   ::SelectObject(mem_dc, old_bmp);
@@ -443,6 +594,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
                   static_cast<short>(HIWORD(lparam))};
       ::ScreenToClient(hwnd, &pt);
       const int w = OverlayWidth();
+      if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {
+        return HTCLIENT;
+      }
       if (PointInRectCoords(pt.x, pt.y, w - 70, 16, w - 34, 56) ||
           PointInRectCoords(pt.x, pt.y, w - 30, 16, w - 8, 56) ||
           (g_state.overlay_expanded &&
@@ -452,10 +606,29 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       return HTCAPTION;
     }
 
+    case WM_MOUSEMOVE:
+    case WM_NCMOUSEMOVE:
+      ::SetTimer(hwnd, kTimerOverlayHover, kOverlayHoverPollMs, nullptr);
+      return 0;
+
+    case WM_EXITSIZEMOVE: {
+      RECT moved;
+      if (::GetWindowRect(hwnd, &moved) != 0) {
+        g_state.overlay_anchor_right = moved.right;
+        g_state.overlay_anchor_top = moved.top;
+      }
+      return 0;
+    }
+
     case WM_LBUTTONUP: {
       const int cx = static_cast<short>(LOWORD(lparam));
       const int cy = static_cast<short>(HIWORD(lparam));
       const int w = OverlayWidth();
+      if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {
+        RestoreMainWindowNative();
+        PushActionToDart(L"OPEN_DASHBOARD");
+        return 0;
+      }
       if (PointInRectCoords(cx, cy, w - 70, 16, w - 34, 56)) {
         if (!g_state.is_purging) {
           g_state.is_purging = true;
@@ -503,6 +676,44 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         g_state.is_purging = false;
         g_state.toast_text.clear();
         ::InvalidateRect(hwnd, nullptr, FALSE);
+      } else if (wparam == kTimerOverlayHover) {
+        if (!::IsWindowVisible(hwnd) || g_state.overlay_expanded) {
+          ::KillTimer(hwnd, kTimerOverlayHover);
+          return 0;
+        }
+        POINT cursor;
+        RECT frame;
+        if (::GetCursorPos(&cursor) == 0 ||
+            ::GetWindowRect(hwnd, &frame) == 0) {
+          ::KillTimer(hwnd, kTimerOverlayHover);
+          return 0;
+        }
+        const bool inside = cursor.x >= frame.left && cursor.x < frame.right &&
+                            cursor.y >= frame.top && cursor.y < frame.bottom;
+        // Hold the grown state briefly after the pointer leaves so a cursor
+        // sitting on the edge cannot make the widget flap open and shut.
+        if (inside) {
+          g_state.overlay_hover_exit_tick = 0;
+        } else if (g_state.overlay_hover_exit_tick == 0) {
+          g_state.overlay_hover_exit_tick = ::GetTickCount64();
+        } else if (::GetTickCount64() - g_state.overlay_hover_exit_tick <
+                   kOverlayHoverExitDelayMs) {
+          return 0;
+        }
+        const double target = inside ? 1.0 : 0.0;
+        const double delta = target - g_state.overlay_grow;
+        if (std::fabs(delta) <= kOverlayGrowStep) {
+          if (g_state.overlay_grow != target) {
+            g_state.overlay_grow = target;
+            ResizeOverlayAnchored(hwnd);
+          }
+          if (!inside) {
+            ::KillTimer(hwnd, kTimerOverlayHover);
+          }
+        } else {
+          g_state.overlay_grow += delta > 0 ? kOverlayGrowStep : -kOverlayGrowStep;
+          ResizeOverlayAnchored(hwnd);
+        }
       }
       return 0;
 
@@ -726,7 +937,12 @@ void ParseTelemetryPayload(const std::wstring& payload) {
 
   const auto header = SplitWide(lines[0], L'\t');
   if (header.size() >= 6) {
+    const bool was_dark = g_state.is_dark;
     g_state.is_dark = (header[0] == L"1");
+    if (was_dark != g_state.is_dark && g_state.overlay_acrylic &&
+        g_overlay_hwnd != nullptr) {
+      ApplyOverlayAcrylic(g_overlay_hwnd, g_state.is_dark);
+    }
     g_state.cpu_percent = ParseDoubleSafe(header[1]);
     g_state.ram_percent = ParseDoubleSafe(header[2]);
     g_state.ram_used_gb = ParseDoubleSafe(header[3]);
@@ -777,6 +993,8 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, x, y, ow, oh,
                          SWP_NOACTIVATE | SWP_SHOWWINDOW);
           g_state.overlay_positioned = true;
+          g_state.overlay_anchor_right = x + ow;
+          g_state.overlay_anchor_top = y;
         } else {
           ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, 0, 0, ow, oh,
                          SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -890,8 +1108,10 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
 
   g_overlay_hwnd = ::CreateWindowExW(
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kOverlayClassName,
-      kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlayCompactW,
-      kOverlayCompactH, nullptr, nullptr, instance, nullptr);
+      kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlaySquareW,
+      kOverlaySquareH, nullptr, nullptr, instance, nullptr);
+  g_state.overlay_acrylic = ApplyOverlayAcrylic(g_overlay_hwnd, g_state.is_dark);
+  ApplyRoundedRegion(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH, 18);
 
   // 3. System Tray Quick-Action Popup (360x480)
   WNDCLASSEXW pop_wc = {};

@@ -1,0 +1,7 @@
+
+# Local build artifacts
+.dart_tool/
+build/
+
+# Local dependency lock
+pubspec.lock
