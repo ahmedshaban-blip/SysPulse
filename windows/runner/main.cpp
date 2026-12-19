@@ -305,8 +305,9 @@ overlay::HudPalette OverlayAcrylicPalette() {
   palette.track = {0x47, 0x55, 0x69, 255};   // #475569, opaque
   palette.ram = {0x2D, 0xD4, 0xBF, 255};     // #2DD4BF, opaque
   palette.cpu = {0x86, 0xEF, 0xAC, 255};     // #86EFAC, opaque
-  palette.value = {255, 255, 255, 255};      // #FFFFFF values
-  palette.label = {0xD1, 0xD5, 0xDB, 255};   // #D1D5DB labels
+  palette.value = {0x0F, 0x17, 0x2A, 255};   // #0F172A values
+  palette.label = {0x47, 0x55, 0x69, 255};   // #475569 labels
+  palette.on_accent = {255, 255, 255, 255};
   palette.chip = {255, 255, 255, 26};
   palette.chip_border = {255, 255, 255, 51};
   return palette;
@@ -670,7 +671,7 @@ void BuildOverlayFrame(overlay::Frame& frame,
                       g_state.is_purging ? palette.chip : palette.ram);
   add_text(L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
-           g_state.is_purging ? palette.label : palette.value);
+           g_state.is_purging ? palette.label : palette.on_accent);
 
   // Expand / Collapse button
   add_text(g_state.overlay_expanded ? L"\u25B2" : L"\u25BC", w - 30, 18, w - 8,

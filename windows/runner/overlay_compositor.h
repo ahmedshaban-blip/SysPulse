@@ -217,7 +217,9 @@ class Frame {
 // The palette Ahmed settled on (Dec 19 2026 23:09): white 30% glass, white 45%
 // border, white 35% highlight, a dark inner edge, white values, #D1D5DB labels,
 // #2DD4BF RAM, #86EFAC CPU, #475569 track. Text carries no effect of its own:
-// glyphs are composited once, in their own colour.
+// glyphs are composited once, in their own colour. The text colours are the
+// darkened pair he picked on Dec 19 2026 23:37 (values #0F172A, labels
+// #475569), because white on light glass was too soft at 72px.
 struct HudPalette {
   Color glass{255, 255, 255, 77};
   Color border{255, 255, 255, 115};
@@ -226,8 +228,9 @@ struct HudPalette {
   Color track{0x47, 0x55, 0x69, 255};
   Color ram{0x2D, 0xD4, 0xBF, 255};
   Color cpu{0x86, 0xEF, 0xAC, 255};
-  Color value{255, 255, 255, 255};
-  Color label{0xD1, 0xD5, 0xDB, 255};
+  Color value{0x0F, 0x17, 0x2A, 255};
+  Color label{0x47, 0x55, 0x69, 255};
+  Color on_accent{255, 255, 255, 255};
   Color chip{255, 255, 255, 26};
   Color chip_border{255, 255, 255, 51};
 };

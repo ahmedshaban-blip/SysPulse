@@ -96,11 +96,12 @@ void TestTextCoverage() {
 
   const std::uint32_t solid = frame.Pixel(0, 0);
   CheckNear(Alpha(solid), 255, 0, "glyph core is opaque");
-  CheckNear(Red(solid), 255, 0, "glyph core is white");
+  CheckNear(Red(solid), palette.value.r, 0, "glyph core is the value colour");
 
   const std::uint32_t edge = frame.Pixel(1, 0);
   CheckNear(Alpha(edge), 128, 2, "glyph edge alpha follows coverage");
-  CheckNear(Red(edge), 128, 2, "glyph edge colour is premultiplied by coverage");
+  CheckNear(Red(edge), (palette.value.r * 128) / 255, 2,
+            "glyph edge colour is premultiplied by coverage");
   Check(Red(edge) <= Alpha(edge), "glyph edge colour never exceeds its alpha");
 
   Check(Alpha(frame.Pixel(2, 0)) == 0, "uncovered pixel stays clear");
@@ -128,7 +129,8 @@ void TestTextHasNoHalo() {
 
   const std::uint32_t glyph = frame.Pixel(5, 5);
   CheckNear(Alpha(glyph), 255, 0, "glyph is drawn at full coverage");
-  Check(Red(glyph) == 255 && Green(glyph) == 255 && Blue(glyph) == 255,
+  Check(Red(glyph) == palette.value.r && Green(glyph) == palette.value.g &&
+            Blue(glyph) == palette.value.b,
         "glyph is exactly the value colour");
   for (int y = 4; y <= 6; ++y) {
     for (int x = 4; x <= 6; ++x) {
