@@ -50,8 +50,8 @@ constexpr int kOverlayExpandedH = 186;
 
 // Resting state of the floating widget: a 72x72 glass square that grows into
 // the 252x72 bar while the pointer is over it and shrinks back when it leaves.
-constexpr int kOverlaySquareW = 72;
-constexpr int kOverlaySquareH = 72;
+constexpr int kOverlaySquareW = 96;
+constexpr int kOverlaySquareH = 96;
 constexpr UINT_PTR kTimerOverlayHover = 3;
 constexpr int kOverlayFrameMs = 16;          // one animation frame
 constexpr double kOverlayAnimMs = 220.0;     // grow and shrink, same duration
@@ -333,43 +333,8 @@ overlay::HudPalette OverlayOpaquePalette() {
 }
 
 // ---------------------------------------------------------------------------
-// Acrylic backdrop for the floating widget (DWM composition attribute)
+// Backdrop for the floating widget (DWM blur behind a rounded region)
 // ---------------------------------------------------------------------------
-
-#ifndef WCA_ACCENT_POLICY
-#define WCA_ACCENT_POLICY 19
-#endif
-#ifndef ACCENT_ENABLE_ACRYLICBLURBEHIND
-#define ACCENT_ENABLE_ACRYLICBLURBEHIND 4
-#endif
-
-struct AccentPolicyNative {
-  int accent_state;
-  int accent_flags;
-  int gradient_color;
-  int animation_id;
-};
-
-struct WindowCompositionAttributeDataNative {
-  int attribute;
-  void* data;
-  unsigned long data_size;
-};
-
-using SetWindowCompositionAttributeFn =
-    BOOL(WINAPI*)(HWND, WindowCompositionAttributeDataNative*);
-
-SetWindowCompositionAttributeFn ResolveSetWindowCompositionAttribute() {
-  static SetWindowCompositionAttributeFn cached = [] {
-    HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
-    if (user32 == nullptr) {
-      return static_cast<SetWindowCompositionAttributeFn>(nullptr);
-    }
-    return reinterpret_cast<SetWindowCompositionAttributeFn>(
-        ::GetProcAddress(user32, "SetWindowCompositionAttribute"));
-  }();
-  return cached;
-}
 
 // DWM_BLURBEHIND, declared here so the runner does not have to link dwmapi.
 struct DwmBlurBehindNative {
@@ -382,58 +347,33 @@ struct DwmBlurBehindNative {
 constexpr unsigned long kDwmBbEnable = 0x1;
 constexpr unsigned long kDwmBbBlurRegion = 0x2;
 
-// The acrylic attribute is what makes DWM composite this window as
-// premultiplied alpha, which is exactly what the widget's frame needs. This
-// call is the documented way to ask for the same thing: a blur region that is
-// one pixel outside the client area turns per-pixel alpha on and blurs nothing,
-// so it costs no look of its own and keeps the widget correct even if a future
-// Windows stops honouring the acrylic tint.
-void EnableOverlayPerPixelAlpha(HWND hwnd) {
+// The blur has to follow the widget's rounded shape. The acrylic accent
+// (SetWindowCompositionAttribute) paints its blur and tint across the window's
+// whole rectangle and a window region does not clip it, which is the
+// rectangular patch that showed around the square on his desktop. A blur region
+// does clip it, so the backdrop exists only inside the rounded glass and there
+// is nothing rectangular left to see. Per-pixel alpha comes with the same call.
+bool ApplyOverlayBackdrop(HWND hwnd, int w, int h) {
+  if (hwnd == nullptr || w <= 0 || h <= 0) return false;
   HMODULE dwmapi = ::LoadLibraryW(L"dwmapi.dll");
-  if (dwmapi == nullptr) return;
+  if (dwmapi == nullptr) return false;
   using DwmEnableBlurBehindWindowFn =
       HRESULT(WINAPI*)(HWND, const DwmBlurBehindNative*);
   auto enable = reinterpret_cast<DwmEnableBlurBehindWindowFn>(
       ::GetProcAddress(dwmapi, "DwmEnableBlurBehindWindow"));
+  bool applied = false;
   if (enable != nullptr) {
-    HRGN region = ::CreateRectRgn(0, 0, -1, -1);
+    HRGN region = ::CreateRoundRectRgn(0, 0, w + 1, h + 1, kOverlayRadius,
+                                       kOverlayRadius);
     DwmBlurBehindNative blur = {};
     blur.flags = kDwmBbEnable | kDwmBbBlurRegion;
     blur.enable = TRUE;
     blur.blur_region = region;
-    enable(hwnd, &blur);
+    applied = SUCCEEDED(enable(hwnd, &blur));
     if (region != nullptr) ::DeleteObject(region);
   }
   ::FreeLibrary(dwmapi);
-}
-
-// Real acrylic blur behind the widget. The tint is left at zero: the glass
-// colour is painted by the widget itself at exactly the opacity he picked, so
-// the backdrop only has to blur. Returns false when the OS does not expose the
-// composition attribute, in which case the widget paints an opaque surface.
-bool ApplyOverlayAcrylic(HWND hwnd) {
-  if (hwnd == nullptr) return false;
-  auto set_attr = ResolveSetWindowCompositionAttribute();
-  if (set_attr == nullptr) return false;
-
-  // 0xAABBGGRR. Alpha 0 keeps the tint out of the way; the blur stays.
-  const int tint = static_cast<int>(0x00FFFFFF);
-
-  AccentPolicyNative policy = {};
-  policy.accent_state = ACCENT_ENABLE_ACRYLICBLURBEHIND;
-  policy.accent_flags = 0;
-  policy.gradient_color = tint;
-  policy.animation_id = 0;
-
-  WindowCompositionAttributeDataNative data = {};
-  data.attribute = WCA_ACCENT_POLICY;
-  data.data = &policy;
-  data.data_size = sizeof(policy);
-  if (set_attr(hwnd, &data) != FALSE) return true;
-
-  // Older Windows 10 builds: plain blur behind the same (absent) tint.
-  policy.accent_state = 3;  // ACCENT_ENABLE_BLURBEHIND
-  return set_attr(hwnd, &data) != FALSE;
+  return applied;
 }
 
 HFONT CreateUiFont(const wchar_t* face, int height_px, int weight,
@@ -567,7 +507,10 @@ int OverlayWidth() {
 }
 
 int OverlayHeight() {
-  return g_state.overlay_expanded ? kOverlayExpandedH : kOverlayCompactH;
+  if (g_state.overlay_expanded) return kOverlayExpandedH;
+  const double grow = OverlayGrow();
+  return kOverlaySquareH + static_cast<int>(std::lround(
+                              (kOverlayCompactH - kOverlaySquareH) * grow));
 }
 
 // Grows and shrinks around the widget's right edge so it never runs off the
@@ -588,6 +531,9 @@ void ResizeOverlayAnchored(HWND hwnd) {
   ::SetWindowPos(hwnd, nullptr, right - nw, top, nw, nh,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
   ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+  if (!g_state.overlay_anim_active) {
+    ApplyOverlayBackdrop(hwnd, nw, nh);
+  }
   ::InvalidateRect(hwnd, nullptr, FALSE);
 }
 
@@ -609,25 +555,31 @@ void BuildOverlayFrame(overlay::Frame& frame,
   };
 
   if (square) {
-    HFONT label_font = CreateUiFont(L"Consolas", 11, FW_BOLD, ANTIALIASED_QUALITY);
-    const int pad = 10;
-    auto row = [&](const wchar_t* label, double pct, int label_y,
-                   overlay::Color bar_colour) {
+    // Two lines per metric: the label on its own line, the number under it, the
+    // bar under that. On one line at this width the label was clipped and the
+    // number ran into it.
+    HFONT label_font =
+        CreateUiFont(L"Consolas", 10, FW_SEMIBOLD, ANTIALIASED_QUALITY);
+    HFONT value_font =
+        CreateUiFont(L"Consolas", 15, FW_BOLD, ANTIALIASED_QUALITY);
+    const int pad = 12;
+    auto block = [&](const wchar_t* label, double pct, int top,
+                     overlay::Color bar_colour) {
       const double clamped = std::clamp(pct, 0.0, 100.0);
-      add_text(label, pad, label_y, pad + 24, label_y + 12, label_font,
-               DT_LEFT | DT_VCENTER | DT_SINGLELINE, palette.label);
-      add_text(FormatFixed0(clamped) + L"%", w - pad - 32, label_y, w - pad,
-               label_y + 12, label_font,
-               DT_RIGHT | DT_VCENTER | DT_SINGLELINE, palette.value);
+      add_text(label, pad, top, w - pad, top + 11, label_font,
+               DT_LEFT | DT_TOP | DT_SINGLELINE, palette.label);
+      add_text(FormatFixed0(clamped) + L"%", pad, top + 12, w - pad, top + 28,
+               value_font, DT_LEFT | DT_TOP | DT_SINGLELINE, palette.value);
       overlay::PaintBar(frame, static_cast<float>(pad),
-                        static_cast<float>(label_y + 14),
+                        static_cast<float>(top + 30),
                         static_cast<float>(w - pad),
-                        static_cast<float>(label_y + 20), clamped, bar_colour,
+                        static_cast<float>(top + 37), clamped, bar_colour,
                         palette.track);
     };
-    row(L"RAM", g_state.ram_percent, 16, palette.ram);
-    row(L"CPU", g_state.cpu_percent, 40, palette.cpu);
+    block(L"RAM", g_state.ram_percent, 10, palette.ram);
+    block(L"CPU", g_state.cpu_percent, 53, palette.cpu);
     ::DeleteObject(label_font);
+    ::DeleteObject(value_font);
     return;
   }
 
@@ -857,6 +809,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, nw, nh,
                        SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+        ApplyOverlayBackdrop(hwnd, nw, nh);
         ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
         return 0;
       }
@@ -1330,10 +1283,11 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kOverlayClassName,
       kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlaySquareW,
       kOverlaySquareH, nullptr, nullptr, instance, nullptr);
-  // The glass colour is painted by the widget itself; acrylic supplies only the
-  // blur behind it, and the per-pixel alpha the frame is composited with.
-  g_state.overlay_acrylic = ApplyOverlayAcrylic(g_overlay_hwnd);
-  EnableOverlayPerPixelAlpha(g_overlay_hwnd);
+  // The glass colour is painted by the widget itself; DWM supplies the blur
+  // behind it, clipped to the rounded shape, plus the per-pixel alpha the frame
+  // is composited with.
+  g_state.overlay_acrylic =
+      ApplyOverlayBackdrop(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH);
   ApplyRoundedRegion(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH, kOverlayRadius);
 
   // 3. System Tray Quick-Action Popup (360x480)
