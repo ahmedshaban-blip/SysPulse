@@ -347,14 +347,18 @@ struct DwmBlurBehindNative {
 constexpr unsigned long kDwmBbEnable = 0x1;
 constexpr unsigned long kDwmBbBlurRegion = 0x2;
 
-// The blur has to follow the widget's rounded shape. The acrylic accent
-// (SetWindowCompositionAttribute) paints its blur and tint across the window's
-// whole rectangle and a window region does not clip it, which is the
-// rectangular patch that showed around the square on his desktop. A blur region
-// does clip it, so the backdrop exists only inside the rounded glass and there
-// is nothing rectangular left to see. Per-pixel alpha comes with the same call.
-bool ApplyOverlayBackdrop(HWND hwnd, int w, int h) {
-  if (hwnd == nullptr || w <= 0 || h <= 0) return false;
+// Per-pixel alpha, and nothing else.
+//
+// The widget used to ask DWM for a blurred backdrop, first with the acrylic
+// accent across the whole window rectangle and then with a rounded blur region.
+// Both left something visible outside the glass: the accent painted a
+// rectangle, and the blur region's effect spreads a few pixels past the region,
+// which is the pale halo he could still see around the square. The widget does
+// not need DWM for anything except the right to composite its own alpha, so the
+// region here is one pixel outside the client area: alpha is honoured, no
+// backdrop is drawn, and there is provably nothing outside the rounded shape.
+bool EnableOverlayPerPixelAlpha(HWND hwnd) {
+  if (hwnd == nullptr) return false;
   HMODULE dwmapi = ::LoadLibraryW(L"dwmapi.dll");
   if (dwmapi == nullptr) return false;
   using DwmEnableBlurBehindWindowFn =
@@ -363,8 +367,7 @@ bool ApplyOverlayBackdrop(HWND hwnd, int w, int h) {
       ::GetProcAddress(dwmapi, "DwmEnableBlurBehindWindow"));
   bool applied = false;
   if (enable != nullptr) {
-    HRGN region = ::CreateRoundRectRgn(0, 0, w + 1, h + 1, kOverlayRadius,
-                                       kOverlayRadius);
+    HRGN region = ::CreateRectRgn(0, 0, -1, -1);  // the pixel at (-1, -1)
     DwmBlurBehindNative blur = {};
     blur.flags = kDwmBbEnable | kDwmBbBlurRegion;
     blur.enable = TRUE;
@@ -553,9 +556,6 @@ void ResizeOverlayAnchored(HWND hwnd) {
   ::SetWindowPos(hwnd, nullptr, right - nw, top, nw, nh,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
   ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
-  if (!g_state.overlay_anim_active) {
-    ApplyOverlayBackdrop(hwnd, nw, nh);
-  }
   ::InvalidateRect(hwnd, nullptr, FALSE);
 }
 
@@ -792,7 +792,6 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, nw, nh,
                        SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
-        ApplyOverlayBackdrop(hwnd, nw, nh);
         ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
         return 0;
       }
@@ -1266,11 +1265,9 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kOverlayClassName,
       kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlaySquareW,
       kOverlaySquareH, nullptr, nullptr, instance, nullptr);
-  // The glass colour is painted by the widget itself; DWM supplies the blur
-  // behind it, clipped to the rounded shape, plus the per-pixel alpha the frame
-  // is composited with.
-  g_state.overlay_acrylic =
-      ApplyOverlayBackdrop(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH);
+  // DWM is asked for per-pixel alpha only. The glass is ours, edge to edge, so
+  // nothing can show outside the rounded shape.
+  g_state.overlay_acrylic = EnableOverlayPerPixelAlpha(g_overlay_hwnd);
   ApplyRoundedRegion(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH, kOverlayRadius);
 
   // 3. System Tray Quick-Action Popup (360x480)

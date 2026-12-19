@@ -266,6 +266,14 @@ inline int EstimatedTextWidth(const wchar_t* text, int px) {
 
 inline int EstimatedLineHeight(int px) { return (px * 135 + 99) / 100; }
 
+// The window is sized in physical pixels. At fractional display scaling the
+// logical size rounds to whole pixels; the frame is always built at exactly the
+// client size, so the glass reaches the window edge and there is no margin for
+// anything to show in.
+inline int PhysicalPixels(int logical, double scale) {
+  return static_cast<int>(static_cast<double>(logical) * scale + 0.5);
+}
+
 // Trims a run to the width it has, so a long app name cannot spill out of its
 // row or over the amount next to it.
 inline std::wstring FitText(const std::wstring& text, int max_px, int px) {

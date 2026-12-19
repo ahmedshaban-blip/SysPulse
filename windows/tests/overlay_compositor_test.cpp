@@ -212,6 +212,40 @@ void TestLayoutsAreClean() {
   CheckLayout(overlay::CompactLayout(zero), "compact at zero");
 }
 
+// Nothing outside the rounded shape, at any display scale. The glass reaches
+// the window edge (so no margin exists for a backdrop to show in), the corners
+// are clear, and the window is the widget's own size at 100, 125, 150, 175 and
+// 200 percent scaling.
+void TestGlassFillsTheWindowAtAnyScale() {
+  const double scales[] = {1.0, 1.25, 1.5, 1.75, 2.0};
+  overlay::LayoutInput in;
+  in.ram_percent = 56;
+  in.cpu_percent = 4;
+  Check(overlay::CompactLayout(in).width == overlay::CompactGeometry::kWindow,
+        "compact layout is exactly the window size");
+
+  for (const double scale : scales) {
+    const int px =
+        overlay::PhysicalPixels(overlay::CompactGeometry::kWindow, scale);
+    Check(px >= overlay::CompactGeometry::kWindow,
+          "physical size never shrinks below the logical size");
+    overlay::Frame frame(px, px);
+    overlay::HudPalette palette;
+    overlay::PaintGlass(frame, 20.0f * static_cast<float>(scale), palette);
+
+    Check(Alpha(frame.Pixel(px / 2, 0)) > 0, "top edge is glass, no margin");
+    Check(Alpha(frame.Pixel(px / 2, px - 1)) > 0, "bottom edge is glass");
+    Check(Alpha(frame.Pixel(0, px / 2)) > 0, "left edge is glass");
+    Check(Alpha(frame.Pixel(px - 1, px / 2)) > 0, "right edge is glass");
+    Check(Alpha(frame.Pixel(0, 0)) == 0, "top-left corner is clear");
+    Check(Alpha(frame.Pixel(px - 1, 0)) == 0, "top-right corner is clear");
+    Check(Alpha(frame.Pixel(0, px - 1)) == 0, "bottom-left corner is clear");
+    Check(Alpha(frame.Pixel(px - 1, px - 1)) == 0,
+          "bottom-right corner is clear");
+    Check(frame.IsPremultiplied(), "scaled frame stays premultiplied");
+  }
+}
+
 // A full frame, the way main.cpp builds it, with both states.
 void TestWholeFrame() {
   for (const int size : {72, 252}) {
@@ -253,6 +287,7 @@ int main() {
   TestTextHasNoHalo();
   TestCompactLayoutFits();
   TestLayoutsAreClean();
+  TestGlassFillsTheWindowAtAnyScale();
   TestWholeFrame();
 
   if (g_failures == 0) {
