@@ -5,10 +5,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "flutter_window.h"
+#include "overlay_compositor.h"
 #include "utils.h"
 
 namespace {
@@ -286,30 +288,48 @@ void DrawRoundRectBox(HDC dc, int l, int t, int r, int b, int radius,
   ::DeleteObject(pen);
 }
 
-void FillSolidRect(HDC dc, int l, int t, int r, int b, COLORREF fill) {
-  HBRUSH brush = ::CreateSolidBrush(fill);
-  RECT rc = {l, t, r, b};
-  ::FillRect(dc, &rc, brush);
-  ::DeleteObject(brush);
+// ---------------------------------------------------------------------------
+// Floating widget palette, text masks and frame
+// ---------------------------------------------------------------------------
+
+// The floating widget is light glass in both states, whatever theme the
+// dashboard is in, so the resting square and the wide bar never flip colour as
+// it grows. These are the colours he settled on, with their alpha carried as
+// real coverage and composited by overlay::Frame.
+overlay::HudPalette OverlayAcrylicPalette() {
+  overlay::HudPalette palette;
+  palette.glass = {255, 255, 255, 77};       // 30% white glass
+  palette.border = {255, 255, 255, 115};     // 45% white hairline
+  palette.highlight = {255, 255, 255, 89};   // 35% highlight along the top
+  palette.inner_edge = {0, 0, 0, 115};       // 1px dark inner edge
+  palette.track = {0x47, 0x55, 0x69, 255};   // #475569, opaque
+  palette.ram = {0x2D, 0xD4, 0xBF, 255};     // #2DD4BF, opaque
+  palette.cpu = {0x86, 0xEF, 0xAC, 255};     // #86EFAC, opaque
+  palette.value = {255, 255, 255, 255};      // #FFFFFF values
+  palette.label = {0xD1, 0xD5, 0xDB, 255};   // #D1D5DB labels
+  palette.chip = {255, 255, 255, 26};
+  palette.chip_border = {255, 255, 255, 51};
+  return palette;
 }
 
-// The floating widget is light glass in both of its states, whatever theme the
-// dashboard is in, so the resting square and the wide bar never flip colour as
-// it grows.
-constexpr Palette kOverlayPalette = {
-    RgbHex(0xF4F6F5),  // background
-    RgbHex(0xF4F6F5),  // surface (opaque fallback when acrylic is refused)
-    RgbHex(0xE8ECEF),  // surface_subtle (chips in the expanded panel)
-    RgbHex(0xB4B4B4),  // border_subtle (glass hairline)
-    RgbHex(0x2DD4BF),  // primary (RAM bar)
-    RgbHex(0xFFFFFF),  // on_primary
-    RgbHex(0x86EFAC),  // accent (CPU bar)
-    RgbHex(0xFFFFFF),  // on_accent
-    RgbHex(0xFFFFFF),  // text_primary (values)
-    RgbHex(0xD1D5DB),  // text_secondary (labels)
-    RgbHex(0x15803D),  // success
-    RgbHex(0xDCFCE7),  // success_subtle
-};
+// When Windows refuses the acrylic attribute the window stays opaque, so the
+// widget paints the solid light surface it had before and uses dark text: white
+// text on an opaque white panel has nothing behind it to be read against.
+overlay::HudPalette OverlayOpaquePalette() {
+  overlay::HudPalette palette;
+  palette.glass = {0xF4, 0xF6, 0xF5, 255};
+  palette.border = {0xB4, 0xB4, 0xB4, 255};
+  palette.highlight = {255, 255, 255, 0};
+  palette.inner_edge = {0, 0, 0, 0};
+  palette.track = {0xE2, 0xE8, 0xE6, 255};
+  palette.ram = {0x2D, 0xD4, 0xBF, 255};
+  palette.cpu = {0x86, 0xEF, 0xAC, 255};
+  palette.value = {0x0F, 0x17, 0x2A, 255};
+  palette.label = {0x47, 0x55, 0x69, 255};
+  palette.chip = {0xE8, 0xEC, 0xEF, 255};
+  palette.chip_border = {0xD1, 0xE5, 0xE0, 255};
+  return palette;
+}
 
 // ---------------------------------------------------------------------------
 // Acrylic backdrop for the floating widget (DWM composition attribute)
@@ -350,19 +370,53 @@ SetWindowCompositionAttributeFn ResolveSetWindowCompositionAttribute() {
   return cached;
 }
 
-// Real acrylic behind the widget with a translucent tint. Returns false when
-// the OS does not expose the composition attribute, in which case the widget
-// paints its own translucent tint over an opaque surface instead.
-bool ApplyOverlayAcrylic(HWND hwnd, bool dark) {
+// DWM_BLURBEHIND, declared here so the runner does not have to link dwmapi.
+struct DwmBlurBehindNative {
+  unsigned long flags;
+  BOOL enable;
+  HRGN blur_region;
+  BOOL transition_on_maximized;
+};
+
+constexpr unsigned long kDwmBbEnable = 0x1;
+constexpr unsigned long kDwmBbBlurRegion = 0x2;
+
+// The acrylic attribute is what makes DWM composite this window as
+// premultiplied alpha, which is exactly what the widget's frame needs. This
+// call is the documented way to ask for the same thing: a blur region that is
+// one pixel outside the client area turns per-pixel alpha on and blurs nothing,
+// so it costs no look of its own and keeps the widget correct even if a future
+// Windows stops honouring the acrylic tint.
+void EnableOverlayPerPixelAlpha(HWND hwnd) {
+  HMODULE dwmapi = ::LoadLibraryW(L"dwmapi.dll");
+  if (dwmapi == nullptr) return;
+  using DwmEnableBlurBehindWindowFn =
+      HRESULT(WINAPI*)(HWND, const DwmBlurBehindNative*);
+  auto enable = reinterpret_cast<DwmEnableBlurBehindWindowFn>(
+      ::GetProcAddress(dwmapi, "DwmEnableBlurBehindWindow"));
+  if (enable != nullptr) {
+    HRGN region = ::CreateRectRgn(0, 0, -1, -1);
+    DwmBlurBehindNative blur = {};
+    blur.flags = kDwmBbEnable | kDwmBbBlurRegion;
+    blur.enable = TRUE;
+    blur.blur_region = region;
+    enable(hwnd, &blur);
+    if (region != nullptr) ::DeleteObject(region);
+  }
+  ::FreeLibrary(dwmapi);
+}
+
+// Real acrylic blur behind the widget. The tint is left at zero: the glass
+// colour is painted by the widget itself at exactly the opacity he picked, so
+// the backdrop only has to blur. Returns false when the OS does not expose the
+// composition attribute, in which case the widget paints an opaque surface.
+bool ApplyOverlayAcrylic(HWND hwnd) {
   if (hwnd == nullptr) return false;
   auto set_attr = ResolveSetWindowCompositionAttribute();
   if (set_attr == nullptr) return false;
 
-  // 0xAABBGGRR: white at 30% over the blurred desktop, the glass background he
-  // picked. `dark` is kept for the signature; the widget is light in both
-  // states now.
-  (void)dark;
-  const int tint = static_cast<int>(0x4DFFFFFF);
+  // 0xAABBGGRR. Alpha 0 keeps the tint out of the way; the blur stays.
+  const int tint = static_cast<int>(0x00FFFFFF);
 
   AccentPolicyNative policy = {};
   policy.accent_state = ACCENT_ENABLE_ACRYLICBLURBEHIND;
@@ -376,15 +430,16 @@ bool ApplyOverlayAcrylic(HWND hwnd, bool dark) {
   data.data_size = sizeof(policy);
   if (set_attr(hwnd, &data) != FALSE) return true;
 
-  // Older Windows 10 builds: plain blur behind the same tint.
+  // Older Windows 10 builds: plain blur behind the same (absent) tint.
   policy.accent_state = 3;  // ACCENT_ENABLE_BLURBEHIND
   return set_attr(hwnd, &data) != FALSE;
 }
 
-HFONT CreateUiFont(const wchar_t* face, int height_px, int weight) {
+HFONT CreateUiFont(const wchar_t* face, int height_px, int weight,
+                   BYTE quality = CLEARTYPE_QUALITY) {
   return ::CreateFontW(-height_px, 0, 0, 0, weight, FALSE, FALSE, FALSE,
                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                       CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
+                       quality, DEFAULT_PITCH | FF_DONTCARE, face);
 }
 
 void DrawStyledText(HDC dc, const std::wstring& text, int l, int t, int r,
@@ -396,60 +451,83 @@ void DrawStyledText(HDC dc, const std::wstring& text, int l, int t, int r,
   ::SelectObject(dc, old_font);
 }
 
-// Text that keeps its contrast over the glass: a one pixel shadow in the
-// opposite direction, then the real colour on top.
-void DrawStyledTextShadowed(HDC dc, const std::wstring& text, int l, int t,
-                            int r, int b, HFONT font, COLORREF color,
-                            UINT flags, COLORREF shadow) {
-  RECT shadow_rc = {l + 2, t + 2, r + 2, b + 2};
-  HGDIOBJ old_font = ::SelectObject(dc, font);
-  ::SetTextColor(dc, shadow);
-  ::DrawTextW(dc, text.c_str(), -1, &shadow_rc, flags);
-  ::SelectObject(dc, old_font);
-  DrawStyledText(dc, text, l, t, r, b, font, color, flags);
-}
-
-// A hairline on the glass. GDI cannot write per-pixel alpha, and DWM derives
-// the alpha of a painted pixel from its luminance, so the alpha he specified is
-// carried as a grey level: a brighter grey reads as a brighter translucent
-// line. Without acrylic the shell is opaque and the lines are painted plainly.
-COLORREF OverlayGlassLine(int level) {
-  if (!g_state.overlay_acrylic) {
-    return level >= 128 ? RGB(0xD1, 0xD5, 0xDB) : RGB(0x94, 0x9C, 0xA6);
+// GDI writes colour without alpha, so glyphs cannot be painted straight into
+// the widget's premultiplied frame. They are drawn white on black into this
+// bitmap instead, and each pixel's brightness becomes the glyph's coverage.
+class TextMaskCanvas {
+ public:
+  TextMaskCanvas(int width, int height)
+      : width_(width), height_(height) {
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;  // top-down, like the frame
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    HDC screen = ::GetDC(nullptr);
+    dc_ = ::CreateCompatibleDC(screen);
+    bitmap_ = ::CreateDIBSection(screen, &info, DIB_RGB_COLORS,
+                                 reinterpret_cast<void**>(&bits_), nullptr, 0);
+    ::ReleaseDC(nullptr, screen);
+    if (dc_ != nullptr && bitmap_ != nullptr) {
+      previous_ = ::SelectObject(dc_, bitmap_);
+      ::SetBkMode(dc_, TRANSPARENT);
+      ::SetTextColor(dc_, RGB(255, 255, 255));
+    }
+    Clear();
   }
-  return RGB(level, level, level);
-}
 
-void DrawRoundRectOutline(HDC dc, int l, int t, int r, int b, int radius,
-                          COLORREF colour) {
-  HPEN pen = ::CreatePen(PS_SOLID, 1, colour);
-  HGDIOBJ old_pen = ::SelectObject(dc, pen);
-  HGDIOBJ old_brush = ::SelectObject(dc, ::GetStockObject(HOLLOW_BRUSH));
-  ::RoundRect(dc, l, t, r, b, radius, radius);
-  ::SelectObject(dc, old_brush);
-  ::SelectObject(dc, old_pen);
-  ::DeleteObject(pen);
-}
+  ~TextMaskCanvas() {
+    if (dc_ != nullptr) {
+      if (previous_ != nullptr) ::SelectObject(dc_, previous_);
+      ::DeleteDC(dc_);
+    }
+    if (bitmap_ != nullptr) ::DeleteObject(bitmap_);
+  }
 
-// White 45% border, a dark inner edge and the white 35% highlight along the top
-// edge: the three lines that keep the glass readable on a white wallpaper.
-void PaintOverlayChrome(HDC dc, int w, int h) {
-  DrawRoundRectOutline(dc, 0, 0, w, h, kOverlayRadius,
-                       OverlayGlassLine(180));
-  DrawRoundRectOutline(dc, 1, 1, w - 1, h - 1, kOverlayRadius - 1,
-                       OverlayGlassLine(48));
-  const int saved = ::SaveDC(dc);
-  ::IntersectClipRect(dc, 0, 0, w, static_cast<int>(h * 0.42));
-  DrawRoundRectOutline(dc, 1, 1, w - 1, h - 1, kOverlayRadius - 1,
-                       OverlayGlassLine(140));
-  ::RestoreDC(dc, saved);
-}
+  HDC dc() const { return dc_; }
 
-COLORREF OverlayTextShadow() {
-  // White text on light glass: a dark shadow is what keeps the glyph edges on a
-  // white wallpaper. Painted as a dark grey so DWM composites it as a
-  // translucent dark, since a pure black pixel would vanish entirely.
-  return g_state.overlay_acrylic ? RGB(0x50, 0x50, 0x50) : RGB(0x33, 0x3A, 0x42);
+  void Clear() {
+    if (bits_ != nullptr) {
+      std::memset(bits_, 0, static_cast<size_t>(width_) * height_ * 4);
+    }
+  }
+
+  // One byte of coverage per pixel: how much of the glyph covers it.
+  std::vector<std::uint8_t> Coverage() const {
+    std::vector<std::uint8_t> coverage(
+        static_cast<size_t>(width_) * static_cast<size_t>(height_), 0);
+    if (bits_ == nullptr) return coverage;
+    for (int y = 0; y < height_; ++y) {
+      for (int x = 0; x < width_; ++x) {
+        const std::uint8_t* p = &bits_[(static_cast<size_t>(y) * width_ + x) * 4];
+        coverage[static_cast<size_t>(y) * width_ + x] =
+            std::max(p[0], std::max(p[1], p[2]));
+      }
+    }
+    return coverage;
+  }
+
+ private:
+  int width_;
+  int height_;
+  HDC dc_ = nullptr;
+  HBITMAP bitmap_ = nullptr;
+  HGDIOBJ previous_ = nullptr;
+  std::uint8_t* bits_ = nullptr;
+};
+
+struct OverlayTextRun {
+  std::wstring text;
+  RECT rect;
+  HFONT font;
+  UINT flags;
+  overlay::Color colour;
+};
+
+bool SameColour(const overlay::Color& a, const overlay::Color& b) {
+  return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
 }
 
 std::wstring FormatFixed1(double value) {
@@ -512,42 +590,134 @@ void ResizeOverlayAnchored(HWND hwnd) {
   ::InvalidateRect(hwnd, nullptr, FALSE);
 }
 
-void PaintOverlaySquare(HDC dc, int w, int h, const Palette& pal) {
-  HFONT label_font = CreateUiFont(L"Consolas", 11, FW_BOLD);
-  const int pad = 10;
+// Lays out the widget: glass, chrome, bars, chips and the text runs that go on
+// top of them. Text is collected rather than drawn because glyphs have to be
+// rasterised into a coverage mask first.
+void BuildOverlayFrame(overlay::Frame& frame,
+                       const overlay::HudPalette& palette,
+                       std::vector<OverlayTextRun>* runs, bool square, int w,
+                       int h) {
+  (void)h;
+  const float radius = static_cast<float>(kOverlayRadius);
+  overlay::PaintGlass(frame, radius, palette);
+  overlay::PaintChrome(frame, radius, palette);
 
-  auto draw_mini = [&](const wchar_t* label, double pct, int label_y,
-                       COLORREF bar_colour) {
-    const double clamped = std::clamp(pct, 0.0, 100.0);
-    const COLORREF bar_col = bar_colour;
-
-    DrawStyledTextShadowed(dc, label, pad, label_y, w - pad - 34, label_y + 12,
-                           label_font, pal.text_secondary,
-                           DT_LEFT | DT_VCENTER | DT_SINGLELINE,
-                           OverlayTextShadow());
-    DrawStyledTextShadowed(dc, FormatFixed0(clamped) + L"%", w - pad - 32,
-                           label_y, w - pad, label_y + 12, label_font,
-                           pal.text_primary,
-                           DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
-                           OverlayTextShadow());
-
-    const int track_l = pad;
-    const int track_r = w - pad;
-    const int track_t = label_y + 14;
-    const int track_b = label_y + 20;
-    DrawRoundRectBox(dc, track_l, track_t, track_r, track_b, 4, kOverlayTrack,
-                     kOverlayTrack);
-    const int fill_w =
-        static_cast<int>(std::round((track_r - track_l) * (clamped / 100.0)));
-    if (fill_w > 2) {
-      DrawRoundRectBox(dc, track_l, track_t, track_l + fill_w, track_b, 4,
-                       bar_col, bar_col);
-    }
+  auto add_text = [&](const std::wstring& text, int l, int t, int r, int b,
+                      HFONT font, UINT flags, overlay::Color colour) {
+    runs->push_back(OverlayTextRun{text, RECT{l, t, r, b}, font, flags, colour});
   };
 
-  draw_mini(L"RAM", g_state.ram_percent, 16, kOverlayRamColor);
-  draw_mini(L"CPU", g_state.cpu_percent, 40, kOverlayCpuColor);
-  ::DeleteObject(label_font);
+  if (square) {
+    HFONT label_font = CreateUiFont(L"Consolas", 11, FW_BOLD, ANTIALIASED_QUALITY);
+    const int pad = 10;
+    auto row = [&](const wchar_t* label, double pct, int label_y,
+                   overlay::Color bar_colour) {
+      const double clamped = std::clamp(pct, 0.0, 100.0);
+      add_text(label, pad, label_y, pad + 24, label_y + 12, label_font,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE, palette.label);
+      add_text(FormatFixed0(clamped) + L"%", w - pad - 32, label_y, w - pad,
+               label_y + 12, label_font,
+               DT_RIGHT | DT_VCENTER | DT_SINGLELINE, palette.value);
+      overlay::PaintBar(frame, static_cast<float>(pad),
+                        static_cast<float>(label_y + 14),
+                        static_cast<float>(w - pad),
+                        static_cast<float>(label_y + 20), clamped, bar_colour,
+                        palette.track);
+    };
+    row(L"RAM", g_state.ram_percent, 16, palette.ram);
+    row(L"CPU", g_state.cpu_percent, 40, palette.cpu);
+    ::DeleteObject(label_font);
+    return;
+  }
+
+  HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD, ANTIALIASED_QUALITY);
+  HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_SEMIBOLD, ANTIALIASED_QUALITY);
+  HFONT ui_font = CreateUiFont(L"Segoe UI", 12, FW_SEMIBOLD, ANTIALIASED_QUALITY);
+  HFONT boost_font =
+      CreateUiFont(L"Segoe UI Symbol", 15, FW_BOLD, ANTIALIASED_QUALITY);
+
+  const int left_end = w - 78;
+  if (!g_state.toast_text.empty()) {
+    frame.FillRoundRect(12.0f, 18.0f, static_cast<float>(left_end), 54.0f,
+                        10.0f, palette.chip);
+    frame.StrokeRoundRect(12.0f, 18.0f, static_cast<float>(left_end), 54.0f,
+                          10.0f, 1.0f, palette.chip_border);
+    add_text(g_state.toast_text, 14, 18, left_end - 2, 54, mono_bold,
+             DT_CENTER | DT_VCENTER | DT_SINGLELINE, palette.value);
+  } else {
+    auto draw_bar = [&](const wchar_t* label, double pct, int top_y,
+                        overlay::Color bar_colour) {
+      const double clamped = std::clamp(pct, 0.0, 100.0);
+      add_text(label, 12, top_y - 2, 44, top_y + 16, mono_bold,
+               DT_VCENTER | DT_SINGLELINE, palette.label);
+      overlay::PaintBar(frame, 46.0f, static_cast<float>(top_y + 4),
+                        static_cast<float>(left_end - 38),
+                        static_cast<float>(top_y + 11), clamped, bar_colour,
+                        palette.track);
+      add_text(FormatFixed0(clamped) + L"%", left_end - 36, top_y - 2, left_end,
+               top_y + 16, mono_bold, DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+               palette.value);
+    };
+    draw_bar(L"RAM", g_state.ram_percent, 16, palette.ram);
+    draw_bar(L"CPU", g_state.cpu_percent, 42, palette.cpu);
+  }
+
+  // Boost / Clean RAM button
+  const int boost_l = w - 70;
+  const int boost_r = w - 34;
+  frame.FillRoundRect(static_cast<float>(boost_l), 18.0f,
+                      static_cast<float>(boost_r), 54.0f, 10.0f,
+                      g_state.is_purging ? palette.chip : palette.ram);
+  add_text(L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
+           DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+           g_state.is_purging ? palette.label : palette.value);
+
+  // Expand / Collapse button
+  add_text(g_state.overlay_expanded ? L"\u25B2" : L"\u25BC", w - 30, 18, w - 8,
+           54, mono_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+           palette.label);
+
+  if (g_state.overlay_expanded) {
+    frame.FillRect(12.0f, 72.0f, static_cast<float>(w - 12), 73.0f,
+                   palette.chip_border);
+
+    add_text(L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, 80,
+             w - 92, 98, mono_small, DT_SINGLELINE | DT_VCENTER,
+             palette.label);
+
+    // Hide overlay button ("Hide")
+    frame.FillRoundRect(static_cast<float>(w - 58), 79.0f,
+                        static_cast<float>(w - 12), 99.0f, 6.0f, palette.chip);
+    frame.StrokeRoundRect(static_cast<float>(w - 58), 79.0f,
+                          static_cast<float>(w - 12), 99.0f, 6.0f, 1.0f,
+                          palette.chip_border);
+    add_text(L"Hide", w - 58, 79, w - 12, 99, mono_small,
+             DT_CENTER | DT_VCENTER | DT_SINGLELINE, palette.label);
+
+    int row_y = 106;
+    const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
+    for (size_t i = 0; i < max_rows; ++i) {
+      const auto& app = g_state.top_apps[i];
+      frame.FillRoundRect(12.0f, static_cast<float>(row_y),
+                          static_cast<float>(w - 12),
+                          static_cast<float>(row_y + 28), 8.0f, palette.chip);
+      frame.StrokeRoundRect(12.0f, static_cast<float>(row_y),
+                            static_cast<float>(w - 12),
+                            static_cast<float>(row_y + 28), 8.0f, 1.0f,
+                            palette.chip_border);
+      add_text(app.display_name, 20, row_y, w - 82, row_y + 28, ui_font,
+               DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, palette.value);
+      add_text(FormatFixed0(app.ram_mb) + L" MB", w - 80, row_y, w - 18,
+               row_y + 28, mono_small, DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+               palette.label);
+      row_y += 34;
+    }
+  }
+
+  ::DeleteObject(mono_bold);
+  ::DeleteObject(mono_small);
+  ::DeleteObject(ui_font);
+  ::DeleteObject(boost_font);
 }
 
 bool PointInRectCoords(int x, int y, int l, int t, int r, int b) {
@@ -566,131 +736,60 @@ void PaintOverlayHud(HWND hwnd) {
     return;
   }
 
-  HDC mem_dc = ::CreateCompatibleDC(hdc);
-  HBITMAP mem_bmp = ::CreateCompatibleBitmap(hdc, w, h);
-  HGDIOBJ old_bmp = ::SelectObject(mem_dc, mem_bmp);
-
-  // Always the light glass palette: the widget does not follow the dashboard
-  // theme, so the two states stay the same colour through the hover.
-  const Palette& pal = kOverlayPalette;
-  ::SetBkMode(mem_dc, TRANSPARENT);
-
-  // With the acrylic backdrop live DWM composites pure black away, so the shell
-  // stays black and the tinted blur behind it shows through. Without acrylic
-  // the shell paints its own solid surface.
+  const overlay::HudPalette palette =
+      g_state.overlay_acrylic ? OverlayAcrylicPalette() : OverlayOpaquePalette();
   const bool square = !g_state.overlay_expanded && OverlayGrow() < 0.5;
-  const COLORREF shell = g_state.overlay_acrylic ? RGB(0, 0, 0) : pal.surface;
-  DrawRoundRectBox(mem_dc, 0, 0, w, h, kOverlayRadius, shell, shell);
-  PaintOverlayChrome(mem_dc, w, h);
 
-  if (square) {
-    PaintOverlaySquare(mem_dc, w, h, pal);
-  } else {
-    HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD);
-    HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_SEMIBOLD);
-    HFONT ui_font = CreateUiFont(L"Segoe UI", 12, FW_SEMIBOLD);
-    HFONT boost_font = CreateUiFont(L"Segoe UI Symbol", 15, FW_BOLD);
+  overlay::Frame frame(w, h);
+  std::vector<OverlayTextRun> runs;
+  BuildOverlayFrame(frame, palette, &runs, square, w, h);
 
-    const int left_end = w - 78;
-    if (!g_state.toast_text.empty()) {
-      DrawRoundRectBox(mem_dc, 12, 18, left_end, 54, 10, pal.success_subtle,
-                       pal.success);
-      DrawStyledText(mem_dc, g_state.toast_text, 14, 18, left_end - 2, 54,
-                     mono_bold, pal.success,
-                     DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    } else {
-      auto draw_bar = [&](const wchar_t* label, double pct, int top_y,
-                          COLORREF bar_colour) {
-        const double clamped = std::clamp(pct, 0.0, 100.0);
-        const COLORREF bar_col = bar_colour;
-
-        DrawStyledTextShadowed(mem_dc, label, 12, top_y - 2, 44, top_y + 16,
-                               mono_bold, pal.text_secondary,
-                               DT_VCENTER | DT_SINGLELINE,
-                               OverlayTextShadow());
-
-        const int track_l = 46;
-        const int track_r = left_end - 38;
-        const int track_t = top_y + 4;
-        const int track_b = top_y + 11;
-        DrawRoundRectBox(mem_dc, track_l, track_t, track_r, track_b, 4,
-                         kOverlayTrack, kOverlayTrack);
-
-        const int fill_w =
-            static_cast<int>(std::round((track_r - track_l) * (clamped / 100.0)));
-        if (fill_w > 2) {
-          DrawRoundRectBox(mem_dc, track_l, track_t, track_l + fill_w, track_b, 4,
-                           bar_col, bar_col);
-        }
-
-        DrawStyledTextShadowed(mem_dc, FormatFixed0(clamped) + L"%",
-                               left_end - 36, top_y - 2, left_end, top_y + 16,
-                               mono_bold, pal.text_primary,
-                               DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
-                               OverlayTextShadow());
-      };
-
-      draw_bar(L"RAM", g_state.ram_percent, 16, kOverlayRamColor);
-      draw_bar(L"CPU", g_state.cpu_percent, 42, kOverlayCpuColor);
-    }
-
-    // Boost / Clean RAM button
-    const int boost_l = w - 70;
-    const int boost_r = w - 34;
-    DrawRoundRectBox(mem_dc, boost_l, 18, boost_r, 54, 10,
-                     g_state.is_purging ? pal.surface_subtle : pal.primary,
-                     pal.primary);
-    DrawStyledText(mem_dc, L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
-                   g_state.is_purging ? pal.primary : pal.on_primary,
-                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-    // Expand / Collapse button
-    DrawStyledTextShadowed(mem_dc,
-                           g_state.overlay_expanded ? L"\u25B2" : L"\u25BC",
-                           w - 30, 18, w - 8, 54, mono_small,
-                           pal.text_secondary,
-                           DT_CENTER | DT_VCENTER | DT_SINGLELINE,
-                           OverlayTextShadow());
-
-    if (g_state.overlay_expanded) {
-      FillSolidRect(mem_dc, 12, 72, w - 12, 73, pal.border_subtle);
-
-      DrawStyledTextShadowed(mem_dc,
-                             L"C: FREE " + FormatFixed1(g_state.c_free_gb) +
-                                 L" GB",
-                             12, 80, w - 92, 98, mono_small,
-                             pal.text_secondary,
-                             DT_SINGLELINE | DT_VCENTER, OverlayTextShadow());
-
-      // Hide overlay button ("Hide")
-      DrawRoundRectBox(mem_dc, w - 58, 79, w - 12, 99, 6, pal.surface_subtle,
-                       pal.border_subtle);
-      DrawStyledText(mem_dc, L"Hide", w - 58, 79, w - 12, 99, mono_small,
-                     pal.text_secondary, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-      int row_y = 106;
-      const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
-      for (size_t i = 0; i < max_rows; ++i) {
-        const auto& app = g_state.top_apps[i];
-        DrawRoundRectBox(mem_dc, 12, row_y, w - 12, row_y + 28, 8,
-                         pal.surface_subtle, pal.border_subtle);
-        DrawStyledTextShadowed(mem_dc, app.display_name, 20, row_y, w - 82,
-                               row_y + 28, ui_font, pal.text_primary,
-                               DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-                               OverlayTextShadow());
-        DrawStyledTextShadowed(mem_dc, FormatFixed0(app.ram_mb) + L" MB",
-                               w - 80, row_y, w - 18, row_y + 28, mono_small,
-                               pal.text_secondary,
-                               DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
-                               OverlayTextShadow());
-        row_y += 34;
+  // Text is drawn once, in its own colour, at full coverage: no shadow, no
+  // glow, nothing behind the glyphs. The glass is only the panel behind them.
+  std::vector<overlay::Color> drawn;
+  for (const auto& run : runs) {
+    bool seen = false;
+    for (const auto& colour : drawn) {
+      if (SameColour(colour, run.colour)) {
+        seen = true;
+        break;
       }
     }
+    if (seen) continue;
+    drawn.push_back(run.colour);
+
+    TextMaskCanvas glyph_mask(w, h);
+    for (const auto& other : runs) {
+      if (!SameColour(other.colour, run.colour)) continue;
+      DrawStyledText(glyph_mask.dc(), other.text, other.rect.left,
+                     other.rect.top, other.rect.right, other.rect.bottom,
+                     other.font, RGB(255, 255, 255), other.flags);
+    }
+    const std::vector<std::uint8_t> coverage = glyph_mask.Coverage();
+    frame.BlendMask(0, 0, w, h, run.colour, coverage.data());
   }
 
-  ::BitBlt(hdc, 0, 0, w, h, mem_dc, 0, 0, SRCCOPY);
-  ::SelectObject(mem_dc, old_bmp);
-  ::DeleteObject(mem_bmp);
+  // The frame is premultiplied BGRA, and BitBlt copies all 32 bits of a DIB
+  // section into the window surface, alpha included.
+  BITMAPINFO info = {};
+  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth = w;
+  info.bmiHeader.biHeight = -h;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+  void* bits = nullptr;
+  HDC mem_dc = ::CreateCompatibleDC(hdc);
+  HBITMAP mem_bmp = ::CreateDIBSection(hdc, &info, DIB_RGB_COLORS, &bits,
+                                       nullptr, 0);
+  if (mem_bmp != nullptr && bits != nullptr) {
+    std::memcpy(bits, frame.bits(),
+                static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
+    HGDIOBJ old_bmp = ::SelectObject(mem_dc, mem_bmp);
+    ::BitBlt(hdc, 0, 0, w, h, mem_dc, 0, 0, SRCCOPY);
+    ::SelectObject(mem_dc, old_bmp);
+  }
+  if (mem_bmp != nullptr) ::DeleteObject(mem_bmp);
   ::DeleteDC(mem_dc);
   ::EndPaint(hwnd, &ps);
 }
@@ -1230,8 +1329,10 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kOverlayClassName,
       kOverlayWindowTitle, WS_POPUP | WS_CLIPCHILDREN, 0, 0, kOverlaySquareW,
       kOverlaySquareH, nullptr, nullptr, instance, nullptr);
-  // Light tint in both states, matching the light glass palette above.
-  g_state.overlay_acrylic = ApplyOverlayAcrylic(g_overlay_hwnd, false);
+  // The glass colour is painted by the widget itself; acrylic supplies only the
+  // blur behind it, and the per-pixel alpha the frame is composited with.
+  g_state.overlay_acrylic = ApplyOverlayAcrylic(g_overlay_hwnd);
+  EnableOverlayPerPixelAlpha(g_overlay_hwnd);
   ApplyRoundedRegion(g_overlay_hwnd, kOverlaySquareW, kOverlaySquareH, kOverlayRadius);
 
   // 3. System Tray Quick-Action Popup (360x480)

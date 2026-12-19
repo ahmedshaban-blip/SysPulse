@@ -1,0 +1,190 @@
+// Tests for the floating widget compositor.
+//
+// The bug these guard against (run 27, commit 1b5c15e): the widget painted with
+// GDI brushes, which write colour with alpha 0. DWM composites an acrylic
+// window as premultiplied alpha, so every painted pixel was *added* to the
+// desktop instead of blended over it: the black shell vanished, white text
+// stayed white, and the dark track and glyph shadow turned into pale pink
+// lines. The invariant is that a pixel's colour never exceeds its alpha.
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+#include "../runner/overlay_compositor.h"
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+void Check(bool condition, const std::string& what) {
+  ++g_checks;
+  if (!condition) {
+    ++g_failures;
+    std::printf("FAIL: %s\n", what.c_str());
+  }
+}
+
+void CheckNear(int actual, int expected, int tolerance,
+               const std::string& what) {
+  ++g_checks;
+  const int delta = actual > expected ? actual - expected : expected - actual;
+  if (delta > tolerance) {
+    ++g_failures;
+    std::printf("FAIL: %s (got %d, want %d +-%d)\n", what.c_str(), actual,
+                expected, tolerance);
+  }
+}
+
+int Alpha(std::uint32_t pixel) { return static_cast<int>((pixel >> 24) & 0xFF); }
+int Red(std::uint32_t pixel) { return static_cast<int>((pixel >> 16) & 0xFF); }
+int Green(std::uint32_t pixel) { return static_cast<int>((pixel >> 8) & 0xFF); }
+int Blue(std::uint32_t pixel) { return static_cast<int>(pixel & 0xFF); }
+
+// The glass body is one translucent white sheet: 30% coverage everywhere inside
+// the rounded shape, fully transparent outside it.
+void TestGlassBody() {
+  overlay::Frame frame(72, 72);
+  overlay::HudPalette palette;
+  overlay::PaintGlass(frame, 20.0f, palette);
+
+  const std::uint32_t centre = frame.Pixel(36, 36);
+  CheckNear(Alpha(centre), 77, 1, "glass alpha is 30%");
+  CheckNear(Red(centre), 77, 1, "glass red is premultiplied white at 30%");
+  CheckNear(Green(centre), 77, 1, "glass green is premultiplied white at 30%");
+  CheckNear(Blue(centre), 77, 1, "glass blue is premultiplied white at 30%");
+
+  Check(Alpha(frame.Pixel(0, 0)) == 0, "corner outside the radius is clear");
+  Check(Alpha(frame.Pixel(71, 71)) == 0, "opposite corner is clear");
+  Check(frame.IsPremultiplied(), "glass body stays premultiplied");
+}
+
+// The track and the bars are opaque. A translucent bar over an unknown
+// wallpaper is a bar that disappears, which is what he saw.
+void TestBars() {
+  overlay::Frame frame(72, 72);
+  overlay::HudPalette palette;
+  overlay::PaintBar(frame, 10.0f, 30.0f, 62.0f, 36.0f, 50.0, palette.ram,
+                    palette.track);
+
+  const std::uint32_t fill = frame.Pixel(20, 33);
+  CheckNear(Alpha(fill), 255, 0, "ram fill is opaque");
+  CheckNear(Red(fill), 0x2D, 1, "ram fill red is #2DD4BF");
+  CheckNear(Green(fill), 0xD4, 1, "ram fill green is #2DD4BF");
+  CheckNear(Blue(fill), 0xBF, 1, "ram fill blue is #2DD4BF");
+
+  const std::uint32_t track = frame.Pixel(55, 33);
+  CheckNear(Alpha(track), 255, 0, "ram track is opaque");
+  CheckNear(Red(track), 0x47, 1, "ram track red is #475569");
+  CheckNear(Green(track), 0x55, 1, "ram track green is #475569");
+  CheckNear(Blue(track), 0x69, 1, "ram track blue is #475569");
+
+  Check(frame.IsPremultiplied(), "bars stay premultiplied");
+}
+
+// Text arrives as an 8-bit coverage mask. Full coverage is opaque white; half
+// coverage is half white, not white at full strength.
+void TestTextCoverage() {
+  overlay::Frame frame(16, 16);
+  std::uint8_t mask[16 * 16] = {};
+  mask[0] = 255;   // one fully covered pixel
+  mask[1] = 128;   // one half covered pixel
+  mask[2] = 0;     // untouched pixel
+  overlay::HudPalette palette;
+  frame.BlendMask(0, 0, 16, 16, palette.value, mask, 1.0f);
+
+  const std::uint32_t solid = frame.Pixel(0, 0);
+  CheckNear(Alpha(solid), 255, 0, "glyph core is opaque");
+  CheckNear(Red(solid), 255, 0, "glyph core is white");
+
+  const std::uint32_t edge = frame.Pixel(1, 0);
+  CheckNear(Alpha(edge), 128, 2, "glyph edge alpha follows coverage");
+  CheckNear(Red(edge), 128, 2, "glyph edge colour is premultiplied by coverage");
+  Check(Red(edge) <= Alpha(edge), "glyph edge colour never exceeds its alpha");
+
+  Check(Alpha(frame.Pixel(2, 0)) == 0, "uncovered pixel stays clear");
+  Check(frame.IsPremultiplied(), "text stays premultiplied");
+}
+
+// The old path in one test: a GDI-style solid fill carries alpha 0. Painting
+// one must not produce a visible pixel, because DWM would add its colour to the
+// desktop. This is the mechanism that washed the widget out.
+void TestZeroAlphaFillIsInvisible() {
+  overlay::Frame frame(8, 8);
+  frame.FillRect(0.0f, 0.0f, 8.0f, 8.0f, overlay::Color{255, 255, 255, 0});
+  Check(Alpha(frame.Pixel(4, 4)) == 0, "a zero-alpha fill paints nothing");
+  Check(frame.IsPremultiplied(), "zero-alpha fill stays premultiplied");
+}
+
+// Text carries no effect of its own: one coverage mask, its own colour, and no
+// halo around the glyph. The widget draws no shadow layer at all.
+void TestTextHasNoHalo() {
+  overlay::Frame frame(16, 16);
+  std::uint8_t mask[16 * 16] = {};
+  mask[5 * 16 + 5] = 255;  // a single fully covered glyph pixel
+  overlay::HudPalette palette;
+  frame.BlendMask(0, 0, 16, 16, palette.value, mask, 1.0f);
+
+  const std::uint32_t glyph = frame.Pixel(5, 5);
+  CheckNear(Alpha(glyph), 255, 0, "glyph is drawn at full coverage");
+  Check(Red(glyph) == 255 && Green(glyph) == 255 && Blue(glyph) == 255,
+        "glyph is exactly the value colour");
+  for (int y = 4; y <= 6; ++y) {
+    for (int x = 4; x <= 6; ++x) {
+      if (x == 5 && y == 5) continue;
+      Check(Alpha(frame.Pixel(x, y)) == 0,
+            "no pixel around the glyph is painted, so there is no halo");
+    }
+  }
+  Check(frame.IsPremultiplied(), "text stays premultiplied");
+}
+
+// A full frame, the way main.cpp builds it, with both states.
+void TestWholeFrame() {
+  for (const int size : {72, 252}) {
+    overlay::Frame frame(size, 72);
+    overlay::HudPalette palette;
+    overlay::PaintGlass(frame, 20.0f, palette);
+    overlay::PaintChrome(frame, 20.0f, palette);
+    overlay::PaintBar(frame, 10.0f, 30.0f, static_cast<float>(size - 10), 36.0f,
+                      57.0, palette.ram, palette.track);
+    overlay::PaintBar(frame, 10.0f, 54.0f, static_cast<float>(size - 10), 60.0f,
+                      28.0, palette.cpu, palette.track);
+
+    Check(frame.IsPremultiplied(), "composed frame is premultiplied");
+
+    const std::uint32_t body = frame.Pixel(size / 2, 10);
+    Check(Alpha(body) >= 77, "the glass body is at least the 30% tint");
+
+    const std::uint32_t border = frame.Pixel(0, 36);
+    Check(Alpha(border) > 90, "the hairline is visible on the edge");
+
+    const std::uint32_t track = frame.Pixel(size - 14, 33);
+    CheckNear(Alpha(track), 255, 0, "track right of the fill is opaque");
+    CheckNear(Red(track), 0x47, 2, "track keeps its slate colour");
+
+    const std::uint32_t fill = frame.Pixel(14, 33);
+    CheckNear(Alpha(fill), 255, 0, "ram fill is opaque");
+    CheckNear(Green(fill), 0xD4, 2, "ram fill keeps its teal");
+  }
+}
+
+}  // namespace
+
+int main() {
+  TestGlassBody();
+  TestBars();
+  TestTextCoverage();
+  TestZeroAlphaFillIsInvisible();
+  TestTextHasNoHalo();
+  TestWholeFrame();
+
+  if (g_failures == 0) {
+    std::printf("overlay compositor: %d checks passed\n", g_checks);
+    return 0;
+  }
+  std::printf("overlay compositor: %d of %d checks failed\n", g_failures,
+              g_checks);
+  return 1;
+}

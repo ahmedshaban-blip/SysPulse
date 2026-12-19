@@ -80,6 +80,14 @@ jobs:
       - name: Run Static Analysis
         run: flutter analyze --no-fatal-infos
 
+      - name: Overlay compositor test (premultiplied alpha)
+        shell: pwsh
+        run: |
+          cmake -S windows/tests -B build-compositor-tests -G "Visual Studio 17 2022" -A x64
+          cmake --build build-compositor-tests --config Release
+          & "build-compositor-tests/Release/overlay_compositor_test.exe"
+          if ($LASTEXITCODE -ne 0) { throw "overlay compositor test failed with exit code $LASTEXITCODE" }
+
       - name: Build Flutter Windows Release (x64)
         run: flutter build windows --release --build-name=${{ steps.version.outputs.app_version }}
 
