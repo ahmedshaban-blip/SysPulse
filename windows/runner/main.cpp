@@ -51,8 +51,8 @@ constexpr int kOverlayExpandedH = 186;
 constexpr int kOverlaySquareW = 72;
 constexpr int kOverlaySquareH = 72;
 constexpr UINT_PTR kTimerOverlayHover = 3;
-constexpr int kOverlayHoverPollMs = 40;
-constexpr double kOverlayGrowStep = 0.16;
+constexpr int kOverlayFrameMs = 16;          // one animation frame
+constexpr double kOverlayAnimMs = 220.0;     // grow and shrink, same duration
 constexpr ULONGLONG kOverlayHoverExitDelayMs = 320;
 
 constexpr int kPopupW = 360;
@@ -127,6 +127,10 @@ struct TelemetryState {
   bool overlay_expanded = false;
   bool overlay_positioned = false;
   double overlay_grow = 0.0;
+  double overlay_anim_from = 0.0;
+  double overlay_anim_to = 0.0;
+  ULONGLONG overlay_anim_start_tick = 0;
+  bool overlay_anim_active = false;
   ULONGLONG overlay_hover_exit_tick = 0;
   bool overlay_acrylic = false;
   int overlay_anchor_right = 0;
@@ -330,9 +334,11 @@ bool ApplyOverlayAcrylic(HWND hwnd, bool dark) {
   auto set_attr = ResolveSetWindowCompositionAttribute();
   if (set_attr == nullptr) return false;
 
-  // 0xAABBGGRR tint laid over the blurred desktop behind the window.
-  const int tint = dark ? static_cast<int>(0xB4141E24)
-                        : static_cast<int>(0xB4E9F2F0);
+  // 0xAABBGGRR tint laid over the blurred desktop behind the window. The alpha
+  // is high on purpose: the desktop shows as a hint of colour behind the panel
+  // while labels and numbers stay readable over a busy wallpaper.
+  const int tint = dark ? static_cast<int>(0xE0141E24)
+                        : static_cast<int>(0xE6F2F4F0);
 
   AccentPolicyNative policy = {};
   policy.accent_state = ACCENT_ENABLE_ACRYLICBLURBEHIND;
@@ -366,6 +372,23 @@ void DrawStyledText(HDC dc, const std::wstring& text, int l, int t, int r,
   ::SelectObject(dc, old_font);
 }
 
+// Text that keeps its contrast over the glass: a one pixel shadow in the
+// opposite direction, then the real colour on top.
+void DrawStyledTextShadowed(HDC dc, const std::wstring& text, int l, int t,
+                            int r, int b, HFONT font, COLORREF color,
+                            UINT flags, COLORREF shadow) {
+  RECT shadow_rc = {l + 1, t + 1, r + 1, b + 1};
+  HGDIOBJ old_font = ::SelectObject(dc, font);
+  ::SetTextColor(dc, shadow);
+  ::DrawTextW(dc, text.c_str(), -1, &shadow_rc, flags);
+  ::SelectObject(dc, old_font);
+  DrawStyledText(dc, text, l, t, r, b, font, color, flags);
+}
+
+COLORREF OverlayTextShadow() {
+  return g_state.is_dark ? RGB(0, 0, 0) : RGB(255, 255, 255);
+}
+
 std::wstring FormatFixed1(double value) {
   wchar_t buf[64];
   swprintf_s(buf, L"%.1f", value);
@@ -381,6 +404,12 @@ std::wstring FormatFixed0(double value) {
 // ---------------------------------------------------------------------------
 // Mode C: Always-on-Top Floating Screen Widget (Native Win32 HUD)
 // ---------------------------------------------------------------------------
+
+// Same curve in both directions, so opening and closing read as one motion.
+double EaseInOutCubic(double t) {
+  t = std::clamp(t, 0.0, 1.0);
+  return t < 0.5 ? 4.0 * t * t * t : 1.0 - std::pow(-2.0 * t + 2.0, 3.0) / 2.0;
+}
 
 double OverlayGrow() {
   return g_state.overlay_expanded
@@ -428,12 +457,15 @@ void PaintOverlaySquare(HDC dc, int w, int h, const Palette& pal) {
     const double clamped = std::clamp(pct, 0.0, 100.0);
     const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
 
-    DrawStyledText(dc, label, pad, label_y, w - pad - 22, label_y + 12,
-                   label_font, pal.text_secondary,
-                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    DrawStyledText(dc, FormatFixed0(clamped) + L"%", w - pad - 24, label_y,
-                   w - pad, label_y + 12, label_font, pal.text_primary,
-                   DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    DrawStyledTextShadowed(dc, label, pad, label_y, w - pad - 34, label_y + 12,
+                           label_font, pal.text_secondary,
+                           DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+                           OverlayTextShadow());
+    DrawStyledTextShadowed(dc, FormatFixed0(clamped) + L"%", w - pad - 32,
+                           label_y, w - pad, label_y + 12, label_font,
+                           pal.text_primary,
+                           DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+                           OverlayTextShadow());
 
     const int track_l = pad;
     const int track_r = w - pad;
@@ -505,8 +537,10 @@ void PaintOverlayHud(HWND hwnd) {
         const double clamped = std::clamp(pct, 0.0, 100.0);
         const COLORREF bar_col = clamped > 80.0 ? pal.accent : pal.primary;
 
-        DrawStyledText(mem_dc, label, 12, top_y - 2, 44, top_y + 16, mono_bold,
-                       pal.text_secondary, DT_VCENTER | DT_SINGLELINE);
+        DrawStyledTextShadowed(mem_dc, label, 12, top_y - 2, 44, top_y + 16,
+                               mono_bold, pal.text_secondary,
+                               DT_VCENTER | DT_SINGLELINE,
+                               OverlayTextShadow());
 
         const int track_l = 46;
         const int track_r = left_end - 38;
@@ -522,9 +556,11 @@ void PaintOverlayHud(HWND hwnd) {
                            bar_col, bar_col);
         }
 
-        DrawStyledText(mem_dc, FormatFixed0(clamped) + L"%", left_end - 36,
-                       top_y - 2, left_end, top_y + 16, mono_bold,
-                       pal.text_primary, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        DrawStyledTextShadowed(mem_dc, FormatFixed0(clamped) + L"%",
+                               left_end - 36, top_y - 2, left_end, top_y + 16,
+                               mono_bold, pal.text_primary,
+                               DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+                               OverlayTextShadow());
       };
 
       draw_bar(L"RAM", g_state.ram_percent, 16);
@@ -542,16 +578,22 @@ void PaintOverlayHud(HWND hwnd) {
                    DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
     // Expand / Collapse button
-    DrawStyledText(mem_dc, g_state.overlay_expanded ? L"\u25B2" : L"\u25BC",
-                   w - 30, 18, w - 8, 54, mono_small, pal.text_secondary,
-                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    DrawStyledTextShadowed(mem_dc,
+                           g_state.overlay_expanded ? L"\u25B2" : L"\u25BC",
+                           w - 30, 18, w - 8, 54, mono_small,
+                           pal.text_secondary,
+                           DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+                           OverlayTextShadow());
 
     if (g_state.overlay_expanded) {
       FillSolidRect(mem_dc, 12, 72, w - 12, 73, pal.border_subtle);
 
-      DrawStyledText(
-          mem_dc, L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, 80,
-          w - 92, 98, mono_small, pal.text_secondary, DT_SINGLELINE | DT_VCENTER);
+      DrawStyledTextShadowed(mem_dc,
+                             L"C: FREE " + FormatFixed1(g_state.c_free_gb) +
+                                 L" GB",
+                             12, 80, w - 92, 98, mono_small,
+                             pal.text_secondary,
+                             DT_SINGLELINE | DT_VCENTER, OverlayTextShadow());
 
       // Hide overlay button ("Hide")
       DrawRoundRectBox(mem_dc, w - 58, 79, w - 12, 99, 6, pal.surface_subtle,
@@ -565,12 +607,15 @@ void PaintOverlayHud(HWND hwnd) {
         const auto& app = g_state.top_apps[i];
         DrawRoundRectBox(mem_dc, 12, row_y, w - 12, row_y + 28, 8,
                          pal.surface_subtle, pal.border_subtle);
-        DrawStyledText(mem_dc, app.display_name, 20, row_y, w - 82, row_y + 28,
-                       ui_font, pal.text_primary,
-                       DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        DrawStyledText(mem_dc, FormatFixed0(app.ram_mb) + L" MB", w - 80, row_y,
-                       w - 18, row_y + 28, mono_small, pal.text_secondary,
-                       DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        DrawStyledTextShadowed(mem_dc, app.display_name, 20, row_y, w - 82,
+                               row_y + 28, ui_font, pal.text_primary,
+                               DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+                               OverlayTextShadow());
+        DrawStyledTextShadowed(mem_dc, FormatFixed0(app.ram_mb) + L" MB",
+                               w - 80, row_y, w - 18, row_y + 28, mono_small,
+                               pal.text_secondary,
+                               DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+                               OverlayTextShadow());
         row_y += 34;
       }
     }
@@ -608,7 +653,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
 
     case WM_MOUSEMOVE:
     case WM_NCMOUSEMOVE:
-      ::SetTimer(hwnd, kTimerOverlayHover, kOverlayHoverPollMs, nullptr);
+      ::SetTimer(hwnd, kTimerOverlayHover, kOverlayFrameMs, nullptr);
       return 0;
 
     case WM_EXITSIZEMOVE: {
@@ -701,18 +746,31 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           return 0;
         }
         const double target = inside ? 1.0 : 0.0;
-        const double delta = target - g_state.overlay_grow;
-        if (std::fabs(delta) <= kOverlayGrowStep) {
-          if (g_state.overlay_grow != target) {
-            g_state.overlay_grow = target;
+        if (!g_state.overlay_anim_active && g_state.overlay_grow != target) {
+          g_state.overlay_anim_active = true;
+          g_state.overlay_anim_from = g_state.overlay_grow;
+          g_state.overlay_anim_to = target;
+          g_state.overlay_anim_start_tick = ::GetTickCount64();
+        }
+        if (g_state.overlay_anim_active) {
+          const double elapsed = static_cast<double>(
+              ::GetTickCount64() - g_state.overlay_anim_start_tick);
+          const double progress = std::clamp(elapsed / kOverlayAnimMs, 0.0, 1.0);
+          const double next =
+              g_state.overlay_anim_from +
+              (g_state.overlay_anim_to - g_state.overlay_anim_from) *
+                  EaseInOutCubic(progress);
+          if (std::fabs(next - g_state.overlay_grow) > 0.0005) {
+            g_state.overlay_grow = next;
             ResizeOverlayAnchored(hwnd);
           }
-          if (!inside) {
-            ::KillTimer(hwnd, kTimerOverlayHover);
+          if (progress >= 1.0) {
+            g_state.overlay_anim_active = false;
+            g_state.overlay_grow = g_state.overlay_anim_to;
+            ResizeOverlayAnchored(hwnd);
           }
-        } else {
-          g_state.overlay_grow += delta > 0 ? kOverlayGrowStep : -kOverlayGrowStep;
-          ResizeOverlayAnchored(hwnd);
+        } else if (!inside) {
+          ::KillTimer(hwnd, kTimerOverlayHover);
         }
       }
       return 0;
