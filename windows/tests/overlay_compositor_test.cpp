@@ -146,6 +146,32 @@ void TestTextHasNoHalo() {
   Check(frame.IsPremultiplied(), "text stays premultiplied");
 }
 
+// The compact square puts the label and the percentage on one line with the bar
+// under them. These numbers are what shipped, and the bug they guard against is
+// a rect too small for its glyphs: "RAM" and "CPU" came out as "DAM" and "CDII"
+// because the label box was 18px wide and 11px tall.
+void TestCompactLayoutFits() {
+  using G = overlay::CompactGeometry;
+  const int content_w = G::kWindow - 2 * G::kPad;
+
+  const int label_w = overlay::EstimatedTextWidth(L"RAM", G::kTextPx);
+  const int value_w = overlay::EstimatedTextWidth(L"100%", G::kTextPx);
+  Check(label_w + value_w + 8 <= content_w,
+        "compact row holds the label plus a three digit value");
+  Check(label_w <= content_w / 2, "label alone fits half the row");
+
+  const int line_h = overlay::EstimatedLineHeight(G::kTextPx);
+  Check(line_h <= G::kRow1BarTop - G::kRow1TextTop,
+        "row 1 line box fits between its top and its bar");
+  Check(line_h <= G::kRow2BarTop - G::kRow2TextTop,
+        "row 2 line box fits between its top and its bar");
+  Check(G::kRow1TextTop >= G::kPad, "first line starts below the top padding");
+  Check(G::kRow2BarTop + G::kBarHeight + G::kPad <= G::kWindow,
+        "second bar keeps a bottom margin");
+  Check(G::kRow2TextTop - (G::kRow1BarTop + G::kBarHeight) >= 8,
+        "the two metrics have a visible gap");
+}
+
 // A full frame, the way main.cpp builds it, with both states.
 void TestWholeFrame() {
   for (const int size : {72, 252}) {
@@ -185,6 +211,7 @@ int main() {
   TestTextCoverage();
   TestZeroAlphaFillIsInvisible();
   TestTextHasNoHalo();
+  TestCompactLayoutFits();
   TestWholeFrame();
 
   if (g_failures == 0) {

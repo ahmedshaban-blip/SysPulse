@@ -237,6 +237,34 @@ struct HudPalette {
   Color chip_border{255, 255, 255, 51};
 };
 
+// Compact square geometry, shared with the test that proves nothing is clipped.
+// One line per metric: label on the left, percentage on the right, the bar
+// under them. The window is the smallest size where a 12px line and a 72px bar
+// fit with margins on both sides.
+struct CompactGeometry {
+  static constexpr int kWindow = 96;
+  static constexpr int kPad = 12;
+  static constexpr int kTextPx = 12;
+  static constexpr int kRow1TextTop = 14;
+  static constexpr int kRow1BarTop = 34;
+  static constexpr int kRow2TextTop = 54;
+  static constexpr int kRow2BarTop = 74;
+  static constexpr int kBarHeight = 7;
+};
+
+// Deliberately conservative monospace metrics: a face at `px` advances at most
+// about 0.62 * px per glyph and needs about 1.35 * px of line box. Real GDI
+// measurement at runtime decides the actual draw rect; this is what the layout
+// test holds the geometry to, so a rect that cannot hold its text fails before
+// it reaches a screenshot.
+inline int EstimatedTextWidth(const wchar_t* text, int px) {
+  int glyphs = 0;
+  for (const wchar_t* c = text; *c != L'\0'; ++c) ++glyphs;
+  return (glyphs * px * 62 + 99) / 100;
+}
+
+inline int EstimatedLineHeight(int px) { return (px * 135 + 99) / 100; }
+
 // The glass itself: one translucent white sheet, rounded, anti-aliased. DWM
 // supplies the blur behind it; the tint is ours, so its opacity is exactly the
 // 30% in the palette instead of a grey level standing in for an alpha.

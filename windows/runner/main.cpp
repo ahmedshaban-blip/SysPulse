@@ -461,11 +461,33 @@ class TextMaskCanvas {
 
 struct OverlayTextRun {
   std::wstring text;
-  RECT rect;
+  RECT box;    // left/right are the alignment edges, top is the text's top edge
   HFONT font;
-  UINT flags;
+  UINT align;  // DT_LEFT, DT_RIGHT or DT_CENTER
   overlay::Color colour;
 };
+
+// Draws one run into a coverage mask. The draw rect is sized from the text the
+// font actually produces, not from a guessed box, so a glyph can never be
+// clipped by a rect that turned out too small - which is what cut "RAM" and
+// "CPU" down to "DAM" and "CDII".
+void DrawRunToMask(HDC dc, const OverlayTextRun& run) {
+  SIZE extent = {0, 0};
+  HGDIOBJ old_font = ::SelectObject(dc, run.font);
+  ::GetTextExtentPoint32W(dc, run.text.c_str(),
+                          static_cast<int>(run.text.size()), &extent);
+  ::SelectObject(dc, old_font);
+  int x = run.box.left;
+  if (run.align == DT_RIGHT) {
+    x = run.box.right - extent.cx;
+  } else if (run.align == DT_CENTER) {
+    x = run.box.left + (run.box.right - run.box.left - extent.cx) / 2;
+  }
+  const int y = run.box.top;
+  DrawStyledText(dc, run.text, x, y, x + extent.cx + 2, y + extent.cy + 2,
+                 run.font, RGB(255, 255, 255),
+                 DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+}
 
 bool SameColour(const overlay::Color& a, const overlay::Color& b) {
   return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
@@ -549,37 +571,41 @@ void BuildOverlayFrame(overlay::Frame& frame,
   overlay::PaintGlass(frame, radius, palette);
   overlay::PaintChrome(frame, radius, palette);
 
-  auto add_text = [&](const std::wstring& text, int l, int t, int r, int b,
-                      HFONT font, UINT flags, overlay::Color colour) {
-    runs->push_back(OverlayTextRun{text, RECT{l, t, r, b}, font, flags, colour});
+  auto add_text = [&](const std::wstring& text, int left, int right, int top,
+                      HFONT font, UINT align, overlay::Color colour) {
+    OverlayTextRun run;
+    run.text = text;
+    run.box = RECT{left, top, right, top};
+    run.font = font;
+    run.align = align;
+    run.colour = colour;
+    runs->push_back(run);
   };
 
   if (square) {
-    // Two lines per metric: the label on its own line, the number under it, the
-    // bar under that. On one line at this width the label was clipped and the
-    // number ran into it.
-    HFONT label_font =
-        CreateUiFont(L"Consolas", 10, FW_SEMIBOLD, ANTIALIASED_QUALITY);
-    HFONT value_font =
-        CreateUiFont(L"Consolas", 15, FW_BOLD, ANTIALIASED_QUALITY);
-    const int pad = 12;
-    auto block = [&](const wchar_t* label, double pct, int top,
-                     overlay::Color bar_colour) {
+    // One line per metric: label on the left, percentage on the right, the bar
+    // underneath. Both use the same font so their baselines line up.
+    HFONT row_font = CreateUiFont(L"Consolas", overlay::CompactGeometry::kTextPx,
+                                  FW_BOLD, ANTIALIASED_QUALITY);
+    const int pad = overlay::CompactGeometry::kPad;
+    auto row = [&](const wchar_t* label, double pct, int text_top, int bar_top,
+                   overlay::Color bar_colour) {
       const double clamped = std::clamp(pct, 0.0, 100.0);
-      add_text(label, pad, top, w - pad, top + 11, label_font,
-               DT_LEFT | DT_TOP | DT_SINGLELINE, palette.label);
-      add_text(FormatFixed0(clamped) + L"%", pad, top + 12, w - pad, top + 28,
-               value_font, DT_LEFT | DT_TOP | DT_SINGLELINE, palette.value);
+      add_text(label, pad, w - pad, text_top, row_font, DT_LEFT, palette.label);
+      add_text(FormatFixed0(clamped) + L"%", pad, w - pad, text_top, row_font,
+               DT_RIGHT, palette.value);
       overlay::PaintBar(frame, static_cast<float>(pad),
-                        static_cast<float>(top + 30),
+                        static_cast<float>(bar_top),
                         static_cast<float>(w - pad),
-                        static_cast<float>(top + 37), clamped, bar_colour,
-                        palette.track);
+                        static_cast<float>(bar_top +
+                                           overlay::CompactGeometry::kBarHeight),
+                        clamped, bar_colour, palette.track);
     };
-    block(L"RAM", g_state.ram_percent, 10, palette.ram);
-    block(L"CPU", g_state.cpu_percent, 53, palette.cpu);
-    ::DeleteObject(label_font);
-    ::DeleteObject(value_font);
+    row(L"RAM", g_state.ram_percent, overlay::CompactGeometry::kRow1TextTop,
+        overlay::CompactGeometry::kRow1BarTop, palette.ram);
+    row(L"CPU", g_state.cpu_percent, overlay::CompactGeometry::kRow2TextTop,
+        overlay::CompactGeometry::kRow2BarTop, palette.cpu);
+    ::DeleteObject(row_font);
     return;
   }
 
@@ -595,24 +621,22 @@ void BuildOverlayFrame(overlay::Frame& frame,
                         10.0f, palette.chip);
     frame.StrokeRoundRect(12.0f, 18.0f, static_cast<float>(left_end), 54.0f,
                           10.0f, 1.0f, palette.chip_border);
-    add_text(g_state.toast_text, 14, 18, left_end - 2, 54, mono_bold,
-             DT_CENTER | DT_VCENTER | DT_SINGLELINE, palette.value);
+    add_text(g_state.toast_text, 14, left_end - 2, 27, mono_bold, DT_CENTER,
+             palette.value);
   } else {
     auto draw_bar = [&](const wchar_t* label, double pct, int top_y,
                         overlay::Color bar_colour) {
       const double clamped = std::clamp(pct, 0.0, 100.0);
-      add_text(label, 12, top_y - 2, 44, top_y + 16, mono_bold,
-               DT_VCENTER | DT_SINGLELINE, palette.label);
-      overlay::PaintBar(frame, 46.0f, static_cast<float>(top_y + 4),
+      add_text(label, 12, 44, top_y, mono_bold, DT_LEFT, palette.label);
+      overlay::PaintBar(frame, 46.0f, static_cast<float>(top_y + 6),
                         static_cast<float>(left_end - 38),
-                        static_cast<float>(top_y + 11), clamped, bar_colour,
+                        static_cast<float>(top_y + 13), clamped, bar_colour,
                         palette.track);
-      add_text(FormatFixed0(clamped) + L"%", left_end - 36, top_y - 2, left_end,
-               top_y + 16, mono_bold, DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
-               palette.value);
+      add_text(FormatFixed0(clamped) + L"%", left_end - 36, left_end, top_y,
+               mono_bold, DT_RIGHT, palette.value);
     };
-    draw_bar(L"RAM", g_state.ram_percent, 16, palette.ram);
-    draw_bar(L"CPU", g_state.cpu_percent, 42, palette.cpu);
+    draw_bar(L"RAM", g_state.ram_percent, 18, palette.ram);
+    draw_bar(L"CPU", g_state.cpu_percent, 44, palette.cpu);
   }
 
   // Boost / Clean RAM button
@@ -621,22 +645,19 @@ void BuildOverlayFrame(overlay::Frame& frame,
   frame.FillRoundRect(static_cast<float>(boost_l), 18.0f,
                       static_cast<float>(boost_r), 54.0f, 10.0f,
                       g_state.is_purging ? palette.chip : palette.ram);
-  add_text(L"\u26A1", boost_l, 18, boost_r, 54, boost_font,
-           DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+  add_text(L"\u26A1", boost_l, boost_r, 27, boost_font, DT_CENTER,
            g_state.is_purging ? palette.label : palette.on_accent);
 
   // Expand / Collapse button
-  add_text(g_state.overlay_expanded ? L"\u25B2" : L"\u25BC", w - 30, 18, w - 8,
-           54, mono_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
-           palette.label);
+  add_text(g_state.overlay_expanded ? L"\u25B2" : L"\u25BC", w - 30, w - 8, 27,
+           mono_small, DT_CENTER, palette.label);
 
   if (g_state.overlay_expanded) {
     frame.FillRect(12.0f, 72.0f, static_cast<float>(w - 12), 73.0f,
                    palette.chip_border);
 
-    add_text(L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, 80,
-             w - 92, 98, mono_small, DT_SINGLELINE | DT_VCENTER,
-             palette.label);
+    add_text(L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, w - 92,
+             83, mono_small, DT_LEFT, palette.label);
 
     // Hide overlay button ("Hide")
     frame.FillRoundRect(static_cast<float>(w - 58), 79.0f,
@@ -644,8 +665,7 @@ void BuildOverlayFrame(overlay::Frame& frame,
     frame.StrokeRoundRect(static_cast<float>(w - 58), 79.0f,
                           static_cast<float>(w - 12), 99.0f, 6.0f, 1.0f,
                           palette.chip_border);
-    add_text(L"Hide", w - 58, 79, w - 12, 99, mono_small,
-             DT_CENTER | DT_VCENTER | DT_SINGLELINE, palette.label);
+    add_text(L"Hide", w - 58, w - 12, 83, mono_small, DT_CENTER, palette.label);
 
     int row_y = 106;
     const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
@@ -658,11 +678,10 @@ void BuildOverlayFrame(overlay::Frame& frame,
                             static_cast<float>(w - 12),
                             static_cast<float>(row_y + 28), 8.0f, 1.0f,
                             palette.chip_border);
-      add_text(app.display_name, 20, row_y, w - 82, row_y + 28, ui_font,
-               DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, palette.value);
-      add_text(FormatFixed0(app.ram_mb) + L" MB", w - 80, row_y, w - 18,
-               row_y + 28, mono_small, DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
-               palette.label);
+      add_text(app.display_name, 20, w - 82, row_y + 7, ui_font, DT_LEFT,
+               palette.value);
+      add_text(FormatFixed0(app.ram_mb) + L" MB", w - 80, w - 18, row_y + 7,
+               mono_small, DT_RIGHT, palette.label);
       row_y += 34;
     }
   }
@@ -714,9 +733,7 @@ void PaintOverlayHud(HWND hwnd) {
     TextMaskCanvas glyph_mask(w, h);
     for (const auto& other : runs) {
       if (!SameColour(other.colour, run.colour)) continue;
-      DrawStyledText(glyph_mask.dc(), other.text, other.rect.left,
-                     other.rect.top, other.rect.right, other.rect.bottom,
-                     other.font, RGB(255, 255, 255), other.flags);
+      DrawRunToMask(glyph_mask.dc(), other);
     }
     const std::vector<std::uint8_t> coverage = glyph_mask.Coverage();
     frame.BlendMask(0, 0, w, h, run.colour, coverage.data());
