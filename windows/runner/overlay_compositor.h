@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // Pixel compositor for the floating widget.
@@ -264,6 +265,197 @@ inline int EstimatedTextWidth(const wchar_t* text, int px) {
 }
 
 inline int EstimatedLineHeight(int px) { return (px * 135 + 99) / 100; }
+
+// Trims a run to the width it has, so a long app name cannot spill out of its
+// row or over the amount next to it.
+inline std::wstring FitText(const std::wstring& text, int max_px, int px) {
+  if (EstimatedTextWidth(text.c_str(), px) <= max_px) return text;
+  std::wstring out = text;
+  while (!out.empty() &&
+         EstimatedTextWidth((out + L"...").c_str(), px) > max_px) {
+    out.pop_back();
+  }
+  return out + L"...";
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+// ---------------------------------------------------------------------------
+//
+// The geometry of all three states lives here, not in the paint code, so the
+// test can hold it to the same numbers the widget draws with: every run's
+// estimated glyph bounds must fit inside the widget with padding, no run may
+// overlap another, and nothing may fall outside the window.
+
+enum class Align { kLeft, kRight, kCenter };
+enum class Face { kMono, kUi, kSymbol };
+enum class Role { kValue, kLabel, kAccent };
+
+struct TextRun {
+  std::wstring text;
+  int left = 0;   // alignment box
+  int right = 0;  // alignment box
+  int top = 0;    // top of the text cell
+  int px = 12;    // font pixel size
+  Align align = Align::kLeft;
+  Face face = Face::kMono;
+  Role role = Role::kValue;
+};
+
+struct RectF {
+  float l = 0, t = 0, r = 0, b = 0;
+};
+
+struct Layout {
+  int width = 0;
+  int height = 0;
+  std::vector<TextRun> runs;
+  std::vector<RectF> bars;    // track rects, the fill is drawn inside
+  std::vector<RectF> chips;   // rounded surfaces behind runs
+};
+
+struct LayoutInput {
+  double ram_percent = 0;
+  double cpu_percent = 0;
+  double c_free_gb = 0;
+  std::wstring toast;
+  std::wstring app1;
+  std::wstring app2;
+  double app1_mb = 0;
+  double app2_mb = 0;
+};
+
+struct RunBounds {
+  int l = 0, t = 0, r = 0, b = 0;
+};
+
+inline RunBounds BoundsOf(const TextRun& run) {
+  const int w = EstimatedTextWidth(run.text.c_str(), run.px);
+  const int h = EstimatedLineHeight(run.px);
+  int l = run.left;
+  if (run.align == Align::kRight) {
+    l = run.right - w;
+  } else if (run.align == Align::kCenter) {
+    l = run.left + (run.right - run.left - w) / 2;
+  }
+  return RunBounds{l, run.top, l + w, run.top + h};
+}
+
+inline bool Overlaps(const RunBounds& a, const RunBounds& b) {
+  return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+}
+
+inline TextRun MakeRun(std::wstring text, int left, int right, int top, int px,
+                       Align align, Face face = Face::kMono,
+                       Role role = Role::kValue) {
+  TextRun run;
+  run.text = std::move(text);
+  run.left = left;
+  run.right = right;
+  run.top = top;
+  run.px = px;
+  run.align = align;
+  run.face = face;
+  run.role = role;
+  return run;
+}
+
+// The compact square: one line per metric, label left and percentage right,
+// bar underneath.
+inline Layout CompactLayout(const LayoutInput& in) {
+  Layout out;
+  out.width = CompactGeometry::kWindow;
+  out.height = CompactGeometry::kWindow;
+  const int pad = CompactGeometry::kPad;
+  const int px = CompactGeometry::kTextPx;
+  const int right = out.width - pad;
+  const int rows[2][2] = {{CompactGeometry::kRow1TextTop,
+                           CompactGeometry::kRow1BarTop},
+                          {CompactGeometry::kRow2TextTop,
+                           CompactGeometry::kRow2BarTop}};
+  const wchar_t* labels[2] = {L"RAM", L"CPU"};
+  const double values[2] = {in.ram_percent, in.cpu_percent};
+  for (int i = 0; i < 2; ++i) {
+    wchar_t buf[16];
+    swprintf(buf, 16, L"%.0f%%", values[i] < 0 ? 0 : (values[i] > 100 ? 100 : values[i]));
+    out.runs.push_back(MakeRun(labels[i], pad, right, rows[i][0], px, Align::kLeft, Face::kMono, Role::kLabel));
+    out.runs.push_back(MakeRun(buf, pad, right, rows[i][0], px, Align::kRight));
+    out.bars.push_back(RectF{static_cast<float>(pad), static_cast<float>(rows[i][1]),
+                             static_cast<float>(right),
+                             static_cast<float>(rows[i][1] + CompactGeometry::kBarHeight)});
+  }
+  return out;
+}
+
+// The wide bar: 252x72, label left, percentage right, bar between them.
+inline Layout WideLayout(const LayoutInput& in, int width = 252) {
+  Layout out;
+  out.width = width;
+  out.height = 72;
+  const int left_end = out.width - 78;
+  const int px = 13;
+  if (!in.toast.empty()) {
+    out.chips.push_back(RectF{12, 18, static_cast<float>(left_end), 54});
+    out.runs.push_back(MakeRun(FitText(in.toast, left_end - 18, px), 14,
+                               left_end - 2, 27, px, Align::kCenter,
+                               Face::kMono, Role::kValue));
+  } else {
+    const int tops[2] = {18, 44};
+    const wchar_t* labels[2] = {L"RAM", L"CPU"};
+    const double values[2] = {in.ram_percent, in.cpu_percent};
+    for (int i = 0; i < 2; ++i) {
+      wchar_t buf[16];
+      swprintf(buf, 16, L"%.0f%%", values[i] < 0 ? 0 : (values[i] > 100 ? 100 : values[i]));
+      out.runs.push_back(MakeRun(labels[i], 12, 44, tops[i], px, Align::kLeft, Face::kMono, Role::kLabel));
+      out.runs.push_back(MakeRun(buf, left_end - 36, left_end, tops[i], px, Align::kRight));
+      out.bars.push_back(RectF{46, static_cast<float>(tops[i] + 6),
+                               static_cast<float>(left_end - 38),
+                               static_cast<float>(tops[i] + 13)});
+    }
+  }
+  out.chips.push_back(RectF{static_cast<float>(out.width - 70), 18,
+                            static_cast<float>(out.width - 34), 54});
+  out.runs.push_back(MakeRun(L"\u26A1", out.width - 70, out.width - 34, 27, 15,
+                             Align::kCenter, Face::kSymbol, Role::kAccent));
+  out.runs.push_back(MakeRun(L"\u25BC", out.width - 30, out.width - 8, 27, 11,
+                             Align::kCenter, Face::kMono, Role::kLabel));
+  return out;
+}
+
+// The expanded panel: 268x186, the wide bar plus the disk line, a Hide button
+// and the two heaviest apps.
+inline Layout ExpandedLayout(const LayoutInput& in) {
+  Layout out = WideLayout(in, 268);
+  out.height = 186;
+  const int w = out.width;
+  wchar_t disk[64];
+  swprintf(disk, 64, L"C: FREE %.1f GB", in.c_free_gb);
+  out.runs.push_back(MakeRun(disk, 12, w - 92, 83, 11, Align::kLeft, Face::kMono,
+                             Role::kLabel));
+  out.chips.push_back(RectF{static_cast<float>(w - 58), 79,
+                            static_cast<float>(w - 12), 99});
+  out.runs.push_back(MakeRun(L"Hide", w - 58, w - 12, 83, 11, Align::kCenter,
+                             Face::kMono, Role::kLabel));
+
+  const std::wstring names[2] = {in.app1, in.app2};
+  const double mb[2] = {in.app1_mb, in.app2_mb};
+  int row_y = 106;
+  for (int i = 0; i < 2; ++i) {
+    if (names[i].empty()) continue;
+    out.chips.push_back(RectF{12, static_cast<float>(row_y),
+                              static_cast<float>(w - 12),
+                              static_cast<float>(row_y + 28)});
+    wchar_t amount[32];
+    swprintf(amount, 32, L"%.0f MB", mb[i]);
+    out.runs.push_back(MakeRun(FitText(names[i], w - 82 - 24, 12), 20, w - 82,
+                               row_y + 7, 12, Align::kLeft,
+                               Face::kUi, Role::kValue));
+    out.runs.push_back(MakeRun(amount, w - 80, w - 18, row_y + 7, 11, Align::kRight,
+                               Face::kMono, Role::kLabel));
+    row_y += 34;
+  }
+  return out;
+}
 
 // The glass itself: one translucent white sheet, rounded, anti-aliased. DWM
 // supplies the blur behind it; the tint is ours, so its opacity is exactly the

@@ -172,6 +172,46 @@ void TestCompactLayoutFits() {
         "the two metrics have a visible gap");
 }
 
+// Every state the widget can draw, checked the way he asked: each run's
+// estimated glyph bounds sit inside the widget with padding, no two runs
+// overlap, and nothing leaves the window. The widest values (100%) are used
+// because they are the ones that could run out of room.
+void CheckLayout(const overlay::Layout& layout, const std::string& name) {
+  Check(layout.width > 0 && layout.height > 0, name + ": has a size");
+  for (std::size_t i = 0; i < layout.runs.size(); ++i) {
+    const overlay::RunBounds b = overlay::BoundsOf(layout.runs[i]);
+    Check(b.l >= 4 && b.t >= 4 && b.r <= layout.width - 4 &&
+              b.b <= layout.height - 4,
+          name + ": run inside the widget with padding on every side");
+    for (std::size_t j = i + 1; j < layout.runs.size(); ++j) {
+      Check(!overlay::Overlaps(b, overlay::BoundsOf(layout.runs[j])),
+            name + ": runs do not overlap");
+    }
+  }
+}
+
+void TestLayoutsAreClean() {
+  overlay::LayoutInput in;
+  in.ram_percent = 100;
+  in.cpu_percent = 100;
+  in.c_free_gb = 123.4;
+  in.app1 = L"a very long application name.exe";
+  in.app1_mb = 12345;
+  in.app2 = L"another-application-with-a-long-name.exe";
+  in.app2_mb = 999;
+
+  CheckLayout(overlay::CompactLayout(in), "compact");
+  CheckLayout(overlay::WideLayout(in), "wide");
+  CheckLayout(overlay::ExpandedLayout(in), "expanded");
+
+  overlay::LayoutInput toast = in;
+  toast.toast = L"Purging...";
+  CheckLayout(overlay::WideLayout(toast), "wide toast");
+
+  overlay::LayoutInput zero;
+  CheckLayout(overlay::CompactLayout(zero), "compact at zero");
+}
+
 // A full frame, the way main.cpp builds it, with both states.
 void TestWholeFrame() {
   for (const int size : {72, 252}) {
@@ -212,6 +252,7 @@ int main() {
   TestZeroAlphaFillIsInvisible();
   TestTextHasNoHalo();
   TestCompactLayoutFits();
+  TestLayoutsAreClean();
   TestWholeFrame();
 
   if (g_failures == 0) {

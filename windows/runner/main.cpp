@@ -559,137 +559,99 @@ void ResizeOverlayAnchored(HWND hwnd) {
   ::InvalidateRect(hwnd, nullptr, FALSE);
 }
 
-// Lays out the widget: glass, chrome, bars, chips and the text runs that go on
-// top of them. Text is collected rather than drawn because glyphs have to be
-// rasterised into a coverage mask first.
+const wchar_t* FaceName(overlay::Face face) {
+  switch (face) {
+    case overlay::Face::kUi:
+      return L"Segoe UI";
+    case overlay::Face::kSymbol:
+      return L"Segoe UI Symbol";
+    case overlay::Face::kMono:
+    default:
+      return L"Consolas";
+  }
+}
+
+// Lays out the widget from overlay::Layout, so the geometry the test checks is
+// the geometry that ships: glass, chrome, chips, bars, then one run per text.
 void BuildOverlayFrame(overlay::Frame& frame,
                        const overlay::HudPalette& palette,
-                       std::vector<OverlayTextRun>* runs, bool square, int w,
-                       int h) {
+                       std::vector<OverlayTextRun>* runs,
+                       std::vector<HFONT>* fonts, bool square, int w, int h) {
   (void)h;
   const float radius = static_cast<float>(kOverlayRadius);
   overlay::PaintGlass(frame, radius, palette);
   overlay::PaintChrome(frame, radius, palette);
 
-  auto add_text = [&](const std::wstring& text, int left, int right, int top,
-                      HFONT font, UINT align, overlay::Color colour) {
-    OverlayTextRun run;
-    run.text = text;
-    run.box = RECT{left, top, right, top};
-    run.font = font;
-    run.align = align;
-    run.colour = colour;
-    runs->push_back(run);
-  };
-
-  if (square) {
-    // One line per metric: label on the left, percentage on the right, the bar
-    // underneath. Both use the same font so their baselines line up.
-    HFONT row_font = CreateUiFont(L"Consolas", overlay::CompactGeometry::kTextPx,
-                                  FW_BOLD, ANTIALIASED_QUALITY);
-    const int pad = overlay::CompactGeometry::kPad;
-    auto row = [&](const wchar_t* label, double pct, int text_top, int bar_top,
-                   overlay::Color bar_colour) {
-      const double clamped = std::clamp(pct, 0.0, 100.0);
-      add_text(label, pad, w - pad, text_top, row_font, DT_LEFT, palette.label);
-      add_text(FormatFixed0(clamped) + L"%", pad, w - pad, text_top, row_font,
-               DT_RIGHT, palette.value);
-      overlay::PaintBar(frame, static_cast<float>(pad),
-                        static_cast<float>(bar_top),
-                        static_cast<float>(w - pad),
-                        static_cast<float>(bar_top +
-                                           overlay::CompactGeometry::kBarHeight),
-                        clamped, bar_colour, palette.track);
-    };
-    row(L"RAM", g_state.ram_percent, overlay::CompactGeometry::kRow1TextTop,
-        overlay::CompactGeometry::kRow1BarTop, palette.ram);
-    row(L"CPU", g_state.cpu_percent, overlay::CompactGeometry::kRow2TextTop,
-        overlay::CompactGeometry::kRow2BarTop, palette.cpu);
-    ::DeleteObject(row_font);
-    return;
+  overlay::LayoutInput input;
+  input.ram_percent = g_state.ram_percent;
+  input.cpu_percent = g_state.cpu_percent;
+  input.c_free_gb = g_state.c_free_gb;
+  input.toast = g_state.toast_text;
+  if (g_state.top_apps.size() > 0) {
+    input.app1 = g_state.top_apps[0].display_name;
+    input.app1_mb = g_state.top_apps[0].ram_mb;
+  }
+  if (g_state.top_apps.size() > 1) {
+    input.app2 = g_state.top_apps[1].display_name;
+    input.app2_mb = g_state.top_apps[1].ram_mb;
   }
 
-  HFONT mono_bold = CreateUiFont(L"Consolas", 13, FW_BOLD, ANTIALIASED_QUALITY);
-  HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_SEMIBOLD, ANTIALIASED_QUALITY);
-  HFONT ui_font = CreateUiFont(L"Segoe UI", 12, FW_SEMIBOLD, ANTIALIASED_QUALITY);
-  HFONT boost_font =
-      CreateUiFont(L"Segoe UI Symbol", 15, FW_BOLD, ANTIALIASED_QUALITY);
+  const overlay::Layout layout =
+      square ? overlay::CompactLayout(input)
+             : (g_state.overlay_expanded ? overlay::ExpandedLayout(input)
+                                         : overlay::WideLayout(input));
 
-  const int left_end = w - 78;
-  if (!g_state.toast_text.empty()) {
-    frame.FillRoundRect(12.0f, 18.0f, static_cast<float>(left_end), 54.0f,
-                        10.0f, palette.chip);
-    frame.StrokeRoundRect(12.0f, 18.0f, static_cast<float>(left_end), 54.0f,
-                          10.0f, 1.0f, palette.chip_border);
-    add_text(g_state.toast_text, 14, left_end - 2, 27, mono_bold, DT_CENTER,
-             palette.value);
-  } else {
-    auto draw_bar = [&](const wchar_t* label, double pct, int top_y,
-                        overlay::Color bar_colour) {
-      const double clamped = std::clamp(pct, 0.0, 100.0);
-      add_text(label, 12, 44, top_y, mono_bold, DT_LEFT, palette.label);
-      overlay::PaintBar(frame, 46.0f, static_cast<float>(top_y + 6),
-                        static_cast<float>(left_end - 38),
-                        static_cast<float>(top_y + 13), clamped, bar_colour,
-                        palette.track);
-      add_text(FormatFixed0(clamped) + L"%", left_end - 36, left_end, top_y,
-               mono_bold, DT_RIGHT, palette.value);
-    };
-    draw_bar(L"RAM", g_state.ram_percent, 18, palette.ram);
-    draw_bar(L"CPU", g_state.cpu_percent, 44, palette.cpu);
-  }
-
-  // Boost / Clean RAM button
-  const int boost_l = w - 70;
-  const int boost_r = w - 34;
-  frame.FillRoundRect(static_cast<float>(boost_l), 18.0f,
-                      static_cast<float>(boost_r), 54.0f, 10.0f,
-                      g_state.is_purging ? palette.chip : palette.ram);
-  add_text(L"\u26A1", boost_l, boost_r, 27, boost_font, DT_CENTER,
-           g_state.is_purging ? palette.label : palette.on_accent);
-
-  // Expand / Collapse button
-  add_text(g_state.overlay_expanded ? L"\u25B2" : L"\u25BC", w - 30, w - 8, 27,
-           mono_small, DT_CENTER, palette.label);
-
-  if (g_state.overlay_expanded) {
-    frame.FillRect(12.0f, 72.0f, static_cast<float>(w - 12), 73.0f,
-                   palette.chip_border);
-
-    add_text(L"C: FREE " + FormatFixed1(g_state.c_free_gb) + L" GB", 12, w - 92,
-             83, mono_small, DT_LEFT, palette.label);
-
-    // Hide overlay button ("Hide")
-    frame.FillRoundRect(static_cast<float>(w - 58), 79.0f,
-                        static_cast<float>(w - 12), 99.0f, 6.0f, palette.chip);
-    frame.StrokeRoundRect(static_cast<float>(w - 58), 79.0f,
-                          static_cast<float>(w - 12), 99.0f, 6.0f, 1.0f,
+  for (const auto& chip : layout.chips) {
+    frame.FillRoundRect(chip.l, chip.t, chip.r, chip.b, 10.0f, palette.chip);
+    frame.StrokeRoundRect(chip.l, chip.t, chip.r, chip.b, 10.0f, 1.0f,
                           palette.chip_border);
-    add_text(L"Hide", w - 58, w - 12, 83, mono_small, DT_CENTER, palette.label);
+  }
 
-    int row_y = 106;
-    const size_t max_rows = std::min<size_t>(2, g_state.top_apps.size());
-    for (size_t i = 0; i < max_rows; ++i) {
-      const auto& app = g_state.top_apps[i];
-      frame.FillRoundRect(12.0f, static_cast<float>(row_y),
-                          static_cast<float>(w - 12),
-                          static_cast<float>(row_y + 28), 8.0f, palette.chip);
-      frame.StrokeRoundRect(12.0f, static_cast<float>(row_y),
-                            static_cast<float>(w - 12),
-                            static_cast<float>(row_y + 28), 8.0f, 1.0f,
-                            palette.chip_border);
-      add_text(app.display_name, 20, w - 82, row_y + 7, ui_font, DT_LEFT,
-               palette.value);
-      add_text(FormatFixed0(app.ram_mb) + L" MB", w - 80, w - 18, row_y + 7,
-               mono_small, DT_RIGHT, palette.label);
-      row_y += 34;
+  if (!square) {
+    // The boost button keeps its own teal surface over its chip.
+    frame.FillRoundRect(static_cast<float>(w - 70), 18.0f,
+                        static_cast<float>(w - 34), 54.0f, 10.0f,
+                        g_state.is_purging ? palette.chip : palette.ram);
+    if (g_state.overlay_expanded) {
+      frame.FillRect(12.0f, 72.0f, static_cast<float>(w - 12), 73.0f,
+                     palette.chip_border);
     }
   }
 
-  ::DeleteObject(mono_bold);
-  ::DeleteObject(mono_small);
-  ::DeleteObject(ui_font);
-  ::DeleteObject(boost_font);
+  for (size_t i = 0; i < layout.bars.size(); ++i) {
+    const auto& bar = layout.bars[i];
+    const double pct = i == 0 ? g_state.ram_percent : g_state.cpu_percent;
+    const overlay::Color fill = i == 0 ? palette.ram : palette.cpu;
+    overlay::PaintBar(frame, bar.l, bar.t, bar.r, bar.b, pct, fill,
+                      palette.track);
+  }
+
+  for (const auto& run : layout.runs) {
+    HFONT font = CreateUiFont(FaceName(run.face), run.px, FW_BOLD,
+                              ANTIALIASED_QUALITY);
+    fonts->push_back(font);
+    OverlayTextRun out;
+    out.text = run.text;
+    out.box = RECT{run.left, run.top, run.right, run.top};
+    out.font = font;
+    out.align = run.align == overlay::Align::kRight
+                    ? DT_RIGHT
+                    : (run.align == overlay::Align::kCenter ? DT_CENTER
+                                                            : DT_LEFT);
+    switch (run.role) {
+      case overlay::Role::kLabel:
+        out.colour = palette.label;
+        break;
+      case overlay::Role::kAccent:
+        out.colour = g_state.is_purging ? palette.label : palette.on_accent;
+        break;
+      case overlay::Role::kValue:
+      default:
+        out.colour = palette.value;
+        break;
+    }
+    runs->push_back(out);
+  }
 }
 
 bool PointInRectCoords(int x, int y, int l, int t, int r, int b) {
@@ -714,7 +676,8 @@ void PaintOverlayHud(HWND hwnd) {
 
   overlay::Frame frame(w, h);
   std::vector<OverlayTextRun> runs;
-  BuildOverlayFrame(frame, palette, &runs, square, w, h);
+  std::vector<HFONT> fonts;
+  BuildOverlayFrame(frame, palette, &runs, &fonts, square, w, h);
 
   // Text is drawn once, in its own colour, at full coverage: no shadow, no
   // glow, nothing behind the glyphs. The glass is only the panel behind them.
@@ -761,6 +724,9 @@ void PaintOverlayHud(HWND hwnd) {
   }
   if (mem_bmp != nullptr) ::DeleteObject(mem_bmp);
   ::DeleteDC(mem_dc);
+  for (HFONT font : fonts) {
+    ::DeleteObject(font);
+  }
   ::EndPaint(hwnd, &ps);
 }
 
