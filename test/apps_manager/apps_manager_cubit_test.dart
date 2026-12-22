@@ -1,28 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syspulse/features/apps_manager/domain/entities/installed_app.dart';
 import 'package:syspulse/features/apps_manager/domain/entities/leftover_item.dart';
+import 'package:syspulse/features/apps_manager/domain/entities/restore_point_result.dart';
 import 'package:syspulse/features/apps_manager/domain/entities/uninstall_result.dart';
 import 'package:syspulse/features/apps_manager/presentation/cubit/apps_manager_cubit.dart';
 
 import 'fake_apps_repository.dart';
-
-InstalledApp _app({
-  String name = 'Figma',
-  AppKind kind = AppKind.application,
-  RemovalRisk risk = RemovalRisk.standard,
-}) {
-  return InstalledApp(
-    id: name,
-    displayName: name,
-    publisher: 'Figma, Inc.',
-    version: '1.0',
-    installLocation: '',
-    estimatedBytes: 0,
-    kind: kind,
-    risk: risk,
-    isPerUser: true,
-  );
-}
 
 void main() {
   late FakeAppsRepository repository;
@@ -30,9 +13,9 @@ void main() {
 
   setUp(() {
     repository = FakeAppsRepository(<InstalledApp>[
-      _app(),
-      _app(name: 'Microsoft Edge', kind: AppKind.systemComponent, risk: RemovalRisk.system),
-      _app(name: 'Security Update for Windows', kind: AppKind.update, risk: RemovalRisk.blocked),
+      sampleApp(),
+      sampleApp(name: 'Microsoft Edge', kind: AppKind.systemComponent, risk: RemovalRisk.system),
+      sampleApp(name: 'Security Update for Windows', kind: AppKind.update, risk: RemovalRisk.blocked),
     ]);
     cubit = AppsManagerCubit(repository: repository);
   });
@@ -63,7 +46,7 @@ void main() {
 
   test('a blocked component is refused before anything runs', () async {
     await cubit.load();
-    final InstalledApp blocked = _app(
+    final InstalledApp blocked = sampleApp(
       name: 'Microsoft .NET Runtime',
       kind: AppKind.systemComponent,
       risk: RemovalRisk.blocked,
@@ -76,20 +59,67 @@ void main() {
     expect(cubit.state.errorMessage, contains('protected'));
   });
 
-  test('the restore point runs first and aborts when it fails', () async {
-    repository.restorePointWorks = false;
+  test('a system component is refused when Windows creates no restore point',
+      () async {
+    repository.restorePoint = const RestorePointResult(RestorePointOutcome.notCreated);
     await cubit.load();
+    final InstalledApp systemApp = cubit.state.apps
+        .firstWhere((InstalledApp a) => a.kind == AppKind.systemComponent);
 
-    final UninstallResult? result = await cubit.uninstall(
-      cubit.state.apps.first,
-      allUsers: false,
-      createRestorePoint: true,
-    );
+    final UninstallResult? result =
+        await cubit.uninstall(systemApp, allUsers: false);
 
     expect(result, isNull);
     expect(repository.calls.single, startsWith('restore:'));
+    expect(
+      repository.calls.any((String call) => call.startsWith('uninstall:')),
+      isFalse,
+    );
     expect(cubit.state.errorMessage, contains('restore point'));
     expect(cubit.state.isActing, isFalse);
+  });
+
+  test('a system component is refused when the restore-point query fails',
+      () async {
+    repository.restorePoint =
+        const RestorePointResult(RestorePointOutcome.queryFailed);
+    await cubit.load();
+    final InstalledApp systemApp = cubit.state.apps
+        .firstWhere((InstalledApp a) => a.kind == AppKind.systemComponent);
+
+    await cubit.uninstall(systemApp, allUsers: false);
+
+    expect(cubit.state.errorMessage, contains('could not confirm'));
+    expect(
+      repository.calls.any((String call) => call.startsWith('uninstall:')),
+      isFalse,
+    );
+  });
+
+  test('a verified restore point is what lets a system component through',
+      () async {
+    await cubit.load();
+    final InstalledApp systemApp = cubit.state.apps
+        .firstWhere((InstalledApp a) => a.kind == AppKind.systemComponent);
+
+    final UninstallResult? result =
+        await cubit.uninstall(systemApp, allUsers: false);
+
+    expect(result, isNotNull);
+    expect(repository.calls.first, startsWith('restore:'));
+    expect(repository.calls.last, contains('verified=true'));
+  });
+
+  test('a normal app never asks for a restore point', () async {
+    await cubit.load();
+
+    await cubit.uninstall(cubit.state.apps.first, allUsers: false);
+
+    expect(
+      repository.calls.any((String call) => call.startsWith('restore:')),
+      isFalse,
+    );
+    expect(repository.calls.single, contains('verified=false'));
   });
 
   test('a failing uninstaller says which code came back', () async {
@@ -108,7 +138,7 @@ void main() {
       const LeftoverItem(path: r'C:\Program Files\Figma', kind: LeftoverKind.folder, label: 'Install folder'),
     ];
 
-    await cubit.deleteLeftovers(items, app: _app());
+    await cubit.deleteLeftovers(items, app: sampleApp());
 
     expect(cubit.state.statusMessage, contains('Deleted 1 leftover item'));
   });

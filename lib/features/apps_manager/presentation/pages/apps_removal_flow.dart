@@ -25,11 +25,7 @@ class AppsRemovalFlow {
       final SystemRemovalChoice? choice =
           await showSystemRemovalDialog(context, app);
       if (choice == null) return;
-      final UninstallResult? result = await cubit.uninstall(
-        app,
-        allUsers: false,
-        createRestorePoint: choice.createRestorePoint,
-      );
+      final UninstallResult? result = await cubit.uninstall(app, allUsers: false);
       if (result != null && result.isSuccess && choice.reviewLeftovers) {
         await reviewLeftovers(app);
       }

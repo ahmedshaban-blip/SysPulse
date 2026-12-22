@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/installed_app.dart';
 import '../../domain/entities/leftover_item.dart';
+import '../../domain/entities/restore_point_result.dart';
 import '../../domain/entities/uninstall_result.dart';
 import '../../domain/repositories/installed_apps_repository.dart';
 import 'apps_action_messages.dart';
@@ -76,7 +77,6 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
     InstalledApp app, {
     required bool allUsers,
     bool quiet = true,
-    bool createRestorePoint = false,
   }) async {
     if (state.isActing) return null;
     if (!app.canRemove) {
@@ -86,27 +86,31 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
     emit(
       state.copyWith(isActing: true, busyAppId: app.id, clearMessages: true),
     );
-    if (createRestorePoint) {
-      final bool created = await _repository.createRestorePoint(
-        'SysPulse: removing ${app.displayName}',
-      );
+
+    // A system component never proceeds on the strength of a zero exit code.
+    // The point has to be confirmed to exist, or nothing happens.
+    bool restorePointVerified = false;
+    if (app.needsTypedConfirmation) {
+      final RestorePointResult point = await _repository
+          .createVerifiedRestorePoint('SysPulse: removing ${app.displayName}');
       if (isClosed) return null;
-      if (!created) {
+      if (!point.isVerified) {
         emit(
           state.copyWith(
             isActing: false,
             clearBusy: true,
-            errorMessage: 'The restore point could not be created, so nothing was '
-                'removed. Turn on System Protection or untick that option.',
+            errorMessage: AppsActionMessages.restorePointFailure(point),
           ),
         );
         return null;
       }
+      restorePointVerified = true;
     }
     final UninstallResult result = await _repository.uninstall(
       app,
       allUsers: allUsers,
       quiet: quiet,
+      restorePointVerified: restorePointVerified,
     );
     if (isClosed) return result;
     final bool ok = AppsActionMessages.isSuccess(result);

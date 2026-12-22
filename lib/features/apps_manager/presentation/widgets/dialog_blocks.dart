@@ -88,3 +88,40 @@ class DialogTypedConfirmation extends StatelessWidget {
     );
   }
 }
+
+/// A non-optional safety step, shown as a statement rather than a checkbox.
+class DialogRequirementRow extends StatelessWidget {
+  const DialogRequirementRow({required this.label, super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final QuvloxTokens tokens = context.quvlox;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: tokens.surfaceSubtle,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: tokens.borderSubtle),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(Icons.shield_outlined, size: 14, color: tokens.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: tokens.textPrimary,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

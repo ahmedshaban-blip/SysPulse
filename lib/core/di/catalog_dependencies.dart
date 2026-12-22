@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 
 import '../../features/apps_manager/data/app_leftovers_service.dart';
+import '../../features/apps_manager/data/restore_point_service.dart';
 import '../../features/apps_manager/data/win32_app_uninstaller.dart';
 import '../../features/apps_manager/data/win32_installed_apps_repository.dart';
 import '../../features/apps_manager/domain/repositories/installed_apps_repository.dart';
@@ -40,12 +41,14 @@ void registerCatalogDependencies(GetIt sl) {
   sl.registerLazySingleton<AppxPackageReader>(() => const AppxPackageReader());
   sl.registerLazySingleton<Win32AppUninstaller>(() => const Win32AppUninstaller());
   sl.registerLazySingleton<AppLeftoversService>(() => const AppLeftoversService());
+  sl.registerLazySingleton<RestorePointService>(() => RestorePointService());
   sl.registerLazySingleton<InstalledAppsRepository>(
     () => Win32InstalledAppsRepository(
       uninstallKeyReader: sl<UninstallKeyReader>(),
       appxReader: sl<AppxPackageReader>(),
       uninstaller: sl<Win32AppUninstaller>(),
       leftoversService: sl<AppLeftoversService>(),
+      restorePointService: sl<RestorePointService>(),
       privilegeService: sl<Win32PrivilegeService>(),
     ),
   );

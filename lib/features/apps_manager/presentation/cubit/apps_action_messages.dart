@@ -1,4 +1,5 @@
 import '../../domain/entities/installed_app.dart';
+import '../../domain/entities/restore_point_result.dart';
 import '../../domain/entities/uninstall_result.dart';
 
 /// Every user-facing sentence the Apps Manager says, in one place.
@@ -28,6 +29,31 @@ class AppsActionMessages {
       result.outcome == UninstallOutcome.success ||
       result.outcome == UninstallOutcome.successRebootRequired ||
       result.outcome == UninstallOutcome.alreadyRemoved;
+
+  /// Why the removal stopped before it started. Every case names what Windows
+  /// did and what he can do about it.
+  static String restorePointFailure(RestorePointResult result) {
+    return switch (result.outcome) {
+      RestorePointOutcome.notCreated =>
+        'Windows did not create a new restore point, so nothing was removed. '
+            'Windows allows one restore point per day; try again after that '
+            'window, or check System Protection in Windows.',
+      RestorePointOutcome.protectionDisabled =>
+        'System Protection is off, so no restore point could be created. '
+            'Nothing was removed. Turn System Protection on in Windows and '
+            'try again.',
+      RestorePointOutcome.queryFailed =>
+        'SysPulse could not confirm that a restore point exists, so nothing '
+            'was removed. Check System Protection in Windows and try again.',
+      RestorePointOutcome.needsElevation =>
+        'Creating a restore point needs administrator rights. Elevate SysPulse '
+            'and try again.',
+      RestorePointOutcome.unsupported =>
+        'Restore points are not available on this machine, so nothing was '
+            'removed.',
+      RestorePointOutcome.created => '',
+    };
+  }
 
   static String blocked(InstalledApp app) =>
       '"${app.displayName}" is protected. ${app.blockReason ?? 'Windows depends on it.'}';

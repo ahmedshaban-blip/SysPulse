@@ -7,12 +7,8 @@ import 'dialog_primitives.dart';
 
 /// What the user accepted in the hard gate.
 class SystemRemovalChoice {
-  const SystemRemovalChoice({
-    required this.createRestorePoint,
-    required this.reviewLeftovers,
-  });
+  const SystemRemovalChoice({required this.reviewLeftovers});
 
-  final bool createRestorePoint;
   final bool reviewLeftovers;
 }
 
@@ -25,7 +21,6 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
 ) async {
   final QuvloxTokens tokens = context.quvlox;
   final TextEditingController controller = TextEditingController();
-  bool restorePoint = true;
   bool reviewLeftovers = false;
   bool acknowledged = false;
   String typed = '';
@@ -69,12 +64,12 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
                     ),
                     DialogKeyValueRow(label: 'SIZE', value: app.sizeLabel),
                     const SizedBox(height: 8),
-                    DialogCheckRow(
-                      checked: restorePoint,
-                      label: 'Create a restore point first (needs System Protection)',
-                      onTap: () => setState(() => restorePoint = !restorePoint),
+                    DialogRequirementRow(
+                      label: 'A restore point is created and confirmed to exist '
+                          'before anything is removed. If Windows does not create '
+                          'one, nothing happens.',
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     DialogCheckRow(
                       checked: reviewLeftovers,
                       label: 'Review leftover files and registry keys afterwards',
@@ -107,7 +102,6 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
                 onPressed: nameMatches && acknowledged
                     ? () => Navigator.of(dialogContext).pop(
                           SystemRemovalChoice(
-                            createRestorePoint: restorePoint,
                             reviewLeftovers: reviewLeftovers,
                           ),
                         )
