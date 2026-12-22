@@ -4,10 +4,18 @@
 # Run by .github/workflows/restore-point-probe.yml.
 # Write-Host is used for every log line so function return values stay clean.
 
+param(
+  # Off by default: on a real machine this script must not change anything
+  # unless it is asked to. The CI workflow passes it because the runner is
+  # disposable.
+  [switch]$EnableProtection
+)
+
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
-$outDir = Join-Path $env:GITHUB_WORKSPACE 'probe-out'
+$root = if ($env:GITHUB_WORKSPACE) { $env:GITHUB_WORKSPACE } else { (Get-Location).Path }
+$outDir = Join-Path $root 'probe-out'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 function Head([string]$title) {
@@ -103,11 +111,15 @@ try {
 }
 
 Head 'Enable-ComputerRestore on C:'
-try {
-  Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop
-  Write-Host 'Enable-ComputerRestore returned without an exception'
-} catch {
-  Write-Host ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
+if (-not $EnableProtection) {
+  Write-Host 'Skipped: pass -EnableProtection to try turning System Protection on.'
+} else {
+  try {
+    Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop
+    Write-Host 'Enable-ComputerRestore returned without an exception'
+  } catch {
+    Write-Host ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
+  }
 }
 
 $before = Dump-Points 'BEFORE' 'points-before.json'
