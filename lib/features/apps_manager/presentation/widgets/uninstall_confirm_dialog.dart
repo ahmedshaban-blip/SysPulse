@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../domain/entities/installed_app.dart';
 import 'dialog_primitives.dart';
