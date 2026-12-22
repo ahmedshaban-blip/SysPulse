@@ -1,12 +1,18 @@
 name: Restore Point Probe (manual)
 
-# Manual only. It never runs on a push: it exists to answer what a real Windows
-# machine does with System Protection, Checkpoint-Computer and
-# Get-ComputerRestorePoint, and whether the shipped parser and gate read that
-# output correctly. Keep it separate from the release workflow.
+# Kept apart from the release workflow so it never runs on an ordinary push.
+#
+# GitHub only registers a `workflow_dispatch` workflow once the file is on the
+# default branch, and this branch must never be merged into main. Until a token
+# or a main-branch home exists, the manual trigger is a `probe-*` tag: pushing
+# one of those tags runs this and nothing else. Ordinary commits and tags never
+# match. Delete the push block once dispatch is available.
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - "probe-*"
 
 permissions:
   contents: read

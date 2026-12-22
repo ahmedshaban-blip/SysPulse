@@ -1,7 +1,8 @@
 # Answers what a real Windows machine actually does with System Protection and
 # Checkpoint-Computer, printing raw output so the app's parser can be checked
 # against reality instead of against our assumptions.
-# Run by .github/workflows/restore-point-probe.yml (manual dispatch only).
+# Run by .github/workflows/restore-point-probe.yml.
+# Write-Host is used for every log line so function return values stay clean.
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
@@ -10,8 +11,17 @@ $outDir = Join-Path $env:GITHUB_WORKSPACE 'probe-out'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 function Head([string]$title) {
-  Write-Output ''
-  Write-Output "===== $title ====="
+  Write-Host ''
+  Write-Host "===== $title ====="
+}
+
+function Save-Points([string]$fileName, $points) {
+  $path = Join-Path $outDir $fileName
+  if ($null -eq $points -or @($points).Count -eq 0) {
+    '[]' | Out-File $path -Encoding utf8
+  } else {
+    @($points) | ConvertTo-Json -Depth 5 | Out-File $path -Encoding utf8
+  }
 }
 
 function Dump-Points([string]$label, [string]$fileName) {
@@ -20,18 +30,19 @@ function Dump-Points([string]$label, [string]$fileName) {
   try {
     $points = @(Get-ComputerRestorePoint -ErrorAction Stop)
   } catch {
-    Write-Output ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
+    Write-Host ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
   }
-  Write-Output ('Count: ' + $points.Count)
+  Write-Host ('Count: ' + $points.Count)
   foreach ($p in $points) {
-    Write-Output '--- point'
-    Write-Output ($p | Format-List * | Out-String -Width 400)
+    Write-Host '--- point'
+    Write-Host ($p | Format-List * | Out-String -Width 400)
     $type = if ($null -eq $p.CreationTime) { 'null' } else { $p.CreationTime.GetType().FullName }
-    Write-Output ('CreationTime runtime type: ' + $type)
-    Write-Output ('CreationTime as string: ' + [string]$p.CreationTime)
-    Write-Output ('CreationTime ToString(o): ' + $(if ($p.CreationTime -is [datetime]) { $p.CreationTime.ToString('o') } else { [string]$p.CreationTime }))
+    Write-Host ('CreationTime runtime type: ' + $type)
+    Write-Host ('CreationTime as string: ' + [string]$p.CreationTime)
+    $asIso = if ($p.CreationTime -is [datetime]) { $p.CreationTime.ToString('o') } else { [string]$p.CreationTime }
+    Write-Host ('CreationTime ToString(o): ' + $asIso)
   }
-  $points | ConvertTo-Json -Depth 5 | Out-File (Join-Path $outDir $fileName) -Encoding utf8
+  Save-Points $fileName $points
   return , $points
 }
 
@@ -39,63 +50,64 @@ function Run-Checkpoint([string]$label) {
   Head $label
   $watch = [Diagnostics.Stopwatch]::StartNew()
   try {
-    Checkpoint-Computer -Description $label -RestorePointType MODIFY_SETTINGS -ErrorAction Stop | Out-String -Width 400 | Write-Output
-    Write-Output 'Result: returned without an exception'
+    $result = Checkpoint-Computer -Description $label -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
+    Write-Host ('Output: ' + ($result | Out-String -Width 400))
+    Write-Host 'Result: returned without an exception'
   } catch {
-    Write-Output ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
+    Write-Host ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
   }
   $watch.Stop()
-  Write-Output ('Elapsed seconds: ' + [math]::Round($watch.Elapsed.TotalSeconds, 2))
-  Write-Output ('LASTEXITCODE: ' + $LASTEXITCODE)
+  Write-Host ('Elapsed seconds: ' + [math]::Round($watch.Elapsed.TotalSeconds, 2))
+  Write-Host ('LASTEXITCODE: ' + $LASTEXITCODE)
 }
 
 Head 'Environment'
-Write-Output ('OS: ' + [Environment]::OSVersion.VersionString)
-Write-Output ('64-bit OS: ' + [Environment]::Is64BitOperatingSystem)
-Write-Output ('Identity: ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name)
+Write-Host ('OS: ' + [Environment]::OSVersion.VersionString)
+Write-Host ('64-bit OS: ' + [Environment]::Is64BitOperatingSystem)
+Write-Host ('Identity: ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name)
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-Write-Output ('Elevated: ' + $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
-Write-Output ('PowerShell: ' + $PSVersionTable.PSVersion.ToString())
-$startedLocal = Get-Date
-$startedUtc = $startedLocal.ToUniversalTime()
-Write-Output ('Probe start local: ' + $startedLocal.ToString('o'))
-Write-Output ('Probe start UTC: ' + $startedUtc.ToString('o'))
+$elevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+Write-Host ('Elevated: ' + $elevated)
+Write-Host ('PowerShell: ' + $PSVersionTable.PSVersion.ToString())
+$startedUtc = (Get-Date).ToUniversalTime()
+Write-Host ('Probe start local: ' + (Get-Date).ToString('o'))
+Write-Host ('Probe start UTC: ' + $startedUtc.ToString('o'))
 
 Head 'System Protection: registry'
 foreach ($key in @(
     'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore',
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore')) {
-  Write-Output ('--- ' + $key)
+  Write-Host ('--- ' + $key)
   if (Test-Path $key) {
-    Write-Output ((Get-ItemProperty $key | Out-String -Width 400))
+    Write-Host ((Get-ItemProperty $key | Out-String -Width 400))
   } else {
-    Write-Output 'key not present'
+    Write-Host 'key not present'
   }
 }
 
 Head 'System Protection: services'
-Write-Output ((Get-Service -Name VSS, swprv, SDRSVC -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String -Width 400))
+Write-Host ((Get-Service -Name VSS, swprv, SDRSVC -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String -Width 400))
 
 Head 'System Protection: shadow storage'
 try {
-  Write-Output ((vssadmin list shadowstorage 2>&1 | Out-String -Width 400))
+  Write-Host ((vssadmin list shadowstorage 2>&1 | Out-String -Width 400))
 } catch {
-  Write-Output ('EXCEPTION: ' + $_.Exception.Message)
+  Write-Host ('EXCEPTION: ' + $_.Exception.Message)
 }
 
 Head 'System Protection: root/default SystemRestore'
 try {
-  Write-Output ((Get-CimInstance -Namespace root/default -ClassName SystemRestore -ErrorAction Stop | Format-List * | Out-String -Width 400))
+  Write-Host ((Get-CimInstance -Namespace root/default -ClassName SystemRestore -ErrorAction Stop | Format-List * | Out-String -Width 400))
 } catch {
-  Write-Output ('EXCEPTION: ' + $_.Exception.Message)
+  Write-Host ('EXCEPTION: ' + $_.Exception.Message)
 }
 
 Head 'Enable-ComputerRestore on C:'
 try {
   Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop
-  Write-Output 'Enable-ComputerRestore returned without an exception'
+  Write-Host 'Enable-ComputerRestore returned without an exception'
 } catch {
-  Write-Output ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
+  Write-Host ('EXCEPTION: ' + $_.Exception.GetType().FullName + ': ' + $_.Exception.Message)
 }
 
 $before = Dump-Points 'BEFORE' 'points-before.json'
@@ -107,15 +119,21 @@ Run-Checkpoint 'SysPulse probe 2'
 $after2 = Dump-Points 'AFTER 2' 'points-after2.json'
 
 Head 'Verdict'
-Write-Output ('Points before: ' + $before.Count)
-Write-Output ('Points after 1: ' + $after1.Count)
-Write-Output ('Points after 2: ' + $after2.Count)
+$beforeCount = @($before).Count
+$after1Count = @($after1).Count
+$after2Count = @($after2).Count
+Write-Host ('Points before: ' + $beforeCount)
+Write-Host ('Points after 1: ' + $after1Count)
+Write-Host ('Points after 2: ' + $after2Count)
 
 $threshold = $startedUtc.AddSeconds(-5)
-$fresh1 = @($after1 | Where-Object { $_.CreationTime -is [datetime] -and $_.CreationTime.ToUniversalTime() -ge $threshold })
-$fresh2 = @($after2 | Where-Object { $_.CreationTime -is [datetime] -and $_.CreationTime.ToUniversalTime() -ge $threshold })
-Write-Output ('Points at or after start (-5s), after 1: ' + $fresh1.Count)
-Write-Output ('Points at or after start (-5s), after 2: ' + $fresh2.Count)
-Write-Output ('First checkpoint branch: ' + $(if ($fresh1.Count -gt 0) { 'created' } else { 'notCreated' }))
-Write-Output ('Second checkpoint branch: ' + $(if ($fresh2.Count -gt $fresh1.Count) { 'created' } else { 'notCreated (throttle or no new point)' }))
-Write-Output ('Elevated: ' + $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
+$fresh1 = @(@($after1) | Where-Object { $_.CreationTime -is [datetime] -and $_.CreationTime.ToUniversalTime() -ge $threshold })
+$fresh2 = @(@($after2) | Where-Object { $_.CreationTime -is [datetime] -and $_.CreationTime.ToUniversalTime() -ge $threshold })
+Write-Host ('Points at or after start (-5s), after 1: ' + $fresh1.Count)
+Write-Host ('Points at or after start (-5s), after 2: ' + $fresh2.Count)
+$branch1 = if ($fresh1.Count -gt 0) { 'created' } else { 'notCreated' }
+$branch2 = if ($fresh2.Count -gt $fresh1.Count) { 'created' } else { 'notCreated (throttle or no new point)' }
+Write-Host ('First checkpoint branch: ' + $branch1)
+Write-Host ('Second checkpoint branch: ' + $branch2)
+Write-Host ('Elevated: ' + $elevated)
+Write-Host ('Query raised: ' + $(if ($beforeCount -eq 0 -and $after1Count -eq 0) { 'no points at all, see exceptions above' } else { 'points were returned' }))

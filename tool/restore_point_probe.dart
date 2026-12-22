@@ -38,12 +38,18 @@ Future<void> main(List<String> args) async {
       _line('missing');
       continue;
     }
-    final dynamic decoded = jsonDecode(file.readAsStringSync());
-    final List<dynamic> items = decoded is List<dynamic>
-        ? decoded
-        : decoded is Map<String, dynamic>
-            ? <dynamic>[decoded]
-            : <dynamic>[];
+    final List<dynamic> items;
+    try {
+      final dynamic decoded = jsonDecode(file.readAsStringSync());
+      items = decoded is List<dynamic>
+          ? decoded
+          : decoded is Map<String, dynamic>
+              ? <dynamic>[decoded]
+              : <dynamic>[];
+    } catch (error) {
+      _line('could not read $name: $error');
+      continue;
+    }
     _line('points: ${items.length}');
     for (final dynamic item in items) {
       if (item is! Map<String, dynamic>) continue;
