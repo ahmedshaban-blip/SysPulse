@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../cubit/services_manager_state.dart';
-import 'services_filter_chip.dart';
+import '../../../../core/widgets/count_filter_chip.dart';
 
 /// Search field plus the filter chips. Ctrl+K focuses the field; the shortcut
 /// itself is wired by the page.
@@ -79,28 +79,28 @@ class _ServicesToolbarState extends State<ServicesToolbar> {
           ),
         ),
         const SizedBox(width: 10),
-        ServicesFilterChip(
+        CountFilterChip(
           label: 'All',
           count: state.services.length,
           selected: state.filter == ServicesFilter.all,
           onTap: () => widget.onFilterChanged(ServicesFilter.all),
         ),
         const SizedBox(width: 6),
-        ServicesFilterChip(
+        CountFilterChip(
           label: 'Running',
           count: state.runningCount,
           selected: state.filter == ServicesFilter.running,
           onTap: () => widget.onFilterChanged(ServicesFilter.running),
         ),
         const SizedBox(width: 6),
-        ServicesFilterChip(
+        CountFilterChip(
           label: 'Automatic',
           count: state.automaticCount,
           selected: state.filter == ServicesFilter.automatic,
           onTap: () => widget.onFilterChanged(ServicesFilter.automatic),
         ),
         const SizedBox(width: 6),
-        ServicesFilterChip(
+        CountFilterChip(
           label: 'Third-party',
           count: state.thirdPartyCount,
           selected: state.filter == ServicesFilter.thirdParty,

@@ -8,10 +8,8 @@ import '../../features/overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../features/port_monitor/presentation/cubit/port_monitor_cubit.dart';
 import '../../features/process_manager/presentation/cubit/process_cubit.dart';
 import '../../features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
-import '../../features/services_manager/data/win32_services_repository.dart';
-import '../../features/services_manager/domain/repositories/services_repository.dart';
-import '../../features/services_manager/presentation/cubit/services_manager_cubit.dart';
 import '../ipc/multi_window_ipc_service.dart';
+import 'catalog_dependencies.dart';
 import '../windows/win32_app_blocker_service.dart';
 import '../windows/win32_disk_cleaner_service.dart';
 import '../windows/win32_large_file_hunter_service.dart';
@@ -21,8 +19,6 @@ import '../windows/win32_privilege_service.dart';
 import '../windows/win32_process_control_service.dart';
 import '../windows/win32_process_service.dart';
 import '../windows/win32_ram_service.dart';
-import '../windows/scm_service_api.dart';
-import '../windows/scm_service_control.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -64,18 +60,10 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton<Win32PortMonitorService>(
     () => Win32PortMonitorService(processService: sl<Win32ProcessService>()),
   );
-  sl.registerLazySingleton<ScmServiceApi>(() => const ScmServiceApi());
-  sl.registerLazySingleton<ScmServiceControl>(() => ScmServiceControl());
-  sl.registerLazySingleton<ServicesRepository>(
-    () => Win32ServicesRepository(
-      api: sl<ScmServiceApi>(),
-      control: sl<ScmServiceControl>(),
-      privilegeService: sl<Win32PrivilegeService>(),
-    ),
-  );
   sl.registerLazySingleton<MultiWindowIpcService>(
     () => MultiWindowIpcService(),
   );
+  registerCatalogDependencies(sl);
 
   // Feature Cubits
   sl.registerLazySingleton<ProcessCubit>(
@@ -115,9 +103,6 @@ Future<void> configureDependencies() async {
       prefs: sl<SharedPreferences>(),
       powerPlanService: sl<Win32PowerPlanService>(),
     ),
-  );
-  sl.registerLazySingleton<ServicesManagerCubit>(
-    () => ServicesManagerCubit(repository: sl<ServicesRepository>()),
   );
   sl.registerLazySingleton<OverlayCubit>(
     () => OverlayCubit(

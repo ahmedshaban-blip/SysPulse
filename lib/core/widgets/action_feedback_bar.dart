@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/quvlox_tokens.dart';
+import '../theme/quvlox_tokens.dart';
 
-/// Result of the last action, or the reason it was refused.
-class ServicesFeedbackBar extends StatelessWidget {
-  const ServicesFeedbackBar({
+/// Result of the last action, or the reason it was refused. Shared by the
+/// managers so both screens report in the same voice.
+class ActionFeedbackBar extends StatelessWidget {
+  const ActionFeedbackBar({
     required this.statusMessage,
     required this.errorMessage,
-    required this.loadError,
     required this.onDismiss,
+    this.loadError,
     super.key,
   });
 
@@ -37,7 +38,9 @@ class ServicesFeedbackBar extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Icon(
-            isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+            isError
+                ? Icons.error_outline_rounded
+                : Icons.check_circle_outline_rounded,
             size: 15,
             color: isError ? tokens.error : tokens.success,
           ),

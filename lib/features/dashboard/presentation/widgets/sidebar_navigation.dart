@@ -85,6 +85,13 @@ class SidebarNavigation extends StatelessWidget {
               const SizedBox(height: 12),
               const SidebarSectionLabel(label: 'SYSTEM CATALOG'),
               SidebarNavTile(
+                icon: Icons.apps_rounded,
+                label: 'Apps Manager',
+                isSelected: state.activeTab == overlay.DashboardTab.appsManager,
+                onTap: () => select(overlay.DashboardTab.appsManager),
+              ),
+              const SizedBox(height: 4),
+              SidebarNavTile(
                 icon: Icons.miscellaneous_services_outlined,
                 label: 'Services Manager',
                 isSelected:

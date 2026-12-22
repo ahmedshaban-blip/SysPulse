@@ -13,7 +13,7 @@ import '../cubit/services_manager_state.dart';
 import '../widgets/advanced_mode_dialog.dart';
 import '../widgets/protected_action_dialog.dart';
 import '../widgets/service_startup_menu.dart';
-import '../widgets/services_feedback_bar.dart';
+import '../../../../core/widgets/action_feedback_bar.dart';
 import '../widgets/services_header.dart';
 import '../widgets/services_notice_banner.dart';
 import '../widgets/services_table_body.dart';
@@ -127,7 +127,7 @@ class _ServicesManagerViewState extends State<ServicesManagerView> {
                           )),
                         ),
                 ),
-                ServicesFeedbackBar(
+                ActionFeedbackBar(
                   statusMessage: state.statusMessage,
                   errorMessage: state.errorMessage,
                   loadError: state.loadError,

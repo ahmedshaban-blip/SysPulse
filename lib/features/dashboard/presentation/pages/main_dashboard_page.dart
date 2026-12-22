@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../app_blocker/presentation/pages/app_blocker_view.dart';
+import '../../../apps_manager/presentation/pages/apps_manager_view.dart';
 import '../../../disk_cleaner/presentation/pages/disk_cleaner_view.dart';
 import '../../../focus_mode/presentation/pages/focus_mode_view.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
@@ -55,6 +56,8 @@ class MainDashboardPage extends StatelessWidget {
                                   const AppBlockerView(),
                                 overlay.DashboardTab.portMonitor =>
                                   const PortMonitorView(),
+                                overlay.DashboardTab.appsManager =>
+                                  const AppsManagerView(),
                                 overlay.DashboardTab.servicesManager =>
                                   const ServicesManagerView(),
                               };

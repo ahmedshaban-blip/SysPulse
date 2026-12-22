@@ -8,6 +8,7 @@ enum DashboardTab {
   focusMode,
   appBlocker,
   portMonitor,
+  appsManager,
   servicesManager,
 }
 

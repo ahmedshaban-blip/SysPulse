@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/quvlox_tokens.dart';
+import '../theme/app_theme.dart';
+import '../theme/quvlox_tokens.dart';
 
-/// Pill-shaped filter with a live count.
-class ServicesFilterChip extends StatelessWidget {
-  const ServicesFilterChip({
+/// Pill-shaped filter with a live count. Shared by the catalog screens.
+class CountFilterChip extends StatelessWidget {
+  const CountFilterChip({
     required this.label,
     required this.count,
     required this.selected,
