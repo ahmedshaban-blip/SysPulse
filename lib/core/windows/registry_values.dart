@@ -109,7 +109,7 @@ class RegistryValues {
 
   List<String> _names(int key) {
     final List<String> names = <String>[];
-    final Pointer<Utf16> buffer = calloc<Utf16>(512);
+    final Pointer<Utf16> buffer = wsalloc(512);
     final Pointer<Uint32> length = calloc<Uint32>();
     try {
       for (var index = 0; index < 512; index++) {

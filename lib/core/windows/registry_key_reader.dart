@@ -52,7 +52,7 @@ class RegistryKeyReader {
     final List<String> names = <String>[];
     final int? root = _open(hive, path, view64: view64);
     if (root == null) return names;
-    final Pointer<Utf16> nameBuffer = calloc<Utf16>(512);
+    final Pointer<Utf16> nameBuffer = wsalloc(512);
     final Pointer<Uint32> nameLength = calloc<Uint32>();
     try {
       for (var index = 0; index < 4096; index++) {
