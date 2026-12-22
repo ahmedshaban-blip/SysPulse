@@ -84,11 +84,44 @@ PointQuery parsePointsJson(String raw) {
     for (final dynamic item in items) {
       if (item is! Map<String, dynamic>) continue;
       final DateTime? parsed =
-          DateTime.tryParse(item['created'] as String? ?? '');
+          parseRestorePointTime(item['created'] as String? ?? '');
       if (parsed != null) points.add(parsed.toUtc());
     }
     return PointQuery.ok(points);
   } catch (error) {
     return PointQuery.failed('$error');
   }
+}
+
+/// Accepts both shapes Windows can hand back: an ISO-8601 timestamp, and the
+/// WMI datetime form `yyyyMMddHHmmss.ffffff+UUU` where the tail is minutes of
+/// offset. Anything else is null, which the gate treats as "no evidence".
+DateTime? parseRestorePointTime(String raw) {
+  final String value = raw.trim();
+  if (value.isEmpty) return null;
+  final DateTime? iso = DateTime.tryParse(value);
+  if (iso != null) return iso;
+  final RegExpMatch? match =
+      RegExp(r'^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\.\d+([+-]\d{3})$')
+          .firstMatch(value);
+  if (match == null) return null;
+  final int? year = int.tryParse(match.group(1)!);
+  final int? month = int.tryParse(match.group(2)!);
+  final int? day = int.tryParse(match.group(3)!);
+  final int? hour = int.tryParse(match.group(4)!);
+  final int? minute = int.tryParse(match.group(5)!);
+  final int? second = int.tryParse(match.group(6)!);
+  final int? offsetMinutes = int.tryParse(match.group(7)!);
+  if (year == null ||
+      month == null ||
+      day == null ||
+      hour == null ||
+      minute == null ||
+      second == null ||
+      offsetMinutes == null) {
+    return null;
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return DateTime.utc(year, month, day, hour, minute, second)
+      .subtract(Duration(minutes: offsetMinutes));
 }

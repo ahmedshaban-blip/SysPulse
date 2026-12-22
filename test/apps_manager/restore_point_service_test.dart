@@ -131,6 +131,19 @@ void main() {
     expect(result.outcome, RestorePointOutcome.unsupported);
   });
 
+  test('the WMI datetime shape is read the same way as ISO', () {
+    expect(
+      parseRestorePointTime('20261222120000.000000+120'),
+      DateTime.utc(2026, 12, 22, 10),
+    );
+    expect(
+      parseRestorePointTime('2026-12-22T12:00:00.0000000+02:00'),
+      DateTime.utc(2026, 12, 22, 10),
+    );
+    expect(parseRestorePointTime('garbage'), isNull);
+    expect(parseRestorePointTime('20261322120000.000000+000'), isNull);
+  });
+
   test('the query output parser rejects junk and reads real points', () {
     expect(parsePointsJson('').status, PointQueryStatus.failed);
     expect(parsePointsJson('nope').status, PointQueryStatus.failed);
