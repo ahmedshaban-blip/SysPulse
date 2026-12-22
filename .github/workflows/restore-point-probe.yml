@@ -1,0 +1,46 @@
+name: Restore Point Probe (manual)
+
+# Manual only. It never runs on a push: it exists to answer what a real Windows
+# machine does with System Protection, Checkpoint-Computer and
+# Get-ComputerRestorePoint, and whether the shipped parser and gate read that
+# output correctly. Keep it separate from the release workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe restore points on windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Raw Windows probe
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tool/restore-point-probe.ps1
+
+      - name: Setup Flutter SDK (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Shipped parser and gate against the real output
+        run: dart run tool/restore_point_probe.dart probe-out
+
+      - name: Upload raw probe output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: restore-point-probe-output
+          path: probe-out
+          if-no-files-found: warn
