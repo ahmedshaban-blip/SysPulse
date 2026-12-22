@@ -8,7 +8,7 @@ enum DashboardTab {
   focusMode,
   appBlocker,
   portMonitor,
-  servicesGuard,
+  servicesManager,
 }
 
 class OverlayState extends Equatable {

@@ -19,7 +19,7 @@ import 'features/overlay_widget/presentation/services/tray_service.dart';
 import 'features/port_monitor/presentation/cubit/port_monitor_cubit.dart';
 import 'features/process_manager/presentation/cubit/process_cubit.dart';
 import 'features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
-import 'features/services_guard/presentation/cubit/services_guard_cubit.dart';
+import 'features/services_manager/presentation/cubit/services_manager_cubit.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +63,7 @@ Future<void> main(List<String> args) async {
   final cleanerCubit = sl<CleanerCubit>()..refreshDriveStats();
   final portMonitorCubit = sl<PortMonitorCubit>();
   final focusModeCubit = sl<FocusModeCubit>();
-  final servicesGuardCubit = sl<ServicesGuardCubit>();
+  final servicesManagerCubit = sl<ServicesManagerCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
   if (launchedFromStartup) {
     // The whole service runs here, with the dashboard never shown.
@@ -92,7 +92,7 @@ Future<void> main(List<String> args) async {
       cleanerCubit: cleanerCubit,
       portMonitorCubit: portMonitorCubit,
       focusModeCubit: focusModeCubit,
-      servicesGuardCubit: servicesGuardCubit,
+      servicesManagerCubit: servicesManagerCubit,
       overlayCubit: overlayCubit,
       trayService: trayService,
     ),
@@ -108,7 +108,7 @@ class SysPulseMainApp extends StatefulWidget {
     required this.cleanerCubit,
     required this.portMonitorCubit,
     required this.focusModeCubit,
-    required this.servicesGuardCubit,
+    required this.servicesManagerCubit,
     required this.overlayCubit,
     required this.trayService,
   });
@@ -119,7 +119,7 @@ class SysPulseMainApp extends StatefulWidget {
   final CleanerCubit cleanerCubit;
   final PortMonitorCubit portMonitorCubit;
   final FocusModeCubit focusModeCubit;
-  final ServicesGuardCubit servicesGuardCubit;
+  final ServicesManagerCubit servicesManagerCubit;
   final OverlayCubit overlayCubit;
   final TrayService trayService;
 
@@ -161,8 +161,8 @@ class _SysPulseMainAppState extends State<SysPulseMainApp>
         BlocProvider<CleanerCubit>.value(value: widget.cleanerCubit),
         BlocProvider<PortMonitorCubit>.value(value: widget.portMonitorCubit),
         BlocProvider<FocusModeCubit>.value(value: widget.focusModeCubit),
-        BlocProvider<ServicesGuardCubit>.value(
-          value: widget.servicesGuardCubit,
+        BlocProvider<ServicesManagerCubit>.value(
+          value: widget.servicesManagerCubit,
         ),
         BlocProvider<OverlayCubit>.value(value: widget.overlayCubit),
       ],
