@@ -19,6 +19,7 @@ import 'features/overlay_widget/presentation/services/tray_service.dart';
 import 'features/port_monitor/presentation/cubit/port_monitor_cubit.dart';
 import 'features/process_manager/presentation/cubit/process_cubit.dart';
 import 'features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
+import 'features/apps_manager/presentation/cubit/apps_manager_cubit.dart';
 import 'features/services_manager/presentation/cubit/services_manager_cubit.dart';
 
 Future<void> main(List<String> args) async {
@@ -63,6 +64,7 @@ Future<void> main(List<String> args) async {
   final cleanerCubit = sl<CleanerCubit>()..refreshDriveStats();
   final portMonitorCubit = sl<PortMonitorCubit>();
   final focusModeCubit = sl<FocusModeCubit>();
+  final appsManagerCubit = sl<AppsManagerCubit>();
   final servicesManagerCubit = sl<ServicesManagerCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
   if (launchedFromStartup) {
@@ -92,6 +94,7 @@ Future<void> main(List<String> args) async {
       cleanerCubit: cleanerCubit,
       portMonitorCubit: portMonitorCubit,
       focusModeCubit: focusModeCubit,
+      appsManagerCubit: appsManagerCubit,
       servicesManagerCubit: servicesManagerCubit,
       overlayCubit: overlayCubit,
       trayService: trayService,
@@ -108,6 +111,7 @@ class SysPulseMainApp extends StatefulWidget {
     required this.cleanerCubit,
     required this.portMonitorCubit,
     required this.focusModeCubit,
+    required this.appsManagerCubit,
     required this.servicesManagerCubit,
     required this.overlayCubit,
     required this.trayService,
@@ -119,6 +123,7 @@ class SysPulseMainApp extends StatefulWidget {
   final CleanerCubit cleanerCubit;
   final PortMonitorCubit portMonitorCubit;
   final FocusModeCubit focusModeCubit;
+  final AppsManagerCubit appsManagerCubit;
   final ServicesManagerCubit servicesManagerCubit;
   final OverlayCubit overlayCubit;
   final TrayService trayService;
@@ -161,6 +166,7 @@ class _SysPulseMainAppState extends State<SysPulseMainApp>
         BlocProvider<CleanerCubit>.value(value: widget.cleanerCubit),
         BlocProvider<PortMonitorCubit>.value(value: widget.portMonitorCubit),
         BlocProvider<FocusModeCubit>.value(value: widget.focusModeCubit),
+        BlocProvider<AppsManagerCubit>.value(value: widget.appsManagerCubit),
         BlocProvider<ServicesManagerCubit>.value(
           value: widget.servicesManagerCubit,
         ),
