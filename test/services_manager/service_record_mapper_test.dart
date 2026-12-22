@@ -3,6 +3,8 @@ import 'package:syspulse/core/windows/scm_constants.dart';
 import 'package:syspulse/core/windows/scm_service_api.dart';
 import 'package:syspulse/core/windows/scm_service_config.dart';
 import 'package:syspulse/features/services_manager/data/service_record_mapper.dart';
+import 'package:syspulse/features/services_manager/data/win32_services_repository.dart';
+import 'package:syspulse/features/services_manager/domain/entities/service_action_result.dart';
 import 'package:syspulse/features/services_manager/domain/entities/windows_service.dart';
 
 RawServiceRecord _record({
