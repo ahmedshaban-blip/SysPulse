@@ -50,21 +50,3 @@ class FakeAppsRepository implements InstalledAppsRepository {
   @override
   Future<bool> requestElevation() async => true;
 }
-
-InstalledApp _app({
-  String name = 'Figma',
-  AppKind kind = AppKind.application,
-  RemovalRisk risk = RemovalRisk.standard,
-}) {
-  return InstalledApp(
-    id: name,
-    displayName: name,
-    publisher: 'Figma, Inc.',
-    version: '1.0',
-    installLocation: '',
-    estimatedBytes: 0,
-    kind: kind,
-    risk: risk,
-    isPerUser: true,
-  );
-}

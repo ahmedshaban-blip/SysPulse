@@ -44,10 +44,10 @@ AppxPackageEntry _package({
 }) {
   return AppxPackageEntry(
     name: name,
-    packageFullName: '$name_11.0.0.0_x64__8wekyb3d8bbwe',
+    packageFullName: '${name}_11.0.0.0_x64__8wekyb3d8bbwe',
     publisher: 'Microsoft Corporation',
     version: '11.0.0.0',
-    installLocation: r'C:\Program Files\WindowsApps\\$name',
+    installLocation: r'C:\Program Files\WindowsApps',
     isFramework: framework,
     signatureKind: signature,
   );

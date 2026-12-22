@@ -3,9 +3,26 @@ import 'package:syspulse/features/apps_manager/domain/entities/installed_app.dar
 import 'package:syspulse/features/apps_manager/domain/entities/leftover_item.dart';
 import 'package:syspulse/features/apps_manager/domain/entities/uninstall_result.dart';
 import 'package:syspulse/features/apps_manager/presentation/cubit/apps_manager_cubit.dart';
-import 'package:syspulse/features/apps_manager/presentation/cubit/apps_manager_state.dart';
 
 import 'fake_apps_repository.dart';
+
+InstalledApp _app({
+  String name = 'Figma',
+  AppKind kind = AppKind.application,
+  RemovalRisk risk = RemovalRisk.standard,
+}) {
+  return InstalledApp(
+    id: name,
+    displayName: name,
+    publisher: 'Figma, Inc.',
+    version: '1.0',
+    installLocation: '',
+    estimatedBytes: 0,
+    kind: kind,
+    risk: risk,
+    isPerUser: true,
+  );
+}
 
 void main() {
   late FakeAppsRepository repository;
