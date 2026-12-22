@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 /// Status of a restore-point query.
-enum PointQueryStatus { ok, disabled, failed }
+enum PointQueryStatus { ok, disabled, unsupported, failed }
 
 /// Restore points as Windows reported them.
 class PointQuery {
@@ -12,6 +12,9 @@ class PointQuery {
 
   factory PointQuery.disabled(String detail) =>
       PointQuery(PointQueryStatus.disabled, const <DateTime>[], detail);
+
+  factory PointQuery.unsupported(String detail) =>
+      PointQuery(PointQueryStatus.unsupported, const <DateTime>[], detail);
 
   factory PointQuery.failed(String detail) =>
       PointQuery(PointQueryStatus.failed, const <DateTime>[], detail);
@@ -53,7 +56,7 @@ try {
 } catch {
   $msg = $_.Exception.Message
   $out.ok = $false
-  $out.reason = $(if ($msg -match 'disabled|not enabled|turned off') { 'disabled' } else { 'error' })
+  $out.reason = $(if ($msg -match 'disabled|not enabled|turned off') { 'disabled' } elseif ($msg -match 'not supported|not available|unsupported') { 'unsupported' } else { 'error' })
   $out.message = $msg
 }
 $out | ConvertTo-Json -Compress -Depth 5
@@ -73,9 +76,11 @@ PointQuery parsePointsJson(String raw) {
     if (decoded['ok'] != true) {
       final String reason = (decoded['reason'] as String? ?? '').toLowerCase();
       final String message = decoded['message'] as String? ?? 'unknown error';
-      return reason == 'disabled'
-          ? PointQuery.disabled(message)
-          : PointQuery.failed(message);
+      return switch (reason) {
+        'disabled' => PointQuery.disabled(message),
+        'unsupported' => PointQuery.unsupported(message),
+        _ => PointQuery.failed(message),
+      };
     }
     final dynamic rawPoints = decoded['points'];
     final List<dynamic> items =

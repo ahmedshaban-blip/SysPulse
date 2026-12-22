@@ -125,6 +125,34 @@ void main() {
     expect(shell.checkpoints, 0);
   });
 
+  test('Windows without System Restore is unsupported, not a query failure',
+      () async {
+    // Verbatim from a Windows Server 2025 runner.
+    final shell = _FakePowerShell(<String>[
+      jsonEncode(<String, Object>{
+        'ok': false,
+        'reason': 'unsupported',
+        'message': 'This functionality is not supported on this operating system.',
+      }),
+    ]);
+
+    final RestorePointResult result = await _service(shell).createVerified('test');
+
+    expect(result.outcome, RestorePointOutcome.unsupported);
+    expect(result.detail, contains('not supported'));
+    expect(shell.checkpoints, 0);
+  });
+
+  test('the query script reports an unsupported OS as unsupported', () {
+    final PointQuery query = parsePointsJson(jsonEncode(<String, Object>{
+      'ok': false,
+      'reason': 'unsupported',
+      'message': 'This functionality is not supported on this operating system.',
+    }));
+    expect(query.status, PointQueryStatus.unsupported);
+    expect(query.points, isEmpty);
+  });
+
   test('non-Windows machines report unsupported instead of pretending', () async {
     final service = RestorePointService(isWindows: false);
     final RestorePointResult result = await service.createVerified('test');

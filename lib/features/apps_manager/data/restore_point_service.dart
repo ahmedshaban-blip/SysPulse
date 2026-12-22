@@ -75,9 +75,11 @@ class RestorePointService {
 
   RestorePointResult _failureFrom(PointQuery query, {int existing = 0}) {
     return RestorePointResult(
-      query.status == PointQueryStatus.disabled
-          ? RestorePointOutcome.protectionDisabled
-          : RestorePointOutcome.queryFailed,
+      switch (query.status) {
+        PointQueryStatus.disabled => RestorePointOutcome.protectionDisabled,
+        PointQueryStatus.unsupported => RestorePointOutcome.unsupported,
+        _ => RestorePointOutcome.queryFailed,
+      },
       existingPoints: existing,
       detail: query.detail,
     );
