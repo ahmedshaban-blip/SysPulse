@@ -2,15 +2,25 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/windows/win32_port_monitor_service.dart';
+import '../l10n/port_strings.dart';
+import '../l10n/port_strings_en.dart';
 import 'port_monitor_state.dart';
 
 class PortMonitorCubit extends Cubit<PortMonitorState> {
-  PortMonitorCubit({required Win32PortMonitorService portService})
-      : _portService = portService,
+  PortMonitorCubit({
+    required Win32PortMonitorService portService,
+    this.strings = englishPortStrings,
+  })  : _portService = portService,
         super(const PortMonitorState());
 
   final Win32PortMonitorService _portService;
+
+  /// The words its status line is built from; the view sets the language.
+  PortStrings strings;
+
+  void setStrings(PortStrings next) => strings = next;
   Timer? _feedbackTimer;
 
   Future<void> refreshPorts() async {
@@ -34,8 +44,11 @@ class PortMonitorCubit extends Cubit<PortMonitorState> {
       await _portService.killPortOwner(entry);
       emit(
         state.copyWith(
-          statusMessage:
-              'Freed port :${entry.localPort} by terminating ${entry.executableName} (PID ${entry.pid}).',
+          statusMessage: fillTemplate(strings.freedPort, <String, String>{
+            'port': '${entry.localPort}',
+            'app': entry.executableName,
+            'pid': '${entry.pid}',
+          }),
           errorMessage: null,
         ),
       );

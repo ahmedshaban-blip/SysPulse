@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../l10n/port_strings.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../../core/windows/win32_port_monitor_service.dart';
 import '../cubit/port_monitor_cubit.dart';
@@ -28,6 +31,7 @@ class _PortMonitorViewState extends State<PortMonitorView> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.quvlox;
+    final PortStrings strings = PortStrings.of(languageOf(context));
 
     return Container(
       decoration: BoxDecoration(
@@ -48,16 +52,19 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                   SizedBox(
                     width: 260,
                     child: TextField(
-                      onChanged: context.read<PortMonitorCubit>().setSearchQuery,
-                      decoration: const InputDecoration(
-                        hintText: 'Search port (e.g. 3000, 5173), app, PID...',
+                      onChanged:
+                          context.read<PortMonitorCubit>().setSearchQuery,
+                      decoration: InputDecoration(
+                        hintText: strings.searchHint,
                         prefixIcon: Icon(Icons.search_rounded, size: 18),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   _PortFilterChip(
-                    label: 'Listening & Dev (${state.listeningCount})',
+                    label: fillTemplate(strings.listeningTab, <String, String>{
+                      'n': '${state.listeningCount}',
+                    }),
                     selected:
                         state.filterMode == PortFilterMode.devAndListening,
                     onTap: () => context
@@ -66,7 +73,9 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                   ),
                   const SizedBox(width: 6),
                   _PortFilterChip(
-                    label: 'Active Network (${state.establishedCount})',
+                    label: fillTemplate(strings.activeTab, <String, String>{
+                      'n': '${state.establishedCount}',
+                    }),
                     selected:
                         state.filterMode == PortFilterMode.establishedNetwork,
                     onTap: () => context
@@ -75,7 +84,9 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                   ),
                   const SizedBox(width: 6),
                   _PortFilterChip(
-                    label: 'All (${state.connections.length})',
+                    label: fillTemplate(strings.allTab, <String, String>{
+                      'n': '${state.connections.length}',
+                    }),
                     selected: state.filterMode == PortFilterMode.all,
                     onTap: () => context
                         .read<PortMonitorCubit>()
@@ -91,7 +102,8 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                       side: BorderSide(color: tokens.primary, width: 1),
                     ),
                     icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: Text(state.isLoading ? 'Scanning...' : 'Refresh'),
+                    label: Text(
+                        state.isLoading ? strings.scanning : strings.refresh),
                   ),
                 ],
               ),
@@ -143,7 +155,7 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                     SizedBox(
                       width: 108,
                       child: Text(
-                        'PORT / PROTO',
+                        strings.portProto,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -155,7 +167,7 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                     Expanded(
                       flex: 3,
                       child: Text(
-                        'PROCESS / APPLICATION',
+                        strings.processColumn,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -167,7 +179,7 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                     Expanded(
                       flex: 2,
                       child: Text(
-                        'REMOTE ENDPOINT',
+                        strings.remoteEndpoint,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -179,7 +191,7 @@ class _PortMonitorViewState extends State<PortMonitorView> {
                     SizedBox(
                       width: 100,
                       child: Text(
-                        'STATE',
+                        strings.state,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -220,6 +232,7 @@ class _PortRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.quvlox;
+    final PortStrings strings = PortStrings.of(languageOf(context));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -301,7 +314,7 @@ class _PortRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          'DEV PORT',
+                          strings.devPort,
                           style: AppTheme.mono(
                             context,
                             fontSize: 9,
@@ -314,7 +327,10 @@ class _PortRow extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  '${entry.executableName} • PID ${entry.pid}',
+                  fillTemplate(strings.appAndPid, <String, String>{
+                    'app': entry.executableName,
+                    'pid': '${entry.pid}',
+                  }),
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.mono(
                     context,
@@ -359,7 +375,7 @@ class _PortRow extends StatelessWidget {
                 ? Align(
                     alignment: Alignment.centerRight,
                     child: Text(
-                      'Protected',
+                      strings.protected,
                       style: TextStyle(
                         fontSize: 11,
                         color: tokens.disabledText,
@@ -383,8 +399,8 @@ class _PortRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
-                      child: const Text(
-                        'Kill PID',
+                      child: Text(
+                        strings.killPid,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
