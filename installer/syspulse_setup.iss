@@ -71,11 +71,16 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SysPulse"; ValueData: """{app}\{#MyAppExeName}"" --startup"; Flags: uninsdeletevalue; Tasks: autostart
+; No Run key on purpose: SysPulse requires an administrator token, so a Run
+; entry would sit behind a UAC prompt at every sign-in. [Code] creates a logon
+; scheduled task with /RL HIGHEST instead, and deletes any old Run value.
 
 [Run]
 Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: shellexec nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN SysPulse /F"; Flags: runhidden; RunOnceId: "RemoveSysPulseLogonTask"
 
 [Code]
 const
@@ -133,11 +138,40 @@ begin
     Result := Candidate;
 end;
 
+{ The app's own manifest requires an administrator token, so an unelevated
+  Setup cannot start it: CreateProcess fails with error 740. This script runs
+  with that token: it asks the app to quit, waits, and only then ends it. }
+function BuildStopScript(const ExePath: String): String;
+begin
+  Result :=
+    '$exe = ''' + ExePath + '''' + #13#10 +
+    'if (Test-Path -LiteralPath $exe) {' +
+    ' Start-Process -FilePath $exe -ArgumentList ''--quit''' +
+    ' -WindowStyle Hidden -ErrorAction SilentlyContinue }' + #13#10 +
+    'Start-Sleep -Milliseconds ' + IntToStr(GraceMilliseconds) + #13#10 +
+    '$running = Get-Process -Name syspulse -ErrorAction SilentlyContinue' + #13#10 +
+    'if ($running) {' +
+    ' $running | Stop-Process -Force -ErrorAction SilentlyContinue }' + #13#10 +
+    'Start-Sleep -Milliseconds 600' + #13#10 +
+    'if (Get-Process -Name syspulse -ErrorAction SilentlyContinue) { exit 1 }' +
+    #13#10 + 'exit 0' + #13#10;
+end;
+
+{ Runs a PowerShell script file with the administrator token, which Windows
+  asks for as one UAC prompt. True when it ran and the script exited 0. }
+function RunElevatedScript(const ScriptPath: String): Boolean;
+begin
+  Result := RunPowerShell(
+    'Start-Process -FilePath "' + PowerShellPath() + '" -Verb RunAs -Wait' +
+    ' -ArgumentList ''-NoProfile -NonInteractive -ExecutionPolicy Bypass' +
+    ' -File "' + ScriptPath + '"''') = 0;
+end;
+
 { Asks the running app to quit, waits the grace period, and only then ends it.
   Returns True when nothing of SysPulse is running any more. }
 function StopRunningSysPulse(): Boolean;
 var
-  ExePath: String;
+  ExePath, ScriptPath: String;
   ResultCode: Integer;
 begin
   if not IsSysPulseRunning() then
@@ -146,13 +180,12 @@ begin
     Exit;
   end;
 
-  { 1. Ask. The app handles --quit by closing itself through its normal
-        shutdown, which also resumes any apps it had frozen. }
   ExePath := SysPulseExePath();
+  { 1. Ask. A build from before 1.5.1 runs unelevated, so --quit starts
+        directly and the app closes itself through its normal shutdown, which
+        also resumes any apps it had frozen. }
   if ExePath <> '' then
     Exec(ExePath, QuitArgument, '', SW_HIDE, ewNoWait, ResultCode);
-
-  { 2. Wait. Two seconds, then look again. }
   Sleep(GraceMilliseconds);
   if not IsSysPulseRunning() then
   begin
@@ -160,12 +193,62 @@ begin
     Exit;
   end;
 
-  { 3. End it. Setup cannot replace a running exe, and waiting forever is what
-        made the last installer hang on "Closing applications...". }
-  RunPowerShell(
-    'Stop-Process -Name syspulse -Force -ErrorAction SilentlyContinue');
-  Sleep(500);
+  { 2. 1.5.1 and later hold an administrator token, so only an elevated helper
+        can ask one to quit, and only it can end one that will not. }
+  if ExePath = '' then
+  begin
+    Result := False;
+    Exit;
+  end;
+  ScriptPath := ExpandConstant('{tmp}\syspulse-stop.ps1');
+  if not SaveStringToFile(ScriptPath, BuildStopScript(ExePath), False) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  RunElevatedScript(ScriptPath);
   Result := not IsSysPulseRunning();
+end;
+
+{ Start with Windows is a logon task with the highest run level, the same entry
+  the app's own Settings toggle writes. A Run key would wait behind a UAC
+  prompt at every sign-in, because the app requires an administrator token. }
+procedure CreateLogonTask();
+var
+  ResultCode: Integer;
+  TaskCommand: String;
+begin
+  TaskCommand := '\"' + ExpandConstant('{app}\{#MyAppExeName}') +
+    '\" --startup';
+  Exec(ExpandConstant('{sys}\schtasks.exe'),
+    '/Create /TN SysPulse /TR "' + TaskCommand + '"' +
+    ' /SC ONLOGON /RL HIGHEST /F',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+{ Older builds registered a Run key. It is dead weight now and would start an
+  unelevated copy, so Setup removes it whatever the user picked. }
+procedure RemoveLegacyRunValue();
+begin
+  RegDeleteValue(HKEY_CURRENT_USER,
+    'Software\Microsoft\Windows\CurrentVersion\Run', 'SysPulse');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    RemoveLegacyRunValue();
+    if WizardIsTaskSelected('autostart') then
+      CreateLogonTask();
+  end;
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  { The uninstaller runs unelevated too, and the app it has to stop does not. }
+  StopRunningSysPulse();
+  Result := True;
 end;
 
 function InitializeSetup(): Boolean;
