@@ -135,42 +135,58 @@ void main() {
 
   test('no native file hardcodes a string a user reads', () {
     final Set<String> violations = <String>{};
-    for (final FileSystemEntity entity in native.listSync(recursive: true)) {
-      if (entity is! File) continue;
-      if (!entity.path.endsWith('.cpp') && !entity.path.endsWith('.h')) {
-        continue;
-      }
-      // A block the file marks as the English fallback the native surfaces use
-      // before Dart pushes the chosen language is not the UI.
-      final StringBuffer kept = StringBuffer();
-      bool inDefaults = false;
-      for (final String line in entity.readAsStringSync().split('\n')) {
-        if (line.contains('l10n:defaults-begin')) inDefaults = true;
-        if (!inDefaults) kept.writeln(line);
-        if (line.contains('l10n:defaults-end')) inDefaults = false;
-      }
-      final String content = kept.toString();
-      final RegExp literal = RegExp(r'''(?:L)?"((?:[^"\\]|\\.)*)"''');
-      for (final RegExpMatch match in literal.allMatches(content)) {
-        final String value = match.group(1) ?? '';
-        if (value.isEmpty) continue;
-        if (allowedNativeLiterals.contains(value)) continue;
-        if (!RegExp(r'[A-Za-z\u0600-\u06FF]').hasMatch(value)) continue;
-        if (!value.contains(' ')) continue;
-        // Paths, format specifiers and include-like text are not copy.
-        if (value.contains('\\\\') || value.contains('%') ||
-            value.contains('\\n') || value.startsWith('#')) {
+    try {
+      for (final FileSystemEntity entity in native.listSync(recursive: true)) {
+        if (entity is! File) continue;
+        if (!entity.path.endsWith('.cpp') && !entity.path.endsWith('.h')) {
           continue;
         }
-        violations.add(
-          '${entity.path}:${lineOf(content, match.start)}  "$value"',
-        );
+        // A block the file marks as the English fallback the native surfaces
+        // use before Dart pushes the chosen language is not the UI.
+        final StringBuffer kept = StringBuffer();
+        bool inDefaults = false;
+        for (final String line
+            in entity.readAsStringSync().split('\n')) {
+          if (line.contains('l10n:defaults-begin')) inDefaults = true;
+          if (!inDefaults) kept.writeln(line);
+          if (line.contains('l10n:defaults-end')) inDefaults = false;
+        }
+        final String content = kept.toString();
+        final RegExp literal = RegExp(r'''(?:L)?"((?:[^"\\]|\\.)*)"''');
+        for (final RegExpMatch match in literal.allMatches(content)) {
+          final String value = match.group(1) ?? '';
+          if (value.isEmpty) continue;
+          if (allowedNativeLiterals.contains(value)) continue;
+          if (!RegExp(r'[A-Za-z\u0600-\u06FF]').hasMatch(value)) continue;
+          if (!value.contains(' ')) continue;
+          // Paths, format specifiers and include-like text are not copy.
+          if (value.contains('\\\\') ||
+              value.contains('%') ||
+              value.contains('\\n') ||
+              value.startsWith('#')) {
+            continue;
+          }
+          violations.add(
+            '${entity.path}:${lineOf(content, match.start)}  "$value"',
+          );
+        }
       }
+    } catch (error, stack) {
+      // ignore: avoid_print
+      print('VIOLATION scan threw: $error');
+      // ignore: avoid_print
+      print('VIOLATION at: ${stack.toString().split('\n').first}');
+      rethrow;
+    }
+    for (final String violation in violations) {
+      // ignore: avoid_print
+      print('VIOLATION $violation');
     }
     expect(
       violations.toList()..sort(),
       isEmpty,
-      reason: 'Hardcoded UI copy in native code:\n${(violations.toList()..sort()).join('\n')}',
+      reason: 'Hardcoded UI copy in native code:\n'
+          '${(violations.toList()..sort()).join('\n')}',
     );
   });
 
