@@ -11,9 +11,13 @@ import '../../../../core/windows/win32_ram_service.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_cubit.dart';
 import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import 'optimizer_state.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/optimizer_strings.dart';
+import '../l10n/optimizer_strings_en.dart';
 
 class OptimizerCubit extends Cubit<OptimizerState> {
   OptimizerCubit({
+    this.strings = englishOptimizerStrings,
     required Win32RamService ramService,
     required Win32ProcessService processService,
     required Win32PowerPlanService powerPlanService,
@@ -52,6 +56,11 @@ class OptimizerCubit extends Cubit<OptimizerState> {
   final Win32PowerPlanService _powerPlanService;
   final SharedPreferences _prefs;
   final MultiWindowIpcService _ipcService;
+
+  /// The words its messages are built from; the view sets the language.
+  OptimizerStrings strings;
+
+  void setStrings(OptimizerStrings next) => strings = next;
 
   final Map<String, int> _highCpuSecondsByExe = <String, int>{};
 
@@ -175,8 +184,9 @@ class OptimizerCubit extends Cubit<OptimizerState> {
               CpuThrottleLogEntry(
                 executableName: app.executableName,
                 cpuPercent: app.cpuPercent,
-                modeLabel:
-                    state.cpuGuardUseEcoQos ? 'EcoQoS + Idle' : 'Below Normal',
+                modeLabel: state.cpuGuardUseEcoQos
+                    ? strings.ecoIdle
+                    : strings.belowNormal,
                 timestamp: DateTime.now(),
               ),
             );
@@ -299,8 +309,9 @@ class OptimizerCubit extends Cubit<OptimizerState> {
         isSwitchingPowerPlan: false,
         powerPlans: refreshed,
         powerPlanBannerMessage: ok
-            ? 'Power Plan switched to $resolvedName.'
-            : 'Could not switch Windows Power Plan.',
+            ? fillTemplate(
+                strings.planSwitched, <String, String>{'name': resolvedName})
+            : strings.planFailed,
       ),
     );
     _schedulePowerBannerDismiss();
@@ -320,8 +331,9 @@ class OptimizerCubit extends Cubit<OptimizerState> {
         isSwitchingPowerPlan: false,
         powerPlans: refreshed,
         powerPlanBannerMessage: ok
-            ? 'Active Power Plan: $activeName.'
-            : 'Preset unavailable on this hardware (Modern Standby restriction).',
+            ? fillTemplate(
+                strings.planActive, <String, String>{'name': activeName})
+            : strings.planUnavailable,
       ),
     );
     _schedulePowerBannerDismiss();

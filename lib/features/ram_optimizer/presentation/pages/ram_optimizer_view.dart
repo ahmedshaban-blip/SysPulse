@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/optimizer_strings.dart';
 import '../../../../core/windows/win32_power_plan_service.dart';
 import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../cubit/optimizer_cubit.dart';
@@ -13,6 +16,8 @@ class RamOptimizerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final OptimizerStrings strings = OptimizerStrings.of(languageOf(context));
+    context.read<OptimizerCubit>().setStrings(strings);
     final tokens = context.quvlox;
 
     return BlocBuilder<OptimizerCubit, OptimizerState>(
@@ -29,11 +34,13 @@ class RamOptimizerView extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: _TelemetryChartCard(
-                        title: 'Physical Memory Utilization',
+                        title: strings.memTitle,
                         headlineValue:
                             '${mem.usedPercent.toStringAsFixed(1)}%  (${mem.usedGb.toStringAsFixed(2)} / ${mem.totalGb.toStringAsFixed(2)} GB)',
-                        subtitle:
-                            'Available Standby + Free: ${mem.availableGb.toStringAsFixed(2)} GB',
+                        subtitle: fillTemplate(
+                            strings.memSubtitle, <String, String>{
+                          'gb': mem.availableGb.toStringAsFixed(2)
+                        }),
                         series: state.ramHistory,
                         strokeColor: tokens.chart1,
                       ),
@@ -41,10 +48,10 @@ class RamOptimizerView extends StatelessWidget {
                     const SizedBox(width: 14),
                     Expanded(
                       child: _TelemetryChartCard(
-                        title: 'Total CPU Load',
+                        title: strings.cpuTitle,
                         headlineValue:
                             '${state.cpuPercent.toStringAsFixed(1)}%',
-                        subtitle: 'Real-time kernel + user delta telemetry',
+                        subtitle: strings.cpuSubtitle,
                         series: state.cpuHistory,
                         strokeColor: tokens.chart1,
                       ),
@@ -102,6 +109,7 @@ class _RamPurgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final OptimizerStrings strings = OptimizerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Container(
@@ -115,12 +123,12 @@ class _RamPurgeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Win32 Working-Set Memory Purge',
+            strings.purgeTitle,
             style: AppTheme.display(context, fontSize: 15),
           ),
           const SizedBox(height: 6),
           Text(
-            'Invokes psapi.dll EmptyWorkingSet across non-whitelisted user processes to release bloated standby pages safely.',
+            strings.purgeSubtitle,
             style: TextStyle(fontSize: 12, color: tokens.textSecondary),
           ),
           const Spacer(),
@@ -139,7 +147,13 @@ class _RamPurgeCard extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      'Reclaimed ${state.lastPurgeResult!.freedMb.toStringAsFixed(1)} MB (${state.lastPurgeResult!.beforeUsedPercent.toStringAsFixed(1)}% -> ${state.lastPurgeResult!.afterUsedPercent.toStringAsFixed(1)}%)',
+                      fillTemplate(strings.reclaimed, <String, String>{
+                        'mb': state.lastPurgeResult!.freedMb.toStringAsFixed(1),
+                        'before': state.lastPurgeResult!.beforeUsedPercent
+                            .toStringAsFixed(1),
+                        'after': state.lastPurgeResult!.afterUsedPercent
+                            .toStringAsFixed(1)
+                      }),
                       style: AppTheme.mono(
                         context,
                         fontSize: 11,
@@ -180,7 +194,7 @@ class _RamPurgeCard extends StatelessWidget {
               ),
               icon: const Icon(Icons.bolt_rounded, size: 18),
               label: Text(
-                state.isPurging ? 'Trimming Working Sets...' : 'Purge RAM Now',
+                state.isPurging ? strings.trimming : strings.purgeNow,
                 style:
                     const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
@@ -198,6 +212,7 @@ class _RamAutoCleanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final OptimizerStrings strings = OptimizerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Container(
@@ -213,7 +228,7 @@ class _RamAutoCleanCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                'RAM Auto-Clean Threshold',
+                strings.autoCleanTitle,
                 style: AppTheme.display(context, fontSize: 15),
               ),
               const Spacer(),
@@ -226,14 +241,17 @@ class _RamAutoCleanCard extends StatelessWidget {
             ],
           ),
           Text(
-            'Auto-purge RAM if usage exceeds ${state.autoCleanThresholdPercent}% for ${state.autoCleanSustainedSeconds}s.',
+            fillTemplate(strings.autoCleanNote, <String, String>{
+              'percent': '${state.autoCleanThresholdPercent}',
+              'seconds': '${state.autoCleanSustainedSeconds}'
+            }),
             style: TextStyle(fontSize: 12, color: tokens.textSecondary),
           ),
           const SizedBox(height: 8),
           Row(
             children: <Widget>[
               Text(
-                'RAM Threshold:',
+                strings.ramThreshold,
                 style: TextStyle(fontSize: 12, color: tokens.textPrimary),
               ),
               Expanded(
@@ -261,7 +279,7 @@ class _RamAutoCleanCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                'Sustained:',
+                strings.sustained,
                 style: TextStyle(fontSize: 12, color: tokens.textPrimary),
               ),
               Expanded(
@@ -298,6 +316,7 @@ class _CpuSpikeGuardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final OptimizerStrings strings = OptimizerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Container(
@@ -316,7 +335,7 @@ class _CpuSpikeGuardCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'CPU Spike Auto-Throttle (ProBalance)',
+                  strings.spikeTitle,
                   style: AppTheme.display(context, fontSize: 15),
                 ),
               ),
@@ -329,14 +348,17 @@ class _CpuSpikeGuardCard extends StatelessWidget {
             ],
           ),
           Text(
-            'Automatically lowers CPU priority of apps exceeding ${state.cpuSpikeThresholdPercent}% CPU for more than ${state.cpuSpikeSustainedSeconds}s.',
+            fillTemplate(strings.spikeNote, <String, String>{
+              'percent': '${state.cpuSpikeThresholdPercent}',
+              'seconds': '${state.cpuSpikeSustainedSeconds}'
+            }),
             style: TextStyle(fontSize: 12, color: tokens.textSecondary),
           ),
           const SizedBox(height: 8),
           Row(
             children: <Widget>[
               Text(
-                'CPU Spike %:',
+                strings.spikePercent,
                 style: TextStyle(fontSize: 12, color: tokens.textPrimary),
               ),
               Expanded(
@@ -364,7 +386,7 @@ class _CpuSpikeGuardCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                'Duration:',
+                strings.duration,
                 style: TextStyle(fontSize: 12, color: tokens.textPrimary),
               ),
               Expanded(
@@ -395,20 +417,19 @@ class _CpuSpikeGuardCard extends StatelessWidget {
             runSpacing: 6,
             children: <Widget>[
               FilterChip(
-                label: const Text('Background Apps Only'),
+                label: Text(strings.backgroundOnly),
                 selected: state.cpuGuardBackgroundOnly,
-                onSelected: (v) => context
-                    .read<OptimizerCubit>()
-                    .setCpuGuardBackgroundOnly(v),
+                onSelected: (v) =>
+                    context.read<OptimizerCubit>().setCpuGuardBackgroundOnly(v),
               ),
               ChoiceChip(
-                label: const Text('EcoQoS + Idle'),
+                label: Text(strings.ecoIdle),
                 selected: state.cpuGuardUseEcoQos,
                 onSelected: (_) =>
                     context.read<OptimizerCubit>().setCpuGuardUseEcoQos(true),
               ),
               ChoiceChip(
-                label: const Text('Below Normal'),
+                label: Text(strings.belowNormal),
                 selected: !state.cpuGuardUseEcoQos,
                 onSelected: (_) =>
                     context.read<OptimizerCubit>().setCpuGuardUseEcoQos(false),
@@ -424,9 +445,12 @@ class _CpuSpikeGuardCard extends StatelessWidget {
                     vertical: 6,
                   ),
                 ),
-                child: const Text(
-                  'Restore All Throttled',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                child: Text(
+                  strings.restoreAll,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -445,8 +469,8 @@ class _CpuSpikeGuardCard extends StatelessWidget {
                 ? Center(
                     child: Text(
                       state.cpuGuardEnabled
-                          ? 'Watching background processes for CPU spikes...'
-                          : 'Enable CPU Spike Guard to auto-throttle runaway apps.',
+                          ? strings.watching
+                          : strings.spikeGuardHint,
                       style: AppTheme.mono(
                         context,
                         fontSize: 11,
@@ -483,6 +507,7 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final OptimizerStrings strings = OptimizerStrings.of(languageOf(context));
     final tokens = context.quvlox;
     final activePlan = state.activePowerPlan;
 
@@ -502,12 +527,12 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
                   size: 17, color: tokens.primary),
               const SizedBox(width: 8),
               Text(
-                'Windows Power Plan Switcher',
+                strings.planTitle,
                 style: AppTheme.display(context, fontSize: 15),
               ),
               const Spacer(),
               IconButton(
-                tooltip: 'Refresh Windows Power Plans',
+                tooltip: strings.refreshPlans,
                 visualDensity: VisualDensity.compact,
                 onPressed: () =>
                     context.read<OptimizerCubit>().refreshPowerPlans(),
@@ -516,7 +541,9 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
             ],
           ),
           Text(
-            'Active Scheme: ${activePlan?.name ?? "Detecting..."}',
+            fillTemplate(strings.activeScheme, <String, String>{
+              'name': activePlan?.name ?? strings.detecting
+            }),
             style: AppTheme.mono(
               context,
               fontSize: 11,
@@ -544,7 +571,7 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
               Expanded(
                 child: _PowerPresetButton(
                   icon: Icons.balance_rounded,
-                  label: 'Balanced',
+                  label: strings.balanced,
                   isSelected:
                       activePlan?.category == PowerPlanCategory.balanced,
                   onTap: state.isSwitchingPowerPlan
@@ -558,16 +585,15 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
               Expanded(
                 child: _PowerPresetButton(
                   icon: Icons.rocket_launch_outlined,
-                  label: 'High Perf',
-                  isSelected: activePlan?.category ==
-                      PowerPlanCategory.highPerformance,
+                  label: strings.highPerf,
+                  isSelected:
+                      activePlan?.category == PowerPlanCategory.highPerformance,
                   onTap: state.isSwitchingPowerPlan
                       ? null
-                      : () => context
-                          .read<OptimizerCubit>()
-                          .activatePowerPreset(
-                            PowerPlanCategory.highPerformance,
-                          ),
+                      : () =>
+                          context.read<OptimizerCubit>().activatePowerPreset(
+                                PowerPlanCategory.highPerformance,
+                              ),
                 ),
               ),
             ],
@@ -594,7 +620,8 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Text(
-            'INSTALLED SCHEMES (${state.powerPlans.length})',
+            fillTemplate(strings.schemes,
+                <String, String>{'n': '${state.powerPlans.length}'}),
             style: AppTheme.mono(
               context,
               fontSize: 10,
@@ -653,7 +680,7 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
                       ),
                       if (plan.isActive)
                         Text(
-                          'ACTIVE',
+                          strings.active,
                           style: AppTheme.mono(
                             context,
                             fontSize: 9,

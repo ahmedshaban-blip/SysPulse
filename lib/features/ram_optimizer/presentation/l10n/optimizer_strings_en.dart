@@ -1,0 +1,43 @@
+import 'optimizer_strings.dart';
+
+const OptimizerStrings englishOptimizerStrings = OptimizerStrings(
+  memTitle: "Physical Memory Utilization",
+  memSubtitle: "Available Standby + Free: {gb} GB",
+  cpuTitle: "Total CPU Load",
+  cpuSubtitle: "Real-time kernel + user delta telemetry",
+  purgeTitle: "Win32 Working-Set Memory Purge",
+  purgeSubtitle:
+      "Invokes psapi.dll EmptyWorkingSet across non-whitelisted user processes to release bloated standby pages safely.",
+  reclaimed: "Reclaimed {mb} MB ({before}% -> {after}%)",
+  purgeNow: "Purge RAM Now",
+  trimming: "Trimming Working Sets...",
+  autoCleanTitle: "RAM Auto-Clean Threshold",
+  autoCleanNote: "Auto-purge RAM if usage exceeds {percent}% for {seconds}s.",
+  ramThreshold: "RAM Threshold:",
+  sustained: "Sustained:",
+  spikeTitle: "CPU Spike Auto-Throttle (ProBalance)",
+  spikeNote:
+      "Automatically lowers CPU priority of apps exceeding {percent}% CPU for more than {seconds}s.",
+  spikePercent: "CPU Spike %:",
+  duration: "Duration:",
+  backgroundOnly: "Background Apps Only",
+  ecoIdle: "EcoQoS + Idle",
+  belowNormal: "Below Normal",
+  restoreAll: "Restore All Throttled",
+  watching: "Watching background processes for CPU spikes...",
+  spikeGuardHint: "Enable CPU Spike Guard to auto-throttle runaway apps.",
+  logLine: "{time} · {app} ({cpu}% CPU) -> {mode}",
+  planTitle: "Windows Power Plan Switcher",
+  refreshPlans: "Refresh Windows Power Plans",
+  activeScheme: "Active Scheme: {name}",
+  detecting: "Detecting...",
+  balanced: "Balanced",
+  highPerf: "High Perf",
+  schemes: "INSTALLED SCHEMES ({n})",
+  active: "ACTIVE",
+  planSwitched: "Power Plan switched to {name}.",
+  planFailed: "Could not switch Windows Power Plan.",
+  planActive: "Active Power Plan: {name}.",
+  planUnavailable:
+      "Preset unavailable on this hardware (Modern Standby restriction).",
+);
