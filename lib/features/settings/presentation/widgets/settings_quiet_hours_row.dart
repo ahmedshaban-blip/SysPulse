@@ -45,7 +45,8 @@ class SettingsQuietHoursRow extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Icon(Icons.arrow_forward, size: 14, color: tokens.textSecondary),
+            child: Icon(Icons.arrow_forward,
+                size: 14, color: tokens.textSecondary),
           ),
           _ClockButton(
             label: clock(state.notifications.quietHoursEndMinutes),

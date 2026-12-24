@@ -63,7 +63,8 @@ class SettingsDataSection extends StatelessWidget {
   }
 
   Future<void> _exportSettings(BuildContext context) async {
-    final String document = await context.read<SettingsCubit>().exportSettings();
+    final String document =
+        await context.read<SettingsCubit>().exportSettings();
     await Clipboard.setData(ClipboardData(text: document));
   }
 }

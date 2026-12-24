@@ -13,9 +13,7 @@ extension SettingsCubitNotifications on SettingsCubit {
         state.snapshot.copyWith(
           notifications: state.notifications.copyWith(dailySummary: value),
         ),
-        message: value
-            ? 'A daily summary will be waiting each morning.'
-            : 'The daily summary is off.',
+        message: value ? strings.dailyOn : strings.dailyOff,
       );
 
   Future<void> setQuietHours({
@@ -27,8 +25,7 @@ extension SettingsCubitNotifications on SettingsCubit {
         state.snapshot.copyWith(
           notifications: state.notifications.copyWith(
             quietHoursEnabled: enabled,
-            quietHoursStartMinutes:
-                SettingsLimits.quietMinute(startMinutes),
+            quietHoursStartMinutes: SettingsLimits.quietMinute(startMinutes),
             quietHoursEndMinutes: SettingsLimits.quietMinute(endMinutes),
           ),
         ),

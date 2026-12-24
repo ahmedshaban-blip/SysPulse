@@ -31,7 +31,8 @@ class SettingsSectionRail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (final SettingsSection section in SettingsSection.values) ...<Widget>[
+          for (final SettingsSection section
+              in SettingsSection.values) ...<Widget>[
             SettingsSectionTile(
               title: titles[section.index],
               isSelected: section == selected,

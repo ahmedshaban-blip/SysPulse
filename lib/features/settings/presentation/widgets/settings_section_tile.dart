@@ -33,9 +33,9 @@ class SettingsSectionTile extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color:
+                        isSelected ? tokens.textPrimary : tokens.textSecondary,
                   ),
                 ),
               ),

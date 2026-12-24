@@ -14,9 +14,7 @@ extension SettingsCubitTransfer on SettingsCubit {
         state.snapshot.copyWith(
           advanced: state.advanced.copyWith(diagnosticsEnabled: value),
         ),
-        message: value
-            ? 'Diagnostics are on. SysPulse records more detail in its log.'
-            : 'Diagnostics are off.',
+        message: value ? strings.diagnosticsOn : strings.diagnosticsOff,
       );
 
   /// The settings as a document the user can keep, mail to themselves or paste
@@ -25,7 +23,7 @@ extension SettingsCubitTransfer on SettingsCubit {
     final String document = encodeSettings(state.snapshot);
     _showDocument(
       document,
-      'Settings exported as JSON. It is on your clipboard and below.',
+      strings.settingsExported,
     );
     return document;
   }
@@ -35,10 +33,10 @@ extension SettingsCubitTransfer on SettingsCubit {
   Future<bool> importSettings(String raw) async {
     final SettingsSnapshot? next = decodeSettings(raw, state.snapshot);
     if (next == null) {
-      _say('That is not a SysPulse settings document, so nothing changed.');
+      _say(strings.notSettingsDoc);
       return false;
     }
-    await _apply(next, message: 'Settings imported.');
+    await _apply(next, message: strings.settingsImported);
     return true;
   }
 
@@ -47,11 +45,12 @@ extension SettingsCubitTransfer on SettingsCubit {
       await logs.clear();
     } catch (error) {
       if (isClosed) return;
-      _say('The log files could not be cleared: $error');
+      _say(fillTemplate(
+          strings.clearLogsFailed, <String, String>{'error': '$error'}));
       return;
     }
     if (isClosed) return;
-    _say('Log files cleared from $logPath.');
+    _say(fillTemplate(strings.logsCleared, <String, String>{'path': logPath}));
   }
 
   Future<void> exportLog() async {
@@ -60,10 +59,11 @@ extension SettingsCubitTransfer on SettingsCubit {
       path = await logs.export();
     } catch (error) {
       if (isClosed) return;
-      _say('The log could not be exported: $error');
+      _say(fillTemplate(
+          strings.exportLogFailed, <String, String>{'error': '$error'}));
       return;
     }
     if (isClosed) return;
-    _say('Log exported to $path');
+    _say(fillTemplate(strings.logExported, <String, String>{'path': path}));
   }
 }

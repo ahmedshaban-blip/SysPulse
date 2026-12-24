@@ -26,8 +26,7 @@ class SettingsLimits {
   static int retention(int days) =>
       _clamp(days, retentionMinDays, retentionMaxDays);
 
-  static int quietMinute(int minutes) =>
-      _clamp(minutes, 0, minutesInDay - 1);
+  static int quietMinute(int minutes) => _clamp(minutes, 0, minutesInDay - 1);
 
   /// `Brave` and `C:\Program Files\Brave\brave.EXE` both become `brave.exe`.
   static String executableName(String raw) {

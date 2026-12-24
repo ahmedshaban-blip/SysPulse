@@ -61,4 +61,42 @@ const SettingsStrings englishStrings = SettingsStrings(
   updateAvailable: 'A newer version is available',
   updateCheckFailed: 'The check failed:',
   updateCheckFailedUnknown: 'GitHub did not answer.',
+  startupRejected: "Windows did not accept the change. Nothing was saved.",
+  startupDialogTitle: "Settings",
+  close: "Close",
+  startWithWindowsLabel: "Start SysPulse with Windows",
+  startWithWindowsNote:
+      "The floating widget comes up with the dashboard closed, and monitoring keeps running in the tray.",
+  readingStartup: "Reading the Windows startup entry...",
+  startupEntry: "Windows startup entry: {command}",
+  noStartupEntry: "No Windows startup entry is registered.",
+  startupFailed:
+      "Windows did not accept the startup change, so the entry is unchanged. SysPulse needs a writable Run key.",
+  startupOn: "SysPulse will start with Windows.",
+  startupOff: "SysPulse will no longer start with Windows.",
+  minimizedOn: "SysPulse opens straight to the widget.",
+  minimizedOff: "SysPulse opens its dashboard.",
+  dailyOn: "A daily summary will be waiting each morning.",
+  dailyOff: "The daily summary is off.",
+  restoreOn: "SysPulse will make a restore point before cleaning.",
+  restoreOff: "Cleaning no longer makes a restore point.",
+  alreadyProtected:
+      "{name} is already protected by Windows and SysPulse. It can never be killed or frozen.",
+  alreadyOnList: "{name} is already on the protected list.",
+  addedProtected: "{name} added to the protected list.",
+  alreadyException: "{name} is already an exception.",
+  addedException: "{name} added to the exceptions.",
+  diagnosticsOn: "Diagnostics are on. SysPulse records more detail in its log.",
+  diagnosticsOff: "Diagnostics are off.",
+  settingsExported:
+      "Settings exported as JSON. It is on your clipboard and below.",
+  notSettingsDoc:
+      "That is not a SysPulse settings document, so nothing changed.",
+  settingsImported: "Settings imported.",
+  clearLogsFailed: "The log files could not be cleared: {error}",
+  logsCleared: "Log files cleared from {path}.",
+  exportLogFailed: "The log could not be exported: {error}",
+  logExported: "Log exported to {path}",
+  elevatedNote:
+      "SysPulse is running as Administrator, so process control and cleaning are fully available.",
 );

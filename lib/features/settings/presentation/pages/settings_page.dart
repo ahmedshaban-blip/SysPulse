@@ -45,6 +45,8 @@ class _SettingsPageState extends State<SettingsPage> {
             final SettingsStrings strings = SettingsStrings.of(
               state.general.language,
             );
+            // The messages the cubit composes follow the chosen language.
+            context.read<SettingsCubit>().setStrings(strings);
             final List<String> titles = <String>[
               strings.general,
               strings.monitoring,

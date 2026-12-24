@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/settings_strings.dart';
 import '../../../../core/windows/startup_registration_service.dart';
 
 /// Settings surface for SysPulse's own start-with-Windows entry.
@@ -64,12 +67,13 @@ class _StartupSettingsDialogState extends State<StartupSettingsDialog> {
       _isEnabled = command != null;
       _error = ok && (_isEnabled == enabled)
           ? null
-          : 'Windows did not accept the change. Nothing was saved.';
+          : SettingsStrings.of(languageOf(context)).startupRejected;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final SettingsStrings strings = SettingsStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Dialog(
@@ -91,12 +95,12 @@ class _StartupSettingsDialogState extends State<StartupSettingsDialog> {
                   Icon(Icons.tune_rounded, size: 18, color: tokens.primary),
                   const SizedBox(width: 8),
                   Text(
-                    'Settings',
+                    strings.startupDialogTitle,
                     style: AppTheme.display(context, fontSize: 16),
                   ),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: strings.close,
                     iconSize: 18,
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon:
@@ -119,7 +123,7 @@ class _StartupSettingsDialogState extends State<StartupSettingsDialog> {
                     value: _isEnabled,
                     onChanged: (_isLoading || _isSaving) ? null : _setEnabled,
                     title: Text(
-                      'Start SysPulse with Windows',
+                      strings.startWithWindowsLabel,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -129,8 +133,7 @@ class _StartupSettingsDialogState extends State<StartupSettingsDialog> {
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'The floating widget comes up with the dashboard closed, '
-                        'and monitoring keeps running in the tray.',
+                        strings.startWithWindowsNote,
                         style: TextStyle(
                           fontSize: 11.5,
                           color: tokens.textSecondary,
@@ -148,7 +151,7 @@ class _StartupSettingsDialogState extends State<StartupSettingsDialog> {
               const SizedBox(height: 12),
               if (_isLoading)
                 Text(
-                  'Reading the Windows startup entry...',
+                  strings.readingStartup,
                   style: AppTheme.mono(
                     context,
                     fontSize: 10.5,
@@ -158,8 +161,9 @@ class _StartupSettingsDialogState extends State<StartupSettingsDialog> {
               else
                 Text(
                   _isEnabled
-                      ? 'Windows startup entry: ${_registeredCommand ?? ""}'
-                      : 'No Windows startup entry is registered.',
+                      ? fillTemplate(strings.startupEntry,
+                          <String, String>{'command': _registeredCommand ?? ''})
+                      : strings.noStartupEntry,
                   style: AppTheme.mono(
                     context,
                     fontSize: 10.5,

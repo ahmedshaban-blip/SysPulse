@@ -68,6 +68,38 @@ class SettingsStrings {
     required this.updateAvailable,
     required this.updateCheckFailed,
     required this.updateCheckFailedUnknown,
+    required this.startupRejected,
+    required this.startupDialogTitle,
+    required this.close,
+    required this.startWithWindowsLabel,
+    required this.startWithWindowsNote,
+    required this.readingStartup,
+    required this.startupEntry,
+    required this.noStartupEntry,
+    required this.startupFailed,
+    required this.startupOn,
+    required this.startupOff,
+    required this.minimizedOn,
+    required this.minimizedOff,
+    required this.dailyOn,
+    required this.dailyOff,
+    required this.restoreOn,
+    required this.restoreOff,
+    required this.alreadyProtected,
+    required this.alreadyOnList,
+    required this.addedProtected,
+    required this.alreadyException,
+    required this.addedException,
+    required this.diagnosticsOn,
+    required this.diagnosticsOff,
+    required this.settingsExported,
+    required this.notSettingsDoc,
+    required this.settingsImported,
+    required this.clearLogsFailed,
+    required this.logsCleared,
+    required this.exportLogFailed,
+    required this.logExported,
+    required this.elevatedNote,
   });
 
   final String title;
@@ -129,6 +161,39 @@ class SettingsStrings {
   final String updateAvailable;
   final String updateCheckFailed;
   final String updateCheckFailedUnknown;
+
+  final String startupRejected;
+  final String startupDialogTitle;
+  final String close;
+  final String startWithWindowsLabel;
+  final String startWithWindowsNote;
+  final String readingStartup;
+  final String startupEntry;
+  final String noStartupEntry;
+  final String startupFailed;
+  final String startupOn;
+  final String startupOff;
+  final String minimizedOn;
+  final String minimizedOff;
+  final String dailyOn;
+  final String dailyOff;
+  final String restoreOn;
+  final String restoreOff;
+  final String alreadyProtected;
+  final String alreadyOnList;
+  final String addedProtected;
+  final String alreadyException;
+  final String addedException;
+  final String diagnosticsOn;
+  final String diagnosticsOff;
+  final String settingsExported;
+  final String notSettingsDoc;
+  final String settingsImported;
+  final String clearLogsFailed;
+  final String logsCleared;
+  final String exportLogFailed;
+  final String logExported;
+  final String elevatedNote;
 
   static SettingsStrings of(AppLanguage language) {
     switch (language) {

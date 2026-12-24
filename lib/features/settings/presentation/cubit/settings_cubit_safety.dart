@@ -19,9 +19,7 @@ extension SettingsCubitSafety on SettingsCubit {
         state.snapshot.copyWith(
           safety: state.safety.copyWith(restorePointBeforeCleaning: value),
         ),
-        message: value
-            ? 'SysPulse will make a restore point before cleaning.'
-            : 'Cleaning no longer makes a restore point.',
+        message: value ? strings.restoreOn : strings.restoreOff,
       );
 
   /// Adds an executable to the do-not-touch list. Windows' own processes are
@@ -36,7 +34,7 @@ extension SettingsCubitSafety on SettingsCubit {
     }
     final List<String> current = state.safety.protectedProcesses;
     if (current.contains(name)) {
-      _say('$name is already on the protected list.');
+      _say(fillTemplate(strings.alreadyOnList, <String, String>{'name': name}));
       return;
     }
     await _apply(
@@ -45,7 +43,8 @@ extension SettingsCubitSafety on SettingsCubit {
           protectedProcesses: <String>[...current, name],
         ),
       ),
-      message: '$name added to the protected list.',
+      message:
+          fillTemplate(strings.addedProtected, <String, String>{'name': name}),
     );
   }
 
@@ -67,7 +66,8 @@ extension SettingsCubitSafety on SettingsCubit {
     if (name.isEmpty) return;
     final List<String> current = state.safety.exceptions;
     if (current.contains(name)) {
-      _say('$name is already an exception.');
+      _say(fillTemplate(
+          strings.alreadyException, <String, String>{'name': name}));
       return;
     }
     await _apply(
@@ -76,15 +76,15 @@ extension SettingsCubitSafety on SettingsCubit {
           exceptions: <String>[...current, name],
         ),
       ),
-      message: '$name added to the exceptions.',
+      message:
+          fillTemplate(strings.addedException, <String, String>{'name': name}),
     );
   }
 
   Future<void> removeException(String raw) async {
     final String name = SettingsLimits.executableName(raw);
-    final List<String> next = state.safety.exceptions
-        .where((String entry) => entry != name)
-        .toList();
+    final List<String> next =
+        state.safety.exceptions.where((String entry) => entry != name).toList();
     await _apply(
       state.snapshot.copyWith(safety: state.safety.copyWith(exceptions: next)),
     );

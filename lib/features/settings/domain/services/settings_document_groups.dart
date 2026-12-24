@@ -13,10 +13,8 @@ GeneralSettings generalFromDocument(
   return base.copyWith(
     launchWithWindows:
         documentBool(group, 'launchWithWindows', base.launchWithWindows),
-    startMinimized:
-        documentBool(group, 'startMinimized', base.startMinimized),
-    singleInstance:
-        documentBool(group, 'singleInstance', base.singleInstance),
+    startMinimized: documentBool(group, 'startMinimized', base.startMinimized),
+    singleInstance: documentBool(group, 'singleInstance', base.singleInstance),
     checkForUpdates:
         documentBool(group, 'checkForUpdates', base.checkForUpdates),
     language: documentLanguage(group['language'], base.language),

@@ -9,7 +9,10 @@ import '../../domain/repositories/settings_store.dart';
 import '../../domain/repositories/startup_registration.dart';
 import '../../domain/services/settings_document_decoder.dart';
 import '../../domain/services/settings_document_encoder.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/services/settings_limits.dart';
+import '../l10n/settings_strings.dart';
+import '../l10n/settings_strings_en.dart';
 import 'settings_state.dart';
 
 part 'settings_cubit_monitoring.dart';
@@ -25,6 +28,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     required this.startup,
     required this.logs,
     this.logPath = '',
+    this.strings = englishStrings,
   }) : super(const SettingsState());
 
   final SettingsStore store;
@@ -33,6 +37,11 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   /// Where the log files live. Passed in so the screen never hard-codes a path.
   final String logPath;
+
+  /// The words its messages are built from; the page sets the language.
+  SettingsStrings strings;
+
+  void setStrings(SettingsStrings next) => strings = next;
 
   /// Reads the stored settings and the real Run entry. Writes nothing, so a
   /// fresh install stays a fresh install until the user changes something.
@@ -68,9 +77,7 @@ class SettingsCubit extends Cubit<SettingsState> {
               launchWithWindows: stillEnabled,
             ),
           ),
-          statusMessage:
-              'Windows did not accept the startup change, so the entry is '
-              'unchanged. SysPulse needs a writable Run key.',
+          statusMessage: strings.startupFailed,
         ),
       );
       return;
@@ -79,9 +86,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       state.snapshot.copyWith(
         general: state.general.copyWith(launchWithWindows: value),
       ),
-      message: value
-          ? 'SysPulse will start with Windows.'
-          : 'SysPulse will no longer start with Windows.',
+      message: value ? strings.startupOn : strings.startupOff,
     );
   }
 
@@ -89,9 +94,7 @@ class SettingsCubit extends Cubit<SettingsState> {
         state.snapshot.copyWith(
           general: state.general.copyWith(startMinimized: value),
         ),
-        message: value
-            ? 'SysPulse opens straight to the widget.'
-            : 'SysPulse opens its dashboard.',
+        message: value ? strings.minimizedOn : strings.minimizedOff,
       );
 
   Future<void> setSingleInstance(bool value) => _apply(
