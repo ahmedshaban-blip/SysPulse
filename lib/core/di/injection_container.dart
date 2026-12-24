@@ -11,6 +11,7 @@ import '../../features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../ipc/multi_window_ipc_service.dart';
 import 'catalog_dependencies.dart';
 import 'settings_dependencies.dart';
+import 'notification_dependencies.dart';
 import 'solo_dependencies.dart';
 import 'windows_update_dependencies.dart';
 import '../app/shutdown_coordinator.dart';
@@ -78,6 +79,7 @@ Future<void> configureDependencies() async {
   await registerUpdaterDependencies(sl);
   await registerSettingsDependencies(sl);
   registerSoloDependencies(sl);
+  registerNotificationDependencies(sl);
   registerWindowsUpdateDependencies(sl);
 
   // Feature Cubits
