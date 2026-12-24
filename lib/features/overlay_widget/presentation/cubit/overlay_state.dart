@@ -6,6 +6,7 @@ enum DashboardTab {
   ramOptimizer,
   diskCleaner,
   focusMode,
+  soloMode,
   appBlocker,
   portMonitor,
   appsManager,

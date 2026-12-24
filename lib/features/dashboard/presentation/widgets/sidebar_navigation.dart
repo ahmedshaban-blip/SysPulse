@@ -3,11 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_state.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_state.dart' as overlay;
+import '../../../solo_mode/presentation/cubit/solo_mode_cubit.dart';
+import '../../../solo_mode/presentation/cubit/solo_mode_state.dart';
 import 'sidebar_admin_card.dart';
 import 'sidebar_nav_tile.dart';
 import 'sidebar_section_label.dart';
@@ -68,6 +71,20 @@ class SidebarNavigation extends StatelessWidget {
                     badgeText: focusState.isActive ? 'ON' : null,
                     isSelected: state.activeTab == overlay.DashboardTab.focusMode,
                     onTap: () => select(overlay.DashboardTab.focusMode),
+                  );
+                },
+              ),
+              const SizedBox(height: 4),
+              BlocBuilder<SoloModeCubit, SoloModeState>(
+                bloc: sl<SoloModeCubit>(),
+                builder: (BuildContext context, SoloModeState soloState) {
+                  return SidebarNavTile(
+                    icon: Icons.do_not_disturb_on_outlined,
+                    label: strings.soloMode,
+                    badgeText: soloState.session.isActive ? 'ON' : null,
+                    isSelected:
+                        state.activeTab == overlay.DashboardTab.soloMode,
+                    onTap: () => select(overlay.DashboardTab.soloMode),
                   );
                 },
               ),

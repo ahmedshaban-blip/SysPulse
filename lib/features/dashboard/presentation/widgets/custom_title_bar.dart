@@ -15,7 +15,6 @@ import '../../../overlay_widget/presentation/cubit/overlay_state.dart'
     as overlay;
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
-import '../../../solo_mode/presentation/solo_mode_route.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_state.dart';
 
 class CustomTitleBar extends StatelessWidget {
@@ -89,12 +88,6 @@ class CustomTitleBar extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          // Solo Mode (keep what matters, freeze or close the rest)
-          _TitleBarActionButton(
-            tooltip: context.appStrings.soloMode,
-            icon: Icons.do_not_disturb_on_outlined,
-            onTap: () => Navigator.of(context).push(soloModeRoute()),
           ),
           // Settings (start with Windows)
           _TitleBarActionButton(
