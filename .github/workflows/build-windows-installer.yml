@@ -154,14 +154,19 @@ jobs:
           New-Item -ItemType Directory -Force -Path "dist" | Out-Null
           $outDir = (Resolve-Path "dist").Path
 
+          $isccLog = Join-Path $env:RUNNER_TEMP "iscc.log"
           & $iscc `
             "/DMyAppVersion=${{ steps.version.outputs.app_version }}" `
             "/DReleaseDir=${{ steps.stage.outputs.release_dir }}" `
             "/DOutputDir=$outDir" `
-            "installer\syspulse_setup.iss"
+            "installer\syspulse_setup.iss" 2>&1 | Tee-Object -FilePath $isccLog
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "Inno Setup compiler failed with exit code $LASTEXITCODE"
+          $isccCode = $LASTEXITCODE
+          if ($isccCode -ne 0) {
+            # Annotations are readable through the API without admin rights,
+            # which job logs are not.
+            Get-Content $isccLog -Tail 25 | ForEach-Object { Write-Host "::error::$_" }
+            throw "Inno Setup compiler failed with exit code $isccCode"
           }
 
       - name: Create Portable Windows ZIP Archive
