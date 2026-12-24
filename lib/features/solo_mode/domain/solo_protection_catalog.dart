@@ -62,9 +62,8 @@ class SoloProtectionCatalog {
     if (name.isEmpty) return null;
     // The list carries both forms: "System" has no extension, "explorer.exe"
     // does, and Windows spells them that way.
-    final String bare = name.endsWith('.exe')
-        ? name.substring(0, name.length - 4)
-        : name;
+    final String bare =
+        name.endsWith('.exe') ? name.substring(0, name.length - 4) : name;
     if (_securityNames.contains(name) || _securityNames.contains(bare)) {
       return '$name is a security product. Solo Mode never touches it.';
     }

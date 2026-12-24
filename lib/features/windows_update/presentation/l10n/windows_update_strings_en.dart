@@ -1,0 +1,24 @@
+import 'windows_update_strings.dart';
+
+const WindowsUpdateStrings englishWindowsUpdateStrings = WindowsUpdateStrings(
+  title: 'Windows Update',
+  pause: 'Pause',
+  disable: 'Disable',
+  restore: 'Restore',
+  oneWeek: '1 week',
+  weeks: '{n} weeks',
+  pauseCopy: "Pause uses Windows' own pause setting. It changes no service and "
+      'no start type.',
+  disableCopy: 'Disable turns off five services and stops them: wuauserv, '
+      'UsoSvc, DoSvc, BITS and WaaSMedicSvc. Restore puts each one back '
+      'exactly as it was found.',
+  activeLine: 'Windows Update is active.',
+  pausedLine: 'Windows Update is paused until {date}.',
+  disabledLine: 'Windows Update services are disabled since {date}.',
+  adminNeeded: 'Administrator permission is required to change Windows Update.',
+  pausedStatus: 'Windows Update is paused until {date}.',
+  disabledStatus: 'Windows Update services are disabled.',
+  restoredStatus: 'Everything restored: services are back as they were.',
+  nothingToRestore: 'There is nothing to restore.',
+  refused: 'Windows refused the change for {names}.',
+);

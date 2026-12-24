@@ -70,7 +70,14 @@ void main() {
           );
           if (quoteIndex < 0) continue;
           final String literal = literalAt(content, quoteIndex);
-          if (!looksLikeCopy(literal)) continue;
+          // A literal that is only a format around interpolated values is
+          // data, not copy. Copy nested inside the interpolation still counts.
+          final String stripped =
+              literal.replaceAll(RegExp(r'\$\{[^}]*\}'), '');
+          final bool nestedCopy = RegExp(r'''['"]([^'"]*[A-Za-z][^'"]*)['"]''')
+              .allMatches(literal)
+              .any((RegExpMatch inner) => looksLikeCopy(inner.group(1) ?? ''));
+          if (!looksLikeCopy(stripped) && !nestedCopy) continue;
           violations.add(
             '${entity.path}:${lineOf(content, match.start)}  "$literal"',
           );

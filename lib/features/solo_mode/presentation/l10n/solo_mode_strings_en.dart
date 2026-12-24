@@ -1,0 +1,26 @@
+import 'solo_mode_strings.dart';
+
+const SoloModeStrings englishSoloModeStrings = SoloModeStrings(
+  title: 'Solo Mode',
+  subtitle: 'Keep the apps you need running and put everything else out of the '
+      'way.',
+  start: 'Start',
+  refresh: 'Refresh',
+  restoreFrozen: 'Restore {n} frozen',
+  countsLine: '{kept} kept · {frozen} frozen · {closed} closed',
+  closeDialogTitle: 'Close these apps?',
+  closeDialogBody: '{apps} apps, {processes} processes will be closed. '
+      'Closing an app cannot be undone.',
+  closeDialogCancel: 'Cancel',
+  closeDialogConfirm: 'Close them',
+  nothingWouldClose: 'Nothing would close. Confirm to continue.',
+  confirmLine: 'Confirm: {apps} apps ({processes} processes) will close.',
+  closedLine: 'Closed {n} apps. Closing an app cannot be undone.',
+  frozenLine: 'Solo Mode is on: {frozen} apps frozen, {kept} kept.',
+  restoredLine: 'Restored {n} apps that Solo Mode had frozen.',
+  refusedSuffix: 'Refused or failed: {names}.',
+  protectedReason: '{name} is a security product. Solo Mode never touches it.',
+  selfReason: 'SysPulse never freezes or closes itself.',
+  systemReason: '{name} is a Windows system process. Solo Mode never touches '
+      'it.',
+);

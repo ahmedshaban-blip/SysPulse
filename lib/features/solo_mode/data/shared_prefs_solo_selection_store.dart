@@ -18,8 +18,10 @@ class SharedPrefsSoloSelectionStore implements SoloSelectionStore {
   @override
   Future<SoloSelection> load() async {
     return SoloSelection(
-      selected: (_prefs.getStringList(selectionKey) ?? const <String>[]).toSet(),
-      allowList: (_prefs.getStringList(allowListKey) ?? const <String>[]).toSet(),
+      selected:
+          (_prefs.getStringList(selectionKey) ?? const <String>[]).toSet(),
+      allowList:
+          (_prefs.getStringList(allowListKey) ?? const <String>[]).toSet(),
       mode: SoloMode.fromName(_prefs.getString(modeKey)),
     );
   }

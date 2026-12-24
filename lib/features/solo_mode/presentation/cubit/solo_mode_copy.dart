@@ -3,7 +3,9 @@ import '../../domain/entities/solo_mode.dart';
 import '../../domain/entities/solo_process.dart';
 import '../../domain/entities/solo_session.dart';
 import '../../domain/entities/solo_skip.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/solo_protection_catalog.dart';
+import '../l10n/solo_mode_strings.dart';
 
 /// The rows the page shows and the lines it says. Pure functions, so the cubit
 /// stays about state.
@@ -11,9 +13,7 @@ import '../../domain/solo_protection_catalog.dart';
 List<SoloGroup> groupsFrom(List<SoloProcess> running, SoloSession session) {
   final Map<String, List<int>> byName = <String, List<int>>{};
   for (final SoloProcess process in running) {
-    byName
-        .putIfAbsent(process.executableName, () => <int>[])
-        .add(process.pid);
+    byName.putIfAbsent(process.executableName, () => <int>[]).add(process.pid);
   }
   final List<String> names = byName.keys.toList()
     ..sort((String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -22,8 +22,8 @@ List<SoloGroup> groupsFrom(List<SoloProcess> running, SoloSession session) {
       SoloGroup(
         executableName: name,
         pids: byName[name]!..sort(),
-        isSelected: session.selected
-            .contains(SoloProtectionCatalog.normalize(name)),
+        isSelected:
+            session.selected.contains(SoloProtectionCatalog.normalize(name)),
         isAllowed:
             session.allowList.contains(SoloProtectionCatalog.normalize(name)),
         isProtected: SoloProtectionCatalog.isProtected(
@@ -41,10 +41,9 @@ List<SoloSkip> protectedSkips(
   final List<SoloSkip> skips = <SoloSkip>[];
   final Set<String> seen = <String>{};
   for (final SoloProcess process in running) {
-    final String name =
-        SoloProtectionCatalog.normalize(process.executableName);
-    final bool picked = session.selected.contains(name) ||
-        session.allowList.contains(name);
+    final String name = SoloProtectionCatalog.normalize(process.executableName);
+    final bool picked =
+        session.selected.contains(name) || session.allowList.contains(name);
     if (!picked || !seen.add(name)) continue;
     if (SoloProtectionCatalog.isProtected(process)) {
       skips.add(
@@ -55,31 +54,41 @@ List<SoloSkip> protectedSkips(
   return skips;
 }
 
-String confirmLine(Map<String, List<int>> plan) {
-  if (plan.isEmpty) {
-    return 'Nothing would close. Confirm to continue.';
-  }
-  final int processes = plan.values
-      .fold(0, (int sum, List<int> pids) => sum + pids.length);
-  return 'Confirm: ${plan.length} apps ($processes processes) will close.';
+String confirmLine(Map<String, List<int>> plan, SoloModeStrings strings) {
+  if (plan.isEmpty) return strings.nothingWouldClose;
+  final int processes =
+      plan.values.fold(0, (int sum, List<int> pids) => sum + pids.length);
+  return fillTemplate(strings.confirmLine, <String, String>{
+    'apps': '${plan.length}',
+    'processes': '$processes',
+  });
 }
 
-String startLine(SoloSession session, List<SoloSkip> skipped) {
+String startLine(
+  SoloSession session,
+  List<SoloSkip> skipped,
+  SoloModeStrings strings,
+) {
   final StringBuffer buffer = StringBuffer();
   if (session.mode == SoloMode.close) {
-    buffer.write('Closed ${session.closed.length} apps. '
-        'Closing an app cannot be undone.');
+    buffer.write(fillTemplate(strings.closedLine, <String, String>{
+      'n': '${session.closed.length}',
+    }));
   } else {
-    buffer.write('Solo Mode is on: ${session.frozen.length} apps frozen, '
-        '${session.selected.length} kept.');
+    buffer.write(fillTemplate(strings.frozenLine, <String, String>{
+      'frozen': '${session.frozen.length}',
+      'kept': '${session.selected.length}',
+    }));
   }
-  final List<String> failed = skipped
-      .map((SoloSkip s) => s.executableName)
-      .toSet()
-      .toList()
-    ..sort();
+  final List<String> failed =
+      skipped.map((SoloSkip s) => s.executableName).toSet().toList()..sort();
   if (failed.isNotEmpty) {
-    buffer.write(' Refused or failed: ${failed.join(', ')}.');
+    buffer.write(' ');
+    buffer.write(
+      fillTemplate(strings.refusedSuffix, <String, String>{
+        'names': failed.join(', '),
+      }),
+    );
   }
   return buffer.toString();
 }

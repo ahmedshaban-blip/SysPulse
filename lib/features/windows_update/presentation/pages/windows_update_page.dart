@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/windows_update_strings.dart';
 import '../cubit/windows_update_cubit.dart';
 import '../cubit/windows_update_state.dart';
 import '../widgets/windows_update_actions.dart';
@@ -15,6 +17,8 @@ class WindowsUpdatePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final WindowsUpdateStrings strings =
+        WindowsUpdateStrings.of(languageOf(context));
     return BlocBuilder<WindowsUpdateCubit, WindowsUpdateState>(
       builder: (BuildContext context, WindowsUpdateState state) {
         return Material(
@@ -25,7 +29,7 @@ class WindowsUpdatePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Windows Update',
+                  strings.title,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,

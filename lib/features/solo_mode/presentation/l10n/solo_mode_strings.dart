@@ -1,0 +1,78 @@
+import '../../../settings/domain/entities/app_language.dart';
+import 'solo_mode_strings_ar.dart';
+import 'solo_mode_strings_en.dart';
+
+/// Every word Solo Mode says, in both languages. Templates keep `{n}` where a
+/// number goes so the Arabic word order is the translator's.
+class SoloModeStrings {
+  const SoloModeStrings({
+    required this.title,
+    required this.subtitle,
+    required this.start,
+    required this.refresh,
+    required this.restoreFrozen,
+    required this.countsLine,
+    required this.closeDialogTitle,
+    required this.closeDialogBody,
+    required this.closeDialogCancel,
+    required this.closeDialogConfirm,
+    required this.nothingWouldClose,
+    required this.confirmLine,
+    required this.closedLine,
+    required this.frozenLine,
+    required this.restoredLine,
+    required this.refusedSuffix,
+    required this.protectedReason,
+    required this.selfReason,
+    required this.systemReason,
+  });
+
+  final String title;
+  final String subtitle;
+  final String start;
+  final String refresh;
+
+  /// `{n}` is how many processes are frozen.
+  final String restoreFrozen;
+
+  /// `{kept}`, `{frozen}`, `{closed}`.
+  final String countsLine;
+
+  final String closeDialogTitle;
+
+  /// `{apps}` and `{processes}`.
+  final String closeDialogBody;
+  final String closeDialogCancel;
+  final String closeDialogConfirm;
+
+  final String nothingWouldClose;
+
+  /// `{apps}` and `{processes}`.
+  final String confirmLine;
+
+  /// `{n}` is how many apps were closed.
+  final String closedLine;
+
+  /// `{frozen}` and `{kept}`.
+  final String frozenLine;
+
+  /// `{n}` is how many apps were put back.
+  final String restoredLine;
+
+  /// `{names}` is the list Windows refused.
+  final String refusedSuffix;
+
+  /// `{name}` is the executable.
+  final String protectedReason;
+  final String selfReason;
+  final String systemReason;
+
+  static SoloModeStrings of(AppLanguage language) {
+    switch (language) {
+      case AppLanguage.arabic:
+        return arabicSoloModeStrings;
+      case AppLanguage.english:
+        return englishSoloModeStrings;
+    }
+  }
+}

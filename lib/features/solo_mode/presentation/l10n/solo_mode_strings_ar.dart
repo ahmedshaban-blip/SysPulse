@@ -1,0 +1,27 @@
+import 'solo_mode_strings.dart';
+
+/// Arabic that reads like an Arabic Windows utility: imperative, short, and
+/// with the number where the Arabic sentence wants it.
+const SoloModeStrings arabicSoloModeStrings = SoloModeStrings(
+  title: 'الوضع الفردي',
+  subtitle: 'أبقِ التطبيقات التي تحتاجها تعمل، وأزح كل ما عداها جانبًا.',
+  start: 'ابدأ',
+  refresh: 'تحديث',
+  restoreFrozen: 'استعادة {n} مجمَّدة',
+  countsLine: '{kept} محتفظ بها · {frozen} مجمَّدة · {closed} مغلقة',
+  closeDialogTitle: 'إغلاق هذه التطبيقات؟',
+  closeDialogBody: 'سيتم إغلاق {apps} تطبيقات و{processes} عمليات. '
+      'إغلاق تطبيق لا يمكن التراجع عنه.',
+  closeDialogCancel: 'إلغاء',
+  closeDialogConfirm: 'أغلقها',
+  nothingWouldClose: 'لن يُغلق أي شيء. أكِّد للمتابعة.',
+  confirmLine: 'تأكيد: سيتم إغلاق {apps} تطبيقات ({processes} عمليات).',
+  closedLine: 'تم إغلاق {n} تطبيقات. إغلاق تطبيق لا يمكن التراجع عنه.',
+  frozenLine:
+      'الوضع الفردي مفعَّل: {frozen} تطبيقات مجمَّدة، و{kept} محتفظ بها.',
+  restoredLine: 'تمت استعادة {n} تطبيقات كان الوضع الفردي قد جمّدها.',
+  refusedSuffix: 'رُفض أو فشل: {names}.',
+  protectedReason: '{name} منتج أمان. الوضع الفردي لا يمسّه أبدًا.',
+  selfReason: 'SysPulse لا يجمّد نفسه ولا يغلقه أبدًا.',
+  systemReason: '{name} عملية نظام في ويندوز. الوضع الفردي لا يمسّها أبدًا.',
+);

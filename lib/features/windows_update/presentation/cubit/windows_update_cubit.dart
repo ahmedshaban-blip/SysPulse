@@ -4,8 +4,10 @@ import '../../domain/entities/windows_update_level.dart';
 import '../../domain/entities/windows_update_record.dart';
 import '../../domain/repositories/windows_update_service_control.dart';
 import '../../domain/repositories/windows_update_store.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/update_date_format.dart';
-import '../widgets/windows_update_copy.dart';
+import '../l10n/windows_update_strings.dart';
+import '../l10n/windows_update_strings_en.dart';
 import '../../domain/windows_update_applier.dart';
 import 'windows_update_state.dart';
 
@@ -18,6 +20,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     required WindowsUpdateServiceControl services,
     required bool Function() isElevated,
     DateTime Function()? now,
+    this.strings = englishWindowsUpdateStrings,
   })  : _store = store,
         _isElevated = isElevated,
         _now = now ?? DateTime.now,
@@ -29,8 +32,13 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
   final DateTime Function() _now;
   final WindowsUpdateApplier _applier;
 
-  static const String adminNeeded =
-      'Administrator permission is required to change Windows Update.';
+  /// The words the cubit composes its status lines from. The view sets the
+  /// language; the default keeps the tests' English assertions.
+  WindowsUpdateStrings strings;
+
+  void setStrings(WindowsUpdateStrings next) => strings = next;
+
+  String get adminNeeded => strings.adminNeeded;
 
   /// Reads the record and states the level it implies.
   Future<void> load() async {
@@ -59,7 +67,9 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     emit(
       _view(
         await _store.load(),
-        status: 'Windows Update is paused until ${formatUpdateDate(until)}.',
+        status: fillTemplate(strings.pausedStatus, <String, String>{
+          'date': formatUpdateDate(until),
+        }),
       ),
     );
   }
@@ -83,8 +93,12 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     emit(
       _view(
         await _store.load(),
-        status: 'Windows Update services are disabled.',
-        error: refused.isEmpty ? null : refusedMessage(refused),
+        status: strings.disabledStatus,
+        error: refused.isEmpty
+            ? null
+            : fillTemplate(strings.refused, <String, String>{
+                'names': refused.join(', '),
+              }),
       ),
     );
   }
@@ -95,7 +109,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     if (!record.hasAnything) {
       emit(
         state.copyWith(
-          statusMessage: 'There is nothing to restore.',
+          statusMessage: strings.nothingToRestore,
           clearError: true,
         ),
       );
@@ -117,8 +131,12 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     emit(
       _view(
         await _store.load(),
-        status: 'Everything restored: services are back as they were.',
-        error: refused.isEmpty ? null : refusedMessage(refused),
+        status: strings.restoredStatus,
+        error: refused.isEmpty
+            ? null
+            : fillTemplate(strings.refused, <String, String>{
+                'names': refused.join(', '),
+              }),
       ),
     );
   }

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../domain/entities/windows_update_level.dart';
 import '../../domain/update_date_format.dart';
-import '../cubit/windows_update_cubit.dart';
 import '../cubit/windows_update_state.dart';
-import 'windows_update_copy.dart';
+import '../l10n/windows_update_strings.dart';
 
 /// What is in effect right now, said plainly, plus the two copy lines that
 /// explain the levels before anyone presses a button.
@@ -14,18 +15,27 @@ class WindowsUpdateStatusCard extends StatelessWidget {
 
   final WindowsUpdateState state;
 
-  String get _levelLine => switch (state.level) {
-        WindowsUpdateLevel.active => 'Windows Update is active.',
-        WindowsUpdateLevel.paused =>
-          'Windows Update is paused until ${formatUpdateDate(state.pausedUntil!)}.',
-        WindowsUpdateLevel.servicesDisabled =>
-          'Windows Update services are disabled since '
-              '${formatUpdateDate(state.disabledSince ?? DateTime.now())}.',
+  String _levelLine(WindowsUpdateStrings strings) => switch (state.level) {
+        WindowsUpdateLevel.active => strings.activeLine,
+        WindowsUpdateLevel.paused => fillTemplate(
+            strings.pausedLine,
+            <String, String>{
+              'date': formatUpdateDate(state.pausedUntil!),
+            },
+          ),
+        WindowsUpdateLevel.servicesDisabled => fillTemplate(
+            strings.disabledLine,
+            <String, String>{
+              'date': formatUpdateDate(state.disabledSince ?? DateTime.now()),
+            },
+          ),
       };
 
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final WindowsUpdateStrings strings =
+        WindowsUpdateStrings.of(languageOf(context));
     final String? status = state.statusMessage;
     final String? error = state.errorMessage;
     return Container(
@@ -40,7 +50,7 @@ class WindowsUpdateStatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            _levelLine,
+            _levelLine(strings),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -48,13 +58,13 @@ class WindowsUpdateStatusCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _Note(text: pauseCopyLine, tokens: tokens),
+          _Note(text: strings.pauseCopy, tokens: tokens),
           const SizedBox(height: 6),
-          _Note(text: disableCopyLine, tokens: tokens),
+          _Note(text: strings.disableCopy, tokens: tokens),
           if (!state.isElevated) ...<Widget>[
             const SizedBox(height: 8),
             _Note(
-              text: WindowsUpdateCubit.adminNeeded,
+              text: strings.adminNeeded,
               tokens: tokens,
               color: tokens.warning,
             ),

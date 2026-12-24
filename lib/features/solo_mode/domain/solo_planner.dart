@@ -21,13 +21,16 @@ class SoloPlanner {
       return SoloAction.skipProtected;
     }
     if (_isKept(process, session, running)) return SoloAction.keep;
-    return session.mode == SoloMode.freeze ? SoloAction.freeze : SoloAction.close;
+    return session.mode == SoloMode.freeze
+        ? SoloAction.freeze
+        : SoloAction.close;
   }
 
   /// The processes a freeze session would suspend, lowest pid first.
   List<SoloProcess> targets(List<SoloProcess> running, SoloSession session) {
     final List<SoloProcess> chosen = running
-        .where((SoloProcess p) => decide(p, session, running) == SoloAction.freeze)
+        .where(
+            (SoloProcess p) => decide(p, session, running) == SoloAction.freeze)
         .toList()
       ..sort((SoloProcess a, SoloProcess b) => a.pid.compareTo(b.pid));
     return chosen;

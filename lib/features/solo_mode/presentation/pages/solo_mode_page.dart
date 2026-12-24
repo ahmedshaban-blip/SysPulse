@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/solo_mode_strings.dart';
 import '../../domain/entities/solo_group.dart';
 import '../../domain/entities/solo_mode.dart';
 import '../cubit/solo_mode_cubit.dart';
@@ -37,6 +39,7 @@ class SoloModePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final SoloModeStrings strings = SoloModeStrings.of(languageOf(context));
     return BlocBuilder<SoloModeCubit, SoloModeState>(
       builder: (BuildContext context, SoloModeState state) {
         final SoloModeCubit cubit = context.read<SoloModeCubit>();
@@ -48,7 +51,7 @@ class SoloModePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Solo Mode',
+                  strings.title,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -57,8 +60,7 @@ class SoloModePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Keep the apps you need running and put everything else out '
-                  'of the way.',
+                  strings.subtitle,
                   style: TextStyle(fontSize: 12.5, color: tokens.textSecondary),
                 ),
                 const SizedBox(height: 14),
@@ -67,9 +69,13 @@ class SoloModePage extends StatelessWidget {
                   onSelected: cubit.setMode,
                 ),
                 const SizedBox(height: 12),
-                SoloModeStatusLine(state: state),
+                SoloModeStatusLine(state: state, strings: strings),
                 const SizedBox(height: 10),
-                SoloModeActions(state: state, onStart: () => _start(context)),
+                SoloModeActions(
+                  state: state,
+                  strings: strings,
+                  onStart: () => _start(context),
+                ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: ListView(

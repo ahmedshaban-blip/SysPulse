@@ -9,6 +9,9 @@ import '../../domain/repositories/solo_process_controller.dart';
 import '../../domain/repositories/solo_selection_store.dart';
 import '../../domain/solo_planner.dart';
 import '../../domain/solo_protection_catalog.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/solo_mode_strings.dart';
+import '../l10n/solo_mode_strings_en.dart';
 import 'solo_mode_copy.dart';
 import 'solo_mode_state.dart';
 
@@ -21,11 +24,18 @@ class SoloModeCubit extends Cubit<SoloModeState> {
     required this.controller,
     required this.store,
     this.planner = const SoloPlanner(),
+    this.strings = englishSoloModeStrings,
   }) : super(const SoloModeState());
 
   final SoloProcessController controller;
   final SoloSelectionStore store;
   final SoloPlanner planner;
+
+  /// The words this cubit composes its status lines from. The view sets the
+  /// language before load(); the default keeps the tests' English assertions.
+  SoloModeStrings strings;
+
+  void setStrings(SoloModeStrings next) => strings = next;
 
   /// Reads the saved selection and the running machine.
   /// The session part file cannot reach `emit` directly, so it goes through
@@ -115,5 +125,4 @@ class SoloModeCubit extends Cubit<SoloModeState> {
     );
     await refresh();
   }
-
 }

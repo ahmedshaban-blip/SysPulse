@@ -19,7 +19,7 @@ extension SoloModeCubitSession on SoloModeCubit {
           isBusy: false,
           groups: groupsFrom(running, session),
           session: session.copyWith(closePlan: plan),
-          statusMessage: confirmLine(plan),
+          statusMessage: confirmLine(plan, strings),
         ),
       );
       return;
@@ -75,7 +75,7 @@ extension SoloModeCubitSession on SoloModeCubit {
         isBusy: false,
         session: next,
         groups: groupsFrom(running, next),
-        statusMessage: startLine(next, skipped),
+        statusMessage: startLine(next, skipped, strings),
       ),
     );
   }
@@ -97,8 +97,9 @@ extension SoloModeCubitSession on SoloModeCubit {
     emitState(
       state.copyWith(
         session: next,
-        statusMessage: 'Restored $restored '
-            '${restored == 1 ? 'app' : 'apps'} that Solo Mode had frozen.',
+        statusMessage: fillTemplate(strings.restoredLine, <String, String>{
+          'n': '$restored',
+        }),
       ),
     );
     await refresh();
