@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/cleaner_strings.dart';
 import '../../../../core/windows/win32_disk_cleaner_service.dart';
 import '../../../../core/windows/win32_large_file_hunter_service.dart';
 import '../cubit/cleaner_cubit.dart';
@@ -13,6 +16,8 @@ class DiskCleanerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final CleanerStrings strings = CleanerStrings.of(languageOf(context));
+    context.read<CleanerCubit>().setStrings(strings);
     final tokens = context.quvlox;
 
     return Container(
@@ -34,7 +39,7 @@ class DiskCleanerView extends StatelessWidget {
                 children: <Widget>[
                   _SubTabButton(
                     icon: Icons.cleaning_services_outlined,
-                    label: 'Junk & AppData Cleaner',
+                    label: strings.junkTitle,
                     selected:
                         state.activeSubTab == DiskCleanerSubTab.junkCleaner,
                     onTap: () => context
@@ -44,7 +49,7 @@ class DiskCleanerView extends StatelessWidget {
                   const SizedBox(width: 8),
                   _SubTabButton(
                     icon: Icons.travel_explore_rounded,
-                    label: 'Large File & Folder Hunter (C:)',
+                    label: strings.hunterTitle,
                     selected:
                         state.activeSubTab == DiskCleanerSubTab.largeFileHunter,
                     onTap: () => context
@@ -83,6 +88,7 @@ class _JunkCleanerBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final CleanerStrings strings = CleanerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Column(
@@ -92,7 +98,9 @@ class _JunkCleanerBody extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                'Selected Reclaimable: ${state.selectedReclaimableMb.toStringAsFixed(1)} MB across Temp, Prefetch, Browser Caches & Orphaned AppData.',
+                fillTemplate(strings.selectedLine, <String, String>{
+                  'mb': state.selectedReclaimableMb.toStringAsFixed(1)
+                }),
                 style: AppTheme.mono(
                   context,
                   fontSize: 12,
@@ -112,7 +120,7 @@ class _JunkCleanerBody extends StatelessWidget {
               ),
               icon: const Icon(Icons.radar_rounded, size: 16),
               label: Text(
-                state.isScanning ? 'Scanning C:...' : 'Scan C: Drive',
+                state.isScanning ? strings.scanningDrive : strings.scanDrive,
               ),
             ),
             const SizedBox(width: 8),
@@ -130,8 +138,10 @@ class _JunkCleanerBody extends StatelessWidget {
               icon: const Icon(Icons.delete_sweep_outlined, size: 17),
               label: Text(
                 state.isCleaning
-                    ? 'Cleaning...'
-                    : 'Clean Selected (${state.selectedReclaimableMb.toStringAsFixed(1)} MB)',
+                    ? strings.cleaning
+                    : fillTemplate(strings.cleanSelected, <String, String>{
+                        'mb': state.selectedReclaimableMb.toStringAsFixed(1)
+                      }),
               ),
             ),
           ],
@@ -150,7 +160,11 @@ class _JunkCleanerBody extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    'Cleanup Complete: Reclaimed ${state.lastReport!.reclaimedMb.toStringAsFixed(1)} MB (${state.lastReport!.deletedFilesCount} files deleted, ${state.lastReport!.skippedLockedCount} locked skipped).',
+                    fillTemplate(strings.cleanupComplete, <String, String>{
+                      'mb': state.lastReport!.reclaimedMb.toStringAsFixed(1),
+                      'files': '${state.lastReport!.deletedFilesCount}',
+                      'locked': '${state.lastReport!.skippedLockedCount}'
+                    }),
                     style: AppTheme.mono(
                       context,
                       fontSize: 11,
@@ -186,7 +200,7 @@ class _JunkCleanerBody extends StatelessWidget {
                       CircularProgressIndicator(color: tokens.primary),
                       const SizedBox(height: 10),
                       Text(
-                        'Scanning Temp, Prefetch, Browser Caches & Orphaned AppData...',
+                        strings.scanJunkNote,
                         style: TextStyle(
                           color: tokens.textSecondary,
                           fontSize: 12,
@@ -199,8 +213,10 @@ class _JunkCleanerBody extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: _TargetCategoryColumn(
-                        header:
-                            'SYSTEM & BROWSER JUNK (${state.systemJunkTargets.length})',
+                        header: fillTemplate(
+                            strings.junkSection, <String, String>{
+                          'n': '${state.systemJunkTargets.length}'
+                        }),
                         items: state.systemJunkTargets,
                       ),
                     ),
@@ -226,6 +242,7 @@ class _LargeFileHunterBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final CleanerStrings strings = CleanerStrings.of(languageOf(context));
     final tokens = context.quvlox;
     final report = state.huntReport;
 
@@ -238,19 +255,19 @@ class _LargeFileHunterBody extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             Text(
-              'Min Size:',
+              strings.minSize,
               style: TextStyle(fontSize: 12, color: tokens.textSecondary),
             ),
             DropdownButton<int>(
               value: state.minHuntSizeMb,
               underline: const SizedBox.shrink(),
               dropdownColor: tokens.surfaceElevated,
-              items: const <DropdownMenuItem<int>>[
-                DropdownMenuItem(value: 50, child: Text('>= 50 MB')),
-                DropdownMenuItem(value: 100, child: Text('>= 100 MB')),
-                DropdownMenuItem(value: 250, child: Text('>= 250 MB')),
-                DropdownMenuItem(value: 500, child: Text('>= 500 MB')),
-                DropdownMenuItem(value: 1024, child: Text('>= 1 GB')),
+              items: <DropdownMenuItem<int>>[
+                DropdownMenuItem(value: 50, child: Text(strings.size50)),
+                DropdownMenuItem(value: 100, child: Text(strings.size100)),
+                DropdownMenuItem(value: 250, child: Text(strings.size250)),
+                DropdownMenuItem(value: 500, child: Text(strings.size500)),
+                DropdownMenuItem(value: 1024, child: Text(strings.size1gb)),
               ],
               onChanged: (v) {
                 if (v != null) {
@@ -259,16 +276,22 @@ class _LargeFileHunterBody extends StatelessWidget {
               },
             ),
             Text(
-              'Show Top:',
+              strings.showTop,
               style: TextStyle(fontSize: 12, color: tokens.textSecondary),
             ),
             DropdownButton<int>(
               value: state.maxHuntResults,
               underline: const SizedBox.shrink(),
               dropdownColor: tokens.surfaceElevated,
-              items: const <DropdownMenuItem<int>>[
-                DropdownMenuItem(value: 20, child: Text('Top 20')),
-                DropdownMenuItem(value: 50, child: Text('Top 50')),
+              items: <DropdownMenuItem<int>>[
+                DropdownMenuItem(
+                    value: 20,
+                    child: Text(fillTemplate(
+                        strings.topN, <String, String>{'n': '20'}))),
+                DropdownMenuItem(
+                    value: 50,
+                    child: Text(fillTemplate(
+                        strings.topN, <String, String>{'n': '50'}))),
               ],
               onChanged: (v) {
                 if (v != null) {
@@ -288,14 +311,13 @@ class _LargeFileHunterBody extends StatelessWidget {
               ),
               icon: const Icon(Icons.search_rounded, size: 16),
               label: Text(
-                state.isHunting
-                    ? 'Hunting Large Items...'
-                    : 'Hunt Largest Files & Folders',
+                state.isHunting ? strings.hunting : strings.hunt,
               ),
             ),
             if (report != null)
               Text(
-                'Scanned ${report.scannedFilesCount} files',
+                fillTemplate(strings.scanned,
+                    <String, String>{'n': '${report.scannedFilesCount}'}),
                 style: AppTheme.mono(
                   context,
                   fontSize: 11,
@@ -348,22 +370,26 @@ class _LargeFileHunterBody extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: _LargeItemsListColumn(
-                        header:
-                            'TOP LARGEST FILES (${report?.largestFiles.length ?? 0})',
-                        emptyText:
-                            'Click "Hunt Largest Files & Folders" to find ISOs, Crash Dumps & heavy archives.',
-                        items: report?.largestFiles ?? const <LargeStorageItem>[],
+                        header: fillTemplate(
+                            strings.largestFiles, <String, String>{
+                          'n': '${report?.largestFiles.length ?? 0}'
+                        }),
+                        emptyText: strings.largestFilesEmpty,
+                        items:
+                            report?.largestFiles ?? const <LargeStorageItem>[],
                       ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: _LargeItemsListColumn(
-                        header:
-                            'HEAVIEST RECLAIMABLE FOLDERS (${report?.largestFolders.length ?? 0})',
-                        emptyText:
-                            'Gradle, Pub, npm, CrashDumps & AppData folders >= ${state.minHuntSizeMb} MB appear here.',
-                        items:
-                            report?.largestFolders ?? const <LargeStorageItem>[],
+                        header: fillTemplate(
+                            strings.heaviestFolders, <String, String>{
+                          'n': '${report?.largestFolders.length ?? 0}'
+                        }),
+                        emptyText: fillTemplate(strings.foldersEmpty,
+                            <String, String>{'n': '${state.minHuntSizeMb}'}),
+                        items: report?.largestFolders ??
+                            const <LargeStorageItem>[],
                       ),
                     ),
                   ],
@@ -387,6 +413,7 @@ class _LargeItemsListColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final CleanerStrings strings = CleanerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Column(
@@ -508,7 +535,7 @@ class _LargeItemsListColumn extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Open in File Explorer',
+                            tooltip: strings.openInExplorer,
                             visualDensity: VisualDensity.compact,
                             onPressed: () => context
                                 .read<CleanerCubit>()
@@ -520,7 +547,7 @@ class _LargeItemsListColumn extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Delete Permanently',
+                            tooltip: strings.deletePermanently,
                             visualDensity: VisualDensity.compact,
                             onPressed: () => _confirmDeleteItem(context, item),
                             icon: Icon(
@@ -544,22 +571,29 @@ class _LargeItemsListColumn extends StatelessWidget {
     LargeStorageItem item,
   ) async {
     final tokens = context.quvlox;
+    final CleanerStrings strings = CleanerStrings.of(languageOf(context));
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(
-            'Delete ${item.isDirectory ? "Folder" : "File"}?',
+            fillTemplate(strings.deleteTitle, <String, String>{
+              'kind': item.isDirectory ? strings.folder : strings.file,
+            }),
             style: AppTheme.display(dialogContext, fontSize: 17),
           ),
           content: Text(
-            'Permanently delete "${item.name}" (${item.formattedSize})?\n\nPath: ${item.fullPath}',
+            fillTemplate(strings.deleteBody, <String, String>{
+              'name': item.name,
+              'size': item.formattedSize,
+              'path': item.fullPath,
+            }),
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: Text(
-                'Cancel',
+                strings.cancel,
                 style: TextStyle(color: tokens.textSecondary),
               ),
             ),
@@ -569,7 +603,7 @@ class _LargeItemsListColumn extends StatelessWidget {
                 backgroundColor: tokens.accent,
                 foregroundColor: tokens.onAccent,
               ),
-              child: const Text('Delete Permanently'),
+              child: Text(strings.deletePermanently),
             ),
           ],
         );
@@ -593,6 +627,7 @@ class _TargetCategoryColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final CleanerStrings strings = CleanerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Column(
@@ -619,7 +654,7 @@ class _TargetCategoryColumn extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    'Click "Scan C: Drive" to analyze.',
+                    strings.scanPrompt,
                     style: TextStyle(
                       color: tokens.textSecondary,
                       fontSize: 12,
@@ -687,7 +722,9 @@ class _TargetCategoryColumn extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        isSafe ? 'SAFE' : 'MODERATE',
+                                        isSafe
+                                            ? strings.riskSafe
+                                            : strings.riskModerate,
                                         style: AppTheme.mono(
                                           context,
                                           fontSize: 9,
@@ -701,7 +738,11 @@ class _TargetCategoryColumn extends StatelessWidget {
                                   ],
                                 ),
                                 Text(
-                                  '${item.subtitle} • ${item.fileCount} files',
+                                  fillTemplate(
+                                      strings.itemSubtitle, <String, String>{
+                                    'subtitle': item.subtitle,
+                                    'n': '${item.fileCount}'
+                                  }),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTheme.mono(
@@ -715,7 +756,9 @@ class _TargetCategoryColumn extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '${item.sizeMb.toStringAsFixed(1)} MB',
+                            fillTemplate(strings.sizeMb, <String, String>{
+                              'mb': item.sizeMb.toStringAsFixed(1)
+                            }),
                             style: AppTheme.mono(
                               context,
                               fontSize: 12,

@@ -50,8 +50,7 @@ class CleanerState extends Equatable {
       .where((t) => t.isSelected)
       .fold<int>(0, (sum, t) => sum + t.sizeBytes);
 
-  double get selectedReclaimableMb =>
-      selectedReclaimableBytes / (1024 * 1024);
+  double get selectedReclaimableMb => selectedReclaimableBytes / (1024 * 1024);
 
   CleanerState copyWith({
     DiskCleanerSubTab? activeSubTab,

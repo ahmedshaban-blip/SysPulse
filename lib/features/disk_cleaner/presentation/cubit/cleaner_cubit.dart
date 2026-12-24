@@ -5,17 +5,26 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/windows/win32_disk_cleaner_service.dart';
 import '../../../../core/windows/win32_large_file_hunter_service.dart';
 import 'cleaner_state.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/cleaner_strings.dart';
+import '../l10n/cleaner_strings_en.dart';
 
 class CleanerCubit extends Cubit<CleanerState> {
   CleanerCubit({
     required Win32DiskCleanerService cleanerService,
     required Win32LargeFileHunterService hunterService,
+    this.strings = englishCleanerStrings,
   })  : _cleanerService = cleanerService,
         _hunterService = hunterService,
         super(const CleanerState());
 
   final Win32DiskCleanerService _cleanerService;
   final Win32LargeFileHunterService _hunterService;
+
+  /// The words its messages are built from; the view sets the language.
+  CleanerStrings strings;
+
+  void setStrings(CleanerStrings next) => strings = next;
   Timer? _bannerDismissTimer;
   Timer? _hunterFeedbackTimer;
 
@@ -94,8 +103,10 @@ class CleanerCubit extends Cubit<CleanerState> {
         huntReport: nextReport,
         driveStats: _cleanerService.getCDriveStats(),
         hunterFeedbackMessage: deleted
-            ? 'Deleted ${item.name} and reclaimed ${item.formattedSize}.'
-            : 'Could not delete ${item.name} (file locked or protected by Windows).',
+            ? fillTemplate(strings.deleted,
+                <String, String>{'name': item.name, 'size': item.formattedSize})
+            : fillTemplate(
+                strings.deleteFailed, <String, String>{'name': item.name}),
       ),
     );
 
