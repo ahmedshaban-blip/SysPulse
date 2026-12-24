@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/process_strings.dart';
 import '../../../../core/windows/win32_process_service.dart';
 import '../../../app_blocker/presentation/cubit/blocker_cubit.dart';
 import '../cubit/process_cubit.dart';
@@ -13,6 +16,8 @@ class ProcessMonitorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProcessStrings strings = ProcessStrings.of(languageOf(context));
+    context.read<ProcessCubit>().setStrings(strings);
     final tokens = context.quvlox;
 
     return Container(
@@ -39,21 +44,23 @@ class ProcessMonitorView extends StatelessWidget {
                     width: 240,
                     child: TextField(
                       onChanged: context.read<ProcessCubit>().setSearchQuery,
-                      decoration: const InputDecoration(
-                        hintText: 'Search app, .exe, or PID...',
-                        prefixIcon: Icon(Icons.search_rounded, size: 18),
+                      decoration: InputDecoration(
+                        hintText: strings.searchHint,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
                       ),
                     ),
                   ),
                   _FilterChipButton(
-                    label: 'All (${state.allApps.length})',
+                    label: fillTemplate(strings.allTab,
+                        <String, String>{'n': '${state.allApps.length}'}),
                     selected: state.filterMode == ProcessFilterMode.all,
                     onTap: () => context
                         .read<ProcessCubit>()
                         .setFilterMode(ProcessFilterMode.all),
                   ),
                   _FilterChipButton(
-                    label: 'Background (${state.backgroundAppCount})',
+                    label: fillTemplate(strings.backgroundTab,
+                        <String, String>{'n': '${state.backgroundAppCount}'}),
                     selected:
                         state.filterMode == ProcessFilterMode.backgroundOnly,
                     onTap: () => context
@@ -61,14 +68,16 @@ class ProcessMonitorView extends StatelessWidget {
                         .setFilterMode(ProcessFilterMode.backgroundOnly),
                   ),
                   _FilterChipButton(
-                    label: 'Heavy RAM (>150 MB)',
+                    label: strings.heavyTab,
                     selected: state.filterMode == ProcessFilterMode.heavyRam,
                     onTap: () => context
                         .read<ProcessCubit>()
                         .setFilterMode(ProcessFilterMode.heavyRam),
                   ),
                   _FilterChipButton(
-                    label: 'Eco / Suspended (${state.managedCount})',
+                    label: fillTemplate(strings.managedTab, <String, String>{
+                      'n': '${state.managedCount}',
+                    }),
                     selected:
                         state.filterMode == ProcessFilterMode.ecoOrSuspended,
                     onTap: () => context
@@ -89,7 +98,9 @@ class ProcessMonitorView extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 15),
                       label: Text(
-                        'Resume All (${state.suspendedExecutables.length})',
+                        fillTemplate(strings.resumeAll, <String, String>{
+                          'n': '${state.suspendedExecutables.length}'
+                        }),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -100,18 +111,18 @@ class ProcessMonitorView extends StatelessWidget {
                     value: state.sortField,
                     underline: const SizedBox.shrink(),
                     dropdownColor: tokens.surfaceElevated,
-                    items: const <DropdownMenuItem<ProcessSortField>>[
+                    items: <DropdownMenuItem<ProcessSortField>>[
                       DropdownMenuItem(
                         value: ProcessSortField.ram,
-                        child: Text('Sort: RAM Usage'),
+                        child: Text(strings.sortRam),
                       ),
                       DropdownMenuItem(
                         value: ProcessSortField.cpu,
-                        child: Text('Sort: CPU %'),
+                        child: Text(strings.sortCpu),
                       ),
                       DropdownMenuItem(
                         value: ProcessSortField.instances,
-                        child: Text('Sort: Process Count'),
+                        child: Text(strings.sortCount),
                       ),
                     ],
                     onChanged: (val) {
@@ -147,7 +158,7 @@ class ProcessMonitorView extends StatelessWidget {
                     Expanded(
                       flex: 4,
                       child: Text(
-                        'GROUPED APPLICATION',
+                        strings.columnApp,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -159,7 +170,7 @@ class ProcessMonitorView extends StatelessWidget {
                     SizedBox(
                       width: 68,
                       child: Text(
-                        'PROCS',
+                        strings.columnProcs,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -171,7 +182,7 @@ class ProcessMonitorView extends StatelessWidget {
                     SizedBox(
                       width: 96,
                       child: Text(
-                        'RAM (MB)',
+                        strings.columnRam,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -183,7 +194,7 @@ class ProcessMonitorView extends StatelessWidget {
                     SizedBox(
                       width: 72,
                       child: Text(
-                        'CPU %',
+                        strings.columnCpu,
                         style: AppTheme.mono(
                           context,
                           fontSize: 10,
@@ -195,7 +206,7 @@ class ProcessMonitorView extends StatelessWidget {
                     SizedBox(
                       width: 318,
                       child: Text(
-                        'EXECUTION CONTROLS',
+                        strings.columnControls,
                         textAlign: TextAlign.right,
                         style: AppTheme.mono(
                           context,
@@ -237,7 +248,7 @@ class ProcessMonitorView extends StatelessWidget {
 }
 
 class _GroupedAppRow extends StatelessWidget {
-  const _GroupedAppRow({
+  _GroupedAppRow({
     required this.app,
     required this.isEcoQos,
     required this.isSuspended,
@@ -249,6 +260,7 @@ class _GroupedAppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProcessStrings strings = ProcessStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return Container(
@@ -319,20 +331,20 @@ class _GroupedAppRow extends StatelessWidget {
                           ),
                           if (app.isProtected)
                             _StatusTag(
-                              label: 'PROTECTED',
+                              label: strings.protected,
                               bg: tokens.infoSubtle,
                               fg: tokens.info,
                             )
                           else ...<Widget>[
                             if (isSuspended)
                               _StatusTag(
-                                label: 'SUSPENDED 0% CPU',
+                                label: strings.suspended,
                                 bg: tokens.warningSubtle,
                                 fg: tokens.warning,
                               ),
                             if (isEcoQos)
                               _StatusTag(
-                                label: 'ECOQOS',
+                                label: strings.eco,
                                 bg: tokens.successSubtle,
                                 fg: tokens.success,
                               ),
@@ -340,7 +352,7 @@ class _GroupedAppRow extends StatelessWidget {
                                 !isSuspended &&
                                 !isEcoQos)
                               _StatusTag(
-                                label: 'BACKGROUND',
+                                label: strings.background,
                                 bg: tokens.warningSubtle,
                                 fg: tokens.warning,
                               ),
@@ -348,7 +360,11 @@ class _GroupedAppRow extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        '${app.executableName} • PIDs: ${app.pids.take(4).join(", ")}${app.pids.length > 4 ? "..." : ""}',
+                        fillTemplate(strings.appPids, <String, String>{
+                          'app': app.executableName,
+                          'pids':
+                              '${app.pids.take(4).join(", ")}${app.pids.length > 4 ? "..." : ""}',
+                        }),
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.mono(
                           context,
@@ -367,8 +383,7 @@ class _GroupedAppRow extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: tokens.surface,
                   borderRadius: BorderRadius.circular(5),
@@ -388,14 +403,14 @@ class _GroupedAppRow extends StatelessWidget {
           SizedBox(
             width: 96,
             child: Text(
-              '${app.totalRamMb.toStringAsFixed(1)} MB',
+              fillTemplate(strings.ramValue,
+                  <String, String>{'mb': app.totalRamMb.toStringAsFixed(1)}),
               style: AppTheme.mono(
                 context,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: app.totalRamMb > 500
-                    ? tokens.warning
-                    : tokens.textPrimary,
+                color:
+                    app.totalRamMb > 500 ? tokens.warning : tokens.textPrimary,
               ),
             ),
           ),
@@ -421,7 +436,7 @@ class _GroupedAppRow extends StatelessWidget {
                 ? Align(
                     alignment: Alignment.centerRight,
                     child: Text(
-                      'System Core Locked',
+                      strings.systemCoreLocked,
                       style: TextStyle(
                         fontSize: 11,
                         color: tokens.disabledText,
@@ -432,9 +447,8 @@ class _GroupedAppRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: <Widget>[
                       Tooltip(
-                        message: isEcoQos
-                            ? 'Disable Efficiency Mode (Restore Normal Priority)'
-                            : 'Enable Windows 11 EcoQoS Efficiency Mode',
+                        message:
+                            isEcoQos ? strings.disableEco : strings.enableEco,
                         child: OutlinedButton(
                           onPressed: () =>
                               context.read<ProcessCubit>().toggleEcoQos(app),
@@ -465,7 +479,7 @@ class _GroupedAppRow extends StatelessWidget {
                               const Icon(Icons.eco_outlined, size: 13),
                               const SizedBox(width: 4),
                               Text(
-                                isEcoQos ? 'Eco On' : 'Eco',
+                                isEcoQos ? strings.ecoOn : strings.ecoShort,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -478,21 +492,19 @@ class _GroupedAppRow extends StatelessWidget {
                       const SizedBox(width: 5),
                       Tooltip(
                         message: isSuspended
-                            ? 'Resume Process (NtResumeProcess)'
-                            : 'Suspend Process to 0.0% CPU (keeps tabs open)',
+                            ? strings.resumeTooltip
+                            : strings.suspendTooltip,
                         child: OutlinedButton(
                           onPressed: () =>
                               context.read<ProcessCubit>().toggleSuspend(app),
                           style: OutlinedButton.styleFrom(
                             backgroundColor:
                                 isSuspended ? tokens.warningSubtle : null,
-                            foregroundColor: isSuspended
-                                ? tokens.warning
-                                : tokens.primary,
+                            foregroundColor:
+                                isSuspended ? tokens.warning : tokens.primary,
                             side: BorderSide(
-                              color: isSuspended
-                                  ? tokens.warning
-                                  : tokens.primary,
+                              color:
+                                  isSuspended ? tokens.warning : tokens.primary,
                               width: 1,
                             ),
                             padding: const EdgeInsets.symmetric(
@@ -515,7 +527,7 @@ class _GroupedAppRow extends StatelessWidget {
                               ),
                               const SizedBox(width: 3),
                               Text(
-                                isSuspended ? 'Resume' : 'Suspend',
+                                isSuspended ? strings.resume : strings.suspend,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -527,7 +539,7 @@ class _GroupedAppRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Tooltip(
-                        message: 'Block permanently in App Blocker Watchdog',
+                        message: strings.blockTooltip,
                         child: OutlinedButton(
                           onPressed: () {
                             context
@@ -546,8 +558,8 @@ class _GroupedAppRow extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                           ),
-                          child: const Text(
-                            'Block',
+                          child: Text(
+                            strings.block,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -570,8 +582,8 @@ class _GroupedAppRow extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                         ),
-                        child: const Text(
-                          'Kill Tree',
+                        child: Text(
+                          strings.killTree,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -591,22 +603,27 @@ class _GroupedAppRow extends StatelessWidget {
     GroupedAppProcess app,
   ) async {
     final tokens = context.quvlox;
+    final ProcessStrings strings = ProcessStrings.of(languageOf(context));
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(
-            'Kill Process Tree?',
+            strings.killTitle,
             style: AppTheme.display(dialogContext, fontSize: 18),
           ),
           content: Text(
-            'Terminate all ${app.instanceCount} instance(s) of "${app.executableName}" and reclaim ~${app.totalRamMb.toStringAsFixed(1)} MB of RAM?',
+            fillTemplate(strings.killBody, <String, String>{
+              'n': '${app.instanceCount}',
+              'app': app.executableName,
+              'mb': app.totalRamMb.toStringAsFixed(1)
+            }),
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: Text(
-                'Cancel',
+                strings.cancel,
                 style: TextStyle(color: tokens.textSecondary),
               ),
             ),
@@ -616,7 +633,7 @@ class _GroupedAppRow extends StatelessWidget {
                 backgroundColor: tokens.accent,
                 foregroundColor: tokens.onAccent,
               ),
-              child: const Text('Kill Process Tree'),
+              child: Text(strings.killConfirm),
             ),
           ],
         );
@@ -630,7 +647,7 @@ class _GroupedAppRow extends StatelessWidget {
 }
 
 class _FilterChipButton extends StatelessWidget {
-  const _FilterChipButton({
+  _FilterChipButton({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -671,7 +688,7 @@ class _FilterChipButton extends StatelessWidget {
 }
 
 class _StatusTag extends StatelessWidget {
-  const _StatusTag({
+  _StatusTag({
     required this.label,
     required this.bg,
     required this.fg,
@@ -703,7 +720,7 @@ class _StatusTag extends StatelessWidget {
 }
 
 class _FeedbackBanner extends StatelessWidget {
-  const _FeedbackBanner({
+  _FeedbackBanner({
     required this.message,
     required this.isError,
     required this.onDismiss,

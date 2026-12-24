@@ -6,9 +6,13 @@ import '../../../../core/ipc/multi_window_ipc_service.dart';
 import '../../../../core/windows/win32_process_control_service.dart';
 import '../../../../core/windows/win32_process_service.dart';
 import 'process_state.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/process_strings.dart';
+import '../l10n/process_strings_en.dart';
 
 class ProcessCubit extends Cubit<ProcessState> {
   ProcessCubit({
+    this.strings = englishProcessStrings,
     required Win32ProcessService processService,
     required Win32ProcessControlService controlService,
     required MultiWindowIpcService ipcService,
@@ -18,6 +22,11 @@ class ProcessCubit extends Cubit<ProcessState> {
         super(const ProcessState());
 
   final Win32ProcessService _processService;
+
+  /// The words its messages are built from; the view sets the language.
+  ProcessStrings strings;
+
+  void setStrings(ProcessStrings next) => strings = next;
   final Win32ProcessControlService _controlService;
   final MultiWindowIpcService _ipcService;
 
@@ -41,10 +50,12 @@ class ProcessCubit extends Cubit<ProcessState> {
       final snapshot = await _processService.captureGroupedSnapshot();
       if (isClosed) return;
 
-      final activeKeys =
-          snapshot.groupedApps.map((a) => a.executableName.toLowerCase()).toSet();
+      final activeKeys = snapshot.groupedApps
+          .map((a) => a.executableName.toLowerCase())
+          .toSet();
       final prunedEco = state.ecoQosExecutables.intersection(activeKeys);
-      final prunedSuspended = state.suspendedExecutables.intersection(activeKeys);
+      final prunedSuspended =
+          state.suspendedExecutables.intersection(activeKeys);
 
       emit(
         state.copyWith(
@@ -114,11 +125,13 @@ class ProcessCubit extends Cubit<ProcessState> {
           statusMessage: result.anySucceeded
               ? (enable
                   ? 'Efficiency Mode (EcoQoS) enabled for ${app.displayName} (${result.affectedPids}/${result.totalPids} procs).'
-                  : 'Restored Normal priority for ${app.displayName}.')
+                  : fillTemplate(strings.restoredPriority,
+                      <String, String>{'app': app.displayName}))
               : null,
           errorMessage: result.anySucceeded
               ? null
-              : 'Access denied for ${app.executableName}. Elevate SysPulse (UAC) to throttle elevated processes.',
+              : fillTemplate(strings.accessDenied,
+                  <String, String>{'app': app.executableName}),
         ),
       );
       _scheduleAutoDismiss();
@@ -152,12 +165,22 @@ class ProcessCubit extends Cubit<ProcessState> {
           suspendedExecutables: nextSet,
           statusMessage: result.anySucceeded
               ? (suspend
-                  ? 'Suspended ${app.displayName} -> 0.0% CPU (${result.affectedPids} procs frozen in RAM).'
-                  : 'Resumed ${app.displayName} (${result.affectedPids} procs active).')
+                  ? fillTemplate(strings.suspendedLine, <String, String>{
+                      'app': app.displayName,
+                      'n': '${result.affectedPids}'
+                    })
+                  : fillTemplate(strings.resumedLine, <String, String>{
+                      'app': app.displayName,
+                      'n': '${result.affectedPids}'
+                    }))
               : null,
           errorMessage: result.anySucceeded
               ? null
-              : 'Could not ${suspend ? "suspend" : "resume"} ${app.executableName}. Try elevating SysPulse (UAC).',
+              : fillTemplate(strings.couldNotToggle, <String, String>{
+                  'action':
+                      suspend ? strings.actionSuspend : strings.actionResume,
+                  'app': app.executableName
+                }),
         ),
       );
       _scheduleAutoDismiss();
@@ -237,7 +260,7 @@ class ProcessCubit extends Cubit<ProcessState> {
       emit(
         state.copyWith(
           ecoQosExecutables: const <String>{},
-          statusMessage: 'Restored Normal priority for all throttled apps.',
+          statusMessage: strings.restoredAllPriority,
         ),
       );
       _scheduleAutoDismiss();
@@ -263,7 +286,7 @@ class ProcessCubit extends Cubit<ProcessState> {
       emit(
         state.copyWith(
           suspendedExecutables: const <String>{},
-          statusMessage: 'Resumed all suspended background processes.',
+          statusMessage: strings.resumedAll,
         ),
       );
       _scheduleAutoDismiss();
@@ -283,8 +306,10 @@ class ProcessCubit extends Cubit<ProcessState> {
         state.copyWith(
           ecoQosExecutables: nextEco,
           suspendedExecutables: nextSus,
-          statusMessage:
-              'Terminated ${app.executableName} tree (${app.instanceCount} processes).',
+          statusMessage: fillTemplate(strings.terminated, <String, String>{
+            'app': app.executableName,
+            'n': '${app.instanceCount}'
+          }),
           errorMessage: null,
         ),
       );
