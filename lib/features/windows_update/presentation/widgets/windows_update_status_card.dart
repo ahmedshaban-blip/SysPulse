@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../domain/entities/update_action_outcome.dart';
 import '../../domain/entities/windows_update_level.dart';
 import '../../domain/update_date_format.dart';
 import '../cubit/windows_update_state.dart';
 import '../l10n/windows_update_strings.dart';
+import 'windows_update_result.dart';
 
 /// What is in effect right now, said plainly, plus the two copy lines that
 /// explain the levels before anyone presses a button.
@@ -78,13 +80,17 @@ class WindowsUpdateStatusCard extends StatelessWidget {
               color: tokens.warning,
             ),
           ],
-          if (status != null) ...<Widget>[
-            const SizedBox(height: 8),
-            _Note(text: status, tokens: tokens),
-          ],
-          if (error != null) ...<Widget>[
-            const SizedBox(height: 6),
-            _Note(text: error, tokens: tokens, color: tokens.warning),
+          if (state.lastOutcome != UpdateOutcome.none)
+            WindowsUpdateResult(state: state)
+          else ...<Widget>[
+            if (status != null) ...<Widget>[
+              const SizedBox(height: 8),
+              _Note(text: status, tokens: tokens),
+            ],
+            if (error != null) ...<Widget>[
+              const SizedBox(height: 6),
+              _Note(text: error, tokens: tokens, color: tokens.warning),
+            ],
           ],
         ],
       ),

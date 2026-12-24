@@ -146,6 +146,9 @@ class ServicesManagerCubit extends Cubit<ServicesManagerState> {
   }
 
   bool _isAllowed(WindowsService service) {
+    // Without an administrator token every call comes back access denied, and
+    // a half-run action that reports success is worse than a disabled control.
+    if (!_repository.isElevated()) return false;
     if (!service.canBeControlled) return false;
     if (service.isProtected && !state.isAdvancedMode) return false;
     return true;

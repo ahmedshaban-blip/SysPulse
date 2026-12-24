@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../domain/entities/update_action_outcome.dart';
 import '../../domain/entities/windows_update_level.dart';
 
 /// What the page states: which level is in effect, since when, and what the
@@ -14,6 +15,8 @@ class WindowsUpdateState extends Equatable {
     this.errorMessage,
     this.weeks = 2,
     this.stillEnabled = const <String>[],
+    this.lastAction = UpdateActionKind.none,
+    this.lastOutcome = UpdateOutcome.none,
   });
 
   final WindowsUpdateLevel level;
@@ -30,6 +33,10 @@ class WindowsUpdateState extends Equatable {
   /// instead of claiming a full disable.
   final List<String> stillEnabled;
 
+  /// The control the user pressed last, and how it ended.
+  final UpdateActionKind lastAction;
+  final UpdateOutcome lastOutcome;
+
   WindowsUpdateState copyWith({
     WindowsUpdateLevel? level,
     DateTime? pausedUntil,
@@ -39,6 +46,8 @@ class WindowsUpdateState extends Equatable {
     String? errorMessage,
     int? weeks,
     List<String>? stillEnabled,
+    UpdateActionKind? lastAction,
+    UpdateOutcome? lastOutcome,
     bool clearPaused = false,
     bool clearDisabled = false,
     bool clearStatus = false,
@@ -54,6 +63,8 @@ class WindowsUpdateState extends Equatable {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       weeks: weeks ?? this.weeks,
       stillEnabled: stillEnabled ?? this.stillEnabled,
+      lastAction: lastAction ?? this.lastAction,
+      lastOutcome: lastOutcome ?? this.lastOutcome,
     );
   }
 
@@ -67,5 +78,7 @@ class WindowsUpdateState extends Equatable {
         errorMessage,
         weeks,
         stillEnabled,
+        lastAction,
+        lastOutcome,
       ];
 }

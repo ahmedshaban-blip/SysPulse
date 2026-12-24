@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/update_action_outcome.dart';
 import '../../domain/entities/windows_update_level.dart';
 import '../../domain/entities/windows_update_record.dart';
 import '../../domain/repositories/windows_update_registry_control.dart';
@@ -72,6 +73,8 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
         status: fillTemplate(strings.pausedStatus, <String, String>{
           'date': formatUpdateDate(until),
         }),
+        action: UpdateActionKind.pause,
+        outcome: UpdateOutcome.success,
       ),
     );
   }
@@ -106,6 +109,12 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
                 'names': stillEnabled.join(', '),
               }),
         stillEnabled: stillEnabled,
+        action: UpdateActionKind.disable,
+        outcome: changed == 0
+            ? UpdateOutcome.failure
+            : (stillEnabled.isEmpty
+                ? UpdateOutcome.success
+                : UpdateOutcome.partial),
         error: refused.isEmpty
             ? null
             : fillTemplate(strings.refused, <String, String>{
@@ -144,6 +153,9 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
       _view(
         await _store.load(),
         status: strings.restoredStatus,
+        action: UpdateActionKind.restore,
+        outcome:
+            refused.isEmpty ? UpdateOutcome.success : UpdateOutcome.failure,
         error: refused.isEmpty
             ? null
             : fillTemplate(strings.refused, <String, String>{
@@ -158,6 +170,8 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     String? status,
     String? error,
     List<String>? stillEnabled,
+    UpdateActionKind? action,
+    UpdateOutcome? outcome,
   }) {
     final DateTime now = _now();
     final DateTime? paused = record.pausedUntil;
@@ -179,6 +193,8 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
       clearStatus: status == null,
       clearError: error == null,
       stillEnabled: stillEnabled,
+      lastAction: action,
+      lastOutcome: outcome,
       clearPaused: !isPaused,
       clearDisabled: record.disabledSince == null,
     );
