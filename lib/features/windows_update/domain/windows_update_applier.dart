@@ -18,7 +18,6 @@ typedef DisableOutcome = ({
 
 typedef RestoreOutcome = ({List<String> refused, Map<String, String> errors});
 
-/// Turns all five off, and puts each one back.
 class WindowsUpdateApplier {
   const WindowsUpdateApplier(this._services, [this._registry, this._system]);
 
@@ -27,7 +26,6 @@ class WindowsUpdateApplier {
 
   /// Writes as SYSTEM, for keys an administrator cannot change.
   final WindowsUpdateSystemWriter? _system;
-
   static const int _startDisabled = 4;
 
   /// Records how each service looks before the first change, then disables it.
