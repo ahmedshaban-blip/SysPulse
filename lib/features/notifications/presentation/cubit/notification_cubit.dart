@@ -9,12 +9,15 @@ import '../../domain/entities/heavy_app_sample.dart';
 import '../../domain/entities/heavy_event.dart';
 import '../../domain/entities/heavy_thresholds.dart';
 import '../../domain/entities/quiet_hours.dart';
+import '../../domain/daily_summary_builder.dart';
 import '../../domain/heavy_app_monitor.dart';
 import '../../domain/repositories/heavy_event_log.dart';
 import '../../domain/repositories/notification_process_actions.dart';
 import '../../domain/repositories/notification_sink.dart';
 import '../l10n/notification_strings.dart';
 import 'notification_state.dart';
+
+part 'notification_cubit_actions.dart';
 
 /// The running feature: one toast per crossing, a day's record behind it, one
 /// summary a day, and a Kill that is guarded like every other Kill in SysPulse.
@@ -51,6 +54,10 @@ class NotificationCubit extends Cubit<NotificationState> {
 
   int _nextId = 1;
 
+  /// The actions part file cannot reach `emit` directly, so it goes through
+  /// here.
+  void emitState(NotificationState next) => emit(next);
+
   NotificationStrings get _strings => NotificationStrings.of(_language());
 
   /// A fresh session starts with nothing armed, so an app that is already heavy
@@ -84,76 +91,6 @@ class NotificationCubit extends Cubit<NotificationState> {
     }
   }
 
-  /// The once-a-day summary, at the fixed local time. A day with nothing heavy
-  /// in it is skipped and not marked, so the first heavy app later that day
-  /// still gets summarised.
-  Future<void> tick() async {
-    if (!state.isRunning) return;
-    final DateTime now = _now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final DateTime? lastDay = await _log.lastSummaryDay();
-    if (lastDay != null && _sameDay(lastDay, today)) return;
-    if (now.hour * 60 + now.minute <
-        _summaryTime.hour * 60 + _summaryTime.minute) {
-      return;
-    }
-    final List<HeavyEvent> events = await _log.eventsOn(today);
-    if (events.isEmpty) return;
-    if (_quietHours().covers(now)) return;
-    final List<HeavyEvent> ordered = events.toList()
-      ..sort((HeavyEvent a, HeavyEvent b) {
-        final int byCpu = b.cpuPercent.compareTo(a.cpuPercent);
-        return byCpu != 0 ? byCpu : b.memoryMb.compareTo(a.memoryMb);
-      });
-    final String body = ordered
-        .map((HeavyEvent event) =>
-            fillTemplate(_strings.summaryLine, <String, String>{
-              'app': event.executableName,
-              'cpu': '${event.cpuPercent}',
-              'memory': '${event.memoryMb}',
-            }))
-        .join('\n');
-    final bool shown = await _show(
-      AppNotification(
-        id: _nextId++,
-        kind: AppNotificationKind.dailySummary,
-        title: _strings.summaryTitle,
-        body: body,
-        executableName: '',
-      ),
-    );
-    if (!shown) return;
-    await _log.setLastSummaryDay(today);
-    emit(state.copyWith(lastSummaryAt: now));
-  }
-
-  /// The Kill button on a notification. Protected processes are refused before
-  /// anything is touched, and the refusal says why.
-  Future<void> killFromNotification(String executableName) async {
-    if (!state.isRunning) return;
-    final NotificationStrings strings = _strings;
-    if (ProtectedSystemWhitelist.isProtected(executableName)) {
-      emit(
-        state.copyWith(
-          statusMessage: fillTemplate(
-            strings.protectedApp,
-            <String, String>{'app': executableName},
-          ),
-        ),
-      );
-      return;
-    }
-    final KillResult result = await _actions.kill(executableName);
-    emit(
-      state.copyWith(
-        statusMessage: fillTemplate(
-          result.killed ? strings.killed : strings.killFailed,
-          <String, String>{'app': executableName},
-        ),
-      ),
-    );
-  }
-
   Future<void> _showHeavy(HeavyEvent crossing, DateTime at) async {
     if (_quietHours().covers(at)) return;
     await _show(
@@ -182,7 +119,4 @@ class NotificationCubit extends Cubit<NotificationState> {
       return false;
     }
   }
-
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
 }
