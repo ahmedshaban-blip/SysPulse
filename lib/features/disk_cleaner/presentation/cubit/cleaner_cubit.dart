@@ -28,6 +28,7 @@ class CleanerCubit extends Cubit<CleanerState> {
     strings = next;
     _cleanerService.strings = next;
   }
+
   Timer? _bannerDismissTimer;
   Timer? _hunterFeedbackTimer;
 

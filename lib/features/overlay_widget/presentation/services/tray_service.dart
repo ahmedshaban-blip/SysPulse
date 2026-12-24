@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
+import '../../../../core/windows/native_windows_surfaces_bridge.dart';
 import '../../../../core/l10n/l10n_fill.dart';
 
 import '../../../../core/app/shutdown_coordinator.dart';
@@ -67,6 +68,7 @@ class TrayService with TrayListener {
     );
 
     await setContextMenu();
+    _pushNativeStrings();
     listenToLanguage();
   }
 
@@ -174,11 +176,35 @@ class TrayService with TrayListener {
       if (language == _menuLanguage) return;
       _menuLanguage = language;
       unawaited(_refreshMenu());
+      _pushNativeStrings();
     });
   }
 
   AppLanguage _menuLanguage = AppLanguage.english;
   StreamSubscription<SettingsState>? _languageSub;
+
+  /// The tray popup and the floating widget draw their own words in C++, so
+  /// the chosen language is handed across the mailbox the same way telemetry is.
+  void _pushNativeStrings() {
+    if (!Platform.isWindows) return;
+    final AppStrings strings = AppStrings.of(
+      sl<SettingsCubit>().state.general.language,
+    );
+    NativeWindowsSurfacesBridge().pushNativeStrings(<String>[
+      strings.quickControlTitle,
+      strings.live,
+      strings.ramLoad,
+      strings.cpuLoad,
+      strings.diskPrefix,
+      strings.gbFreeSuffix,
+      strings.topApps,
+      strings.loadingTelemetry,
+      strings.kill,
+      strings.purgingRam,
+      strings.purgeRamNow,
+      strings.openDashboard,
+    ]);
+  }
 
   Future<void> _refreshMenu() async {
     if (!Platform.isWindows) return;

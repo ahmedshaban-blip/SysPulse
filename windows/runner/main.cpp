@@ -23,6 +23,7 @@ constexpr wchar_t kMailboxClassName[] = L"QuvloxSysPulseMailboxClass";
 constexpr wchar_t kMailboxWindowTitle[] = L"QuvloxSysPulseMailbox";
 constexpr wchar_t kTelemetryBufferTitle[] = L"QuvloxSysPulseTelemetryBuf";
 constexpr wchar_t kToastBufferTitle[] = L"QuvloxSysPulseToastBuf";
+constexpr wchar_t kStringsBufferTitle[] = L"QuvloxSysPulseStringsBuf";
 
 constexpr wchar_t kOverlayClassName[] = L"QuvloxSysPulseOverlayHUDClass";
 constexpr wchar_t kOverlayWindowTitle[] = L"QuvloxSysPulseOverlayHUD";
@@ -40,6 +41,7 @@ constexpr UINT kMsgRestoreMain = WM_APP + 7;
 constexpr UINT kMsgHideMain = WM_APP + 8;
 constexpr UINT kMsgClearMailbox = WM_APP + 9;
 constexpr UINT kMsgSetWidgetMetric = WM_APP + 10;
+constexpr UINT kMsgSetStrings = WM_APP + 11;
 
 constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
@@ -151,10 +153,36 @@ struct TelemetryState {
   ULONGLONG popup_shown_tick = 0;
 };
 
+// Every word the native surfaces draw. Dart pushes the chosen language over
+// the mailbox; these defaults are what a fresh launch shows before it arrives.
+// l10n:defaults-begin
+// These are the English defaults the native surfaces draw before Dart pushes
+// the chosen language over the mailbox. They are the only English left in C++,
+// and the guard lets them through because they are the fallback, not the UI.
+struct NativeStrings {
+  std::wstring quick_control_title = L"SysPulse Quick Control";
+  std::wstring live = L"LIVE";
+  std::wstring ram_load = L"RAM LOAD";
+  std::wstring cpu_load = L"CPU LOAD";
+  std::wstring disk_prefix = L"C: ";
+  std::wstring gb_free_suffix = L" GB Free";
+  std::wstring top_apps = L"TOP RESOURCE-HEAVY APPS";
+  std::wstring loading_telemetry = L"Loading live process telemetry...";
+  std::wstring kill = L"Kill";
+  std::wstring purging_ram = L"Purging RAM...";
+  std::wstring purge_ram = L"Purge RAM Now";
+  std::wstring open_dashboard = L"Open Full Dashboard";
+};
+
+// l10n:defaults-end
+
+NativeStrings g_strings;
+
 HWND g_main_hwnd = nullptr;
 HWND g_mailbox_hwnd = nullptr;
 HWND g_telemetry_hwnd = nullptr;
 HWND g_toast_hwnd = nullptr;
+HWND g_strings_hwnd = nullptr;
 HWND g_overlay_hwnd = nullptr;
 HWND g_popup_hwnd = nullptr;
 TelemetryState g_state;
@@ -927,9 +955,9 @@ void PaintTrayPopup(HWND hwnd) {
   HFONT mono_small = CreateUiFont(L"Consolas", 11, FW_NORMAL);
   HFONT ui_bold = CreateUiFont(L"Segoe UI", 13, FW_SEMIBOLD);
 
-  DrawStyledText(mem_dc, L"SysPulse Quick Control", 16, 14, w - 64, 38,
+  DrawStyledText(mem_dc, g_strings.quick_control_title.c_str(), 16, 14, w - 64, 38,
                  title_font, pal.text_primary, DT_VCENTER | DT_SINGLELINE);
-  DrawStyledText(mem_dc, L"LIVE", w - 60, 14, w - 16, 38, section_font,
+  DrawStyledText(mem_dc, g_strings.live.c_str(), w - 60, 14, w - 16, 38, section_font,
                  pal.success, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
   auto draw_gauge = [&](int x, int card_w, const wchar_t* title, double pct,
@@ -960,13 +988,15 @@ void PaintTrayPopup(HWND hwnd) {
   };
 
   const int card_w = (w - 42) / 2;
-  draw_gauge(16, card_w, L"RAM LOAD", g_state.ram_percent,
+  draw_gauge(16, card_w, g_strings.ram_load.c_str(), g_state.ram_percent,
              FormatFixed1(g_state.ram_used_gb) + L"/" +
                  FormatFixed1(g_state.ram_total_gb) + L" GB");
-  draw_gauge(16 + card_w + 10, card_w, L"CPU LOAD", g_state.cpu_percent,
-             L"C: " + FormatFixed1(g_state.c_free_gb) + L" GB Free");
+  draw_gauge(16 + card_w + 10, card_w, g_strings.cpu_load.c_str(),
+             g_state.cpu_percent,
+             g_strings.disk_prefix + FormatFixed1(g_state.c_free_gb) +
+                 g_strings.gb_free_suffix);
 
-  DrawStyledText(mem_dc, L"TOP RESOURCE-HEAVY APPS", 16, 134, w - 16, 152,
+  DrawStyledText(mem_dc, g_strings.top_apps.c_str(), 16, 134, w - 16, 152,
                  section_font, pal.text_secondary, DT_SINGLELINE);
 
   int row_y = 158;
@@ -974,7 +1004,7 @@ void PaintTrayPopup(HWND hwnd) {
   if (app_count == 0) {
     DrawRoundRectBox(mem_dc, 16, row_y, w - 16, row_y + 52, 8,
                      pal.surface_subtle, pal.border_subtle);
-    DrawStyledText(mem_dc, L"Loading live process telemetry...", 24, row_y,
+    DrawStyledText(mem_dc, g_strings.loading_telemetry.c_str(), 24, row_y,
                    w - 24, row_y + 52, ui_bold, pal.text_secondary,
                    DT_CENTER | DT_VCENTER | DT_SINGLELINE);
   } else {
@@ -993,7 +1023,7 @@ void PaintTrayPopup(HWND hwnd) {
 
       DrawRoundRectBox(mem_dc, w - 82, row_y + 9, w - 26, row_y + 37, 6,
                        pal.accent, pal.accent);
-      DrawStyledText(mem_dc, L"Kill", w - 82, row_y + 9, w - 26, row_y + 37,
+      DrawStyledText(mem_dc, g_strings.kill.c_str(), w - 82, row_y + 9, w - 26, row_y + 37,
                      ui_bold, pal.on_accent,
                      DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
@@ -1004,13 +1034,14 @@ void PaintTrayPopup(HWND hwnd) {
   DrawRoundRectBox(mem_dc, 16, h - 98, w - 16, h - 60, 8, pal.primary,
                    pal.primary);
   DrawStyledText(mem_dc,
-                 g_state.is_purging ? L"Purging RAM..." : L"Purge RAM Now", 16,
-                 h - 98, w - 16, h - 60, ui_bold, pal.on_primary,
+                 g_state.is_purging ? g_strings.purging_ram.c_str()
+                                    : g_strings.purge_ram.c_str(),
+                 16, h - 98, w - 16, h - 60, ui_bold, pal.on_primary,
                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
   DrawRoundRectBox(mem_dc, 16, h - 52, w - 16, h - 16, 8, pal.surface,
                    pal.border_subtle);
-  DrawStyledText(mem_dc, L"Open Full Dashboard", 16, h - 52, w - 16, h - 16,
+  DrawStyledText(mem_dc, g_strings.open_dashboard.c_str(), 16, h - 52, w - 16, h - 16,
                  ui_bold, pal.text_primary,
                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
@@ -1095,6 +1126,30 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
 // Command Mailbox Window (Lock-Free PostMessage WM_APP + Window Text Buffers)
 // ---------------------------------------------------------------------------
 
+// One line per string, in the order the Dart side sends them.
+void ApplyStringsPayload(const std::wstring& payload) {
+  if (payload.empty()) return;
+  const auto lines = SplitWide(payload, L'\n');
+  auto take = [&](size_t index, std::wstring& target) {
+    if (index < lines.size() && !lines[index].empty()) target = lines[index];
+  };
+  take(0, g_strings.quick_control_title);
+  take(1, g_strings.live);
+  take(2, g_strings.ram_load);
+  take(3, g_strings.cpu_load);
+  take(4, g_strings.disk_prefix);
+  take(5, g_strings.gb_free_suffix);
+  take(6, g_strings.top_apps);
+  take(7, g_strings.loading_telemetry);
+  take(8, g_strings.kill);
+  take(9, g_strings.purging_ram);
+  take(10, g_strings.purge_ram);
+  take(11, g_strings.open_dashboard);
+  if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+    ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
+  }
+}
+
 void ParseTelemetryPayload(const std::wstring& payload) {
   const auto lines = SplitWide(payload, L'\n');
   if (lines.empty()) return;
@@ -1138,6 +1193,12 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
         ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
       }
+      return 0;
+    }
+
+    case kMsgSetStrings: {
+      const std::wstring payload = ReadWindowTextWide(g_strings_hwnd);
+      ApplyStringsPayload(payload);
       return 0;
     }
 
@@ -1266,6 +1327,10 @@ void InitializeNativeSurfaces(HINSTANCE instance) {
   g_toast_hwnd = ::CreateWindowExW(
       0, L"STATIC", kToastBufferTitle, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
       instance, nullptr);
+
+  g_strings_hwnd = ::CreateWindowExW(
+      0, L"STATIC", kStringsBufferTitle, WS_POPUP, 0, 0, 0, 0, nullptr,
+      nullptr, instance, nullptr);
 
   // 2. Always-on-Top Floating Screen Widget (Opaque crisp WS_POPUP)
   WNDCLASSEXW ov_wc = {};

@@ -187,8 +187,7 @@ class SysPulseMainApp extends StatefulWidget {
   State<SysPulseMainApp> createState() => _SysPulseMainAppState();
 }
 
-class _SysPulseMainAppState extends State<SysPulseMainApp>
-    with WindowListener {
+class _SysPulseMainAppState extends State<SysPulseMainApp> with WindowListener {
   @override
   void initState() {
     super.initState();

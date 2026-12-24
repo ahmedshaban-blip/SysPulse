@@ -25,6 +25,8 @@ const Set<String> allowedNativeLiterals = <String>{
   'software\\syspulse',
   'Software\\SysPulse',
   'SYSPULSE_OVERLAY',
+  // Units that follow a number.
+  ' MB', ' GB', 'MB', 'GB',
   // Font families, not copy.
   'Segoe UI',
   'Segoe UI Symbol',

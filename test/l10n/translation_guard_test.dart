@@ -140,7 +140,16 @@ void main() {
       if (!entity.path.endsWith('.cpp') && !entity.path.endsWith('.h')) {
         continue;
       }
-      final String content = entity.readAsStringSync();
+      // A block the file marks as the English fallback the native surfaces use
+      // before Dart pushes the chosen language is not the UI.
+      final StringBuffer kept = StringBuffer();
+      bool inDefaults = false;
+      for (final String line in entity.readAsStringSync().split('\n')) {
+        if (line.contains('l10n:defaults-begin')) inDefaults = true;
+        if (!inDefaults) kept.writeln(line);
+        if (line.contains('l10n:defaults-end')) inDefaults = false;
+      }
+      final String content = kept.toString();
       final RegExp literal = RegExp(r'''(?:L)?"((?:[^"\\]|\\.)*)"''');
       for (final RegExpMatch match in literal.allMatches(content)) {
         final String value = match.group(1) ?? '';

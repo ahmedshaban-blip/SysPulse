@@ -17,6 +17,7 @@ class NativeWindowsSurfacesBridge {
   static const String _mailboxTitle = 'QuvloxSysPulseMailbox';
   static const String _telemetryBufTitle = 'QuvloxSysPulseTelemetryBuf';
   static const String _toastBufTitle = 'QuvloxSysPulseToastBuf';
+  static const String _stringsBufTitle = 'QuvloxSysPulseStringsBuf';
 
   static const int _wmApp = 0x8000;
   static const int _msgUpdateTelemetry = _wmApp + 1;
@@ -29,11 +30,13 @@ class NativeWindowsSurfacesBridge {
   static const int _msgHideMain = _wmApp + 8;
   static const int _msgClearMailbox = _wmApp + 9;
   static const int _msgSetWidgetMetric = _wmApp + 10;
+  static const int _msgSetStrings = _wmApp + 11;
 
   Timer? _actionPollTimer;
   int _cachedMailboxHwnd = 0;
   int _cachedTelemetryHwnd = 0;
   int _cachedToastHwnd = 0;
+  int _cachedStringsHwnd = 0;
 
   void Function()? onPurgeRam;
   void Function()? onOpenDashboard;
@@ -68,6 +71,14 @@ class NativeWindowsSurfacesBridge {
     return _cachedTelemetryHwnd;
   }
 
+  int _stringsHwnd() {
+    if (_cachedStringsHwnd != 0 && IsWindow(_cachedStringsHwnd) != 0) {
+      return _cachedStringsHwnd;
+    }
+    _cachedStringsHwnd = _findWindow('STATIC', _stringsBufTitle);
+    return _cachedStringsHwnd;
+  }
+
   int _toastHwnd() {
     if (_cachedToastHwnd != 0 && IsWindow(_cachedToastHwnd) != 0) {
       return _cachedToastHwnd;
@@ -81,6 +92,17 @@ class NativeWindowsSurfacesBridge {
     final hwnd = _mailboxHwnd();
     if (hwnd == 0) return;
     PostMessage(hwnd, msg, 0, 0);
+  }
+
+  /// The words the native tray popup and floating widget draw, one per line,
+  /// in the order `main.cpp` reads them. Called at startup and whenever the
+  /// language changes.
+  void pushNativeStrings(List<String> values) {
+    if (!Platform.isWindows) return;
+    final int hwnd = _stringsHwnd();
+    if (hwnd == 0) return;
+    _writeBufferText(hwnd, values.join('\n'));
+    _post(_msgSetStrings);
   }
 
   /// 0 CPU, 1 memory, 2 both. The overlay redraws on the next paint.

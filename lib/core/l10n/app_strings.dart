@@ -47,7 +47,6 @@ class AppStrings {
     required this.lastPurge,
     required this.purgeHint,
     required this.purgeRamNow,
-    required this.purgingRam,
     required this.adminElevatedCard,
     required this.standardUserCard,
     required this.adminCardNote,
@@ -62,6 +61,18 @@ class AppStrings {
     required this.toastStandby,
     required this.watchdogActiveBadge,
     required this.watchdogPausedBadge,
+    required this.quickControlTitle,
+    required this.live,
+    required this.ramLoad,
+    required this.cpuLoad,
+    required this.diskPrefix,
+    required this.gbFreeSuffix,
+    required this.topApps,
+    required this.loadingTelemetry,
+    required this.kill,
+    required this.purgingRam,
+    required this.purgeRamNowButton,
+    required this.openDashboard,
     required this.elevateUac,
   });
 
@@ -125,6 +136,17 @@ class AppStrings {
   final String toastStandby;
   final String watchdogActiveBadge;
   final String watchdogPausedBadge;
+  final String quickControlTitle;
+  final String live;
+  final String ramLoad;
+  final String cpuLoad;
+  final String diskPrefix;
+  final String gbFreeSuffix;
+  final String topApps;
+  final String loadingTelemetry;
+  final String kill;
+  final String purgeRamNowButton;
+  final String openDashboard;
   final String elevateUac;
 
   static AppStrings of(AppLanguage language) {
