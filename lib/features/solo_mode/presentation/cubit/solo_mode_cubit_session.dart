@@ -1,0 +1,141 @@
+part of 'solo_mode_cubit.dart';
+
+/// Starting, restoring and keeping a session honest. Split from the selection
+/// half so each file stays readable in one sitting.
+extension SoloModeCubitSession on SoloModeCubit {
+  /// Starts a session. In close mode nothing goes until [confirmed], and the
+  /// first call only publishes the plan so the user can read it.
+  Future<void> start({bool confirmed = false}) async {
+    if (state.isBusy) return;
+    emitState(state.copyWith(isBusy: true, clearStatus: true));
+    final List<SoloProcess> running = await controller.runningProcesses();
+    final SoloSession session = state.session.copyWith(isActive: true);
+
+    if (session.mode == SoloMode.close && !confirmed) {
+      final Map<String, List<int>> plan = planner.closePlan(running, session);
+      if (isClosed) return;
+      emitState(
+        state.copyWith(
+          isBusy: false,
+          groups: groupsFrom(running, session),
+          session: session.copyWith(closePlan: plan),
+          statusMessage: confirmLine(plan),
+        ),
+      );
+      return;
+    }
+
+    final List<SoloSkip> skipped = protectedSkips(running, session);
+    final Set<String> frozen = <String>{...session.frozen};
+    final Set<String> closed = <String>{...session.closed};
+
+    if (session.mode == SoloMode.freeze) {
+      for (final SoloProcess target in planner.targets(running, session)) {
+        final String name = target.executableName;
+        if (frozen.contains(name)) continue;
+        final bool ok = await controller.freeze(name);
+        if (ok) {
+          frozen.add(name);
+        } else {
+          skipped.add(
+            SoloSkip(executableName: name, reason: SoloSkipReason.freezeFailed),
+          );
+        }
+      }
+    } else {
+      final Map<String, List<int>> plan = planner.closePlan(running, session);
+      for (final MapEntry<String, List<int>> entry in plan.entries) {
+        bool anyClosed = false;
+        for (final int pid in entry.value) {
+          final bool ok = await controller.close(pid);
+          if (ok) {
+            anyClosed = true;
+          } else {
+            skipped.add(
+              SoloSkip(
+                executableName: entry.key,
+                reason: SoloSkipReason.closeFailed,
+              ),
+            );
+          }
+        }
+        if (anyClosed) closed.add(entry.key);
+      }
+    }
+
+    if (isClosed) return;
+    final SoloSession next = session.copyWith(
+      frozen: frozen,
+      closed: closed,
+      skipped: skipped,
+      startedAt: DateTime.now(),
+    );
+    emitState(
+      state.copyWith(
+        isBusy: false,
+        session: next,
+        groups: groupsFrom(running, next),
+        statusMessage: startLine(next, skipped),
+      ),
+    );
+  }
+
+  /// One control puts everything back.
+  Future<void> restoreAll() async {
+    final Set<String> frozen = <String>{...state.session.frozen};
+    for (final String name in frozen) {
+      await controller.unfreeze(name);
+    }
+    if (isClosed) return;
+    final int restored = frozen.length;
+    final SoloSession next = state.session.copyWith(
+      isActive: false,
+      frozen: <String>{},
+      closePlan: const <String, List<int>>{},
+      clearStartedAt: true,
+    );
+    emitState(
+      state.copyWith(
+        session: next,
+        statusMessage: 'Restored $restored '
+            '${restored == 1 ? 'app' : 'apps'} that Solo Mode had frozen.',
+      ),
+    );
+    await refresh();
+  }
+
+  /// Keeps the session honest while it runs: a child of a kept app is kept, a
+  /// newly appeared app is not.
+  Future<void> enforce() async {
+    final SoloSession session = state.session;
+    if (!session.isActive) return;
+    final List<SoloProcess> running = await controller.runningProcesses();
+
+    if (session.mode == SoloMode.close) {
+      for (final MapEntry<String, List<int>> entry
+          in planner.closePlan(running, session).entries) {
+        for (final int pid in entry.value) {
+          await controller.close(pid);
+        }
+      }
+    } else {
+      final Set<String> frozen = <String>{...session.frozen};
+      for (final SoloProcess target in planner.targets(running, session)) {
+        if (frozen.contains(target.executableName)) continue;
+        if (await controller.freeze(target.executableName)) {
+          frozen.add(target.executableName);
+        }
+      }
+      if (isClosed) return;
+      emitState(
+        state.copyWith(
+          session: session.copyWith(frozen: frozen),
+          groups: groupsFrom(running, session),
+        ),
+      );
+      return;
+    }
+    if (isClosed) return;
+    emitState(state.copyWith(groups: groupsFrom(running, session)));
+  }
+}

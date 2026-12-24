@@ -8,6 +8,7 @@ const AppStrings arabicAppStrings = AppStrings(
   ramOptimizer: 'محسّن الذاكرة والمعالج',
   diskCleaner: 'تنظيف القرص C',
   focusMode: 'وضع التركيز والألعاب',
+  soloMode: 'الوضع الفردي',
   appBlocker: 'حجب وتجميد التطبيقات',
   portMonitor: 'إدارة المنافذ والشبكة',
   appsManager: 'إدارة التطبيقات',

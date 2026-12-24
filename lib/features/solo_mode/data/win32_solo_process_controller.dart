@@ -1,0 +1,84 @@
+import '../../../core/windows/win32_process_control_service.dart';
+import '../../../core/windows/win32_process_service.dart';
+import '../domain/entities/solo_process.dart';
+import '../domain/repositories/solo_process_controller.dart';
+
+/// Solo Mode on the real machine: the existing snapshot for the process list,
+/// and the existing suspend/resume engine for freezing. No second engine.
+class Win32SoloProcessController implements SoloProcessController {
+  Win32SoloProcessController({
+    required Win32ProcessService processService,
+    required Win32ProcessControlService controlService,
+  })  : _processes = processService,
+        _control = controlService;
+
+  final Win32ProcessService _processes;
+  final Win32ProcessControlService _control;
+
+  @override
+  Future<List<SoloProcess>> runningProcesses() async {
+    final List<RawProcessEntry> raw = await _processes.captureRawProcesses();
+    return <SoloProcess>[
+      for (final RawProcessEntry entry in raw)
+        SoloProcess(
+          pid: entry.pid,
+          executableName: entry.executableName,
+          parentPid: entry.parentPid,
+        ),
+    ];
+  }
+
+  @override
+  Future<bool> freeze(String executableName) async {
+    final List<int> pids = await _pidsOf(executableName);
+    if (pids.isEmpty) return false;
+    final ProcessControlResult result = _control.setSuspended(
+      executableName: executableName,
+      pids: pids,
+      suspend: true,
+    );
+    return result.affectedPids > 0;
+  }
+
+  @override
+  Future<bool> unfreeze(String executableName) async {
+    final List<int> pids = await _pidsOf(executableName);
+    if (pids.isEmpty) return false;
+    final ProcessControlResult result = _control.setSuspended(
+      executableName: executableName,
+      pids: pids,
+      suspend: false,
+    );
+    return result.affectedPids > 0;
+  }
+
+  @override
+  Future<bool> close(int pid) async {
+    final List<RawProcessEntry> raw = await _processes.captureRawProcesses();
+    for (final RawProcessEntry entry in raw) {
+      if (entry.pid != pid) continue;
+      final ProcessControlResult result = _control.setSuspended(
+        executableName: entry.executableName,
+        pids: <int>[pid],
+        suspend: false,
+      );
+      // Resuming first leaves nothing suspended behind if the kill is refused.
+      if (result.affectedPids == 0) return false;
+      await _processes.killProcessTree(
+        executableName: entry.executableName,
+        pids: <int>[pid],
+      );
+      return true;
+    }
+    return false;
+  }
+
+  Future<List<int>> _pidsOf(String executableName) async {
+    final List<RawProcessEntry> raw = await _processes.captureRawProcesses();
+    return <int>[
+      for (final RawProcessEntry entry in raw)
+        if (entry.executableName.toLowerCase() == executableName.toLowerCase())
+          entry.pid,
+    ];
+  }
+}

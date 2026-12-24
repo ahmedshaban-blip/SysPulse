@@ -1,0 +1,41 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme/quvlox_tokens.dart';
+import '../../domain/entities/solo_group.dart';
+
+/// One app on the page: its name, how many processes, and whether it is kept.
+class SoloGroupRow extends StatelessWidget {
+  const SoloGroupRow({super.key, required this.group, required this.onTap});
+
+  final SoloGroup group;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final QuvloxTokens tokens = context.quvlox;
+    return Opacity(
+      opacity: group.isProtected ? 0.55 : 1,
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        onTap: group.isProtected ? null : onTap,
+        leading: Icon(
+          group.isKept ? Icons.check_box : Icons.check_box_outline_blank,
+          size: 18,
+          color: group.isKept ? tokens.primary : tokens.textSecondary,
+        ),
+        title: Text(
+          group.executableName,
+          style: TextStyle(fontSize: 13, color: tokens.textPrimary),
+        ),
+        subtitle: Text(
+          group.isProtected
+              ? 'Protected: never frozen or closed'
+              : '${group.pids.length} '
+                  '${group.pids.length == 1 ? 'process' : 'processes'}',
+          style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
+        ),
+      ),
+    );
+  }
+}

@@ -15,6 +15,7 @@ class AppStrings {
     required this.ramOptimizer,
     required this.diskCleaner,
     required this.focusMode,
+    required this.soloMode,
     required this.appBlocker,
     required this.portMonitor,
     required this.appsManager,
@@ -43,6 +44,7 @@ class AppStrings {
   final String ramOptimizer;
   final String diskCleaner;
   final String focusMode;
+  final String soloMode;
   final String appBlocker;
   final String portMonitor;
   final String appsManager;

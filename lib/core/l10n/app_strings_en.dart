@@ -8,6 +8,7 @@ const AppStrings englishAppStrings = AppStrings(
   ramOptimizer: 'RAM & CPU Optimizer',
   diskCleaner: 'C: Drive & Hunter',
   focusMode: 'Focus & Game Mode',
+  soloMode: 'Solo Mode',
   appBlocker: 'App Blocker & Freeze',
   portMonitor: 'Port & Net Killer',
   appsManager: 'Apps Manager',

@@ -319,6 +319,17 @@ class Win32ProcessService {
     );
   }
 
+  /// Every running process with its parent, for callers that need the tree
+  /// rather than the grouped view. Same isolate, same snapshot.
+  Future<List<RawProcessEntry>> captureRawProcesses() async {
+    if (!Platform.isWindows) return const <RawProcessEntry>[];
+    final Set<int> visiblePids = _collectVisibleWindowPids();
+    final _IsolateRawPayload payload = await Isolate.run(
+      () => _captureRawInIsolate(visiblePids),
+    );
+    return payload.processes;
+  }
+
   /// Terminates an entire application process tree cleanly using Win32
   /// `TerminateProcess` and `taskkill /F /T`.
   Future<void> killProcessTree({
