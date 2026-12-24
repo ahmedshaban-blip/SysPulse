@@ -79,8 +79,9 @@ class Win32RamService {
     if (!Platform.isWindows) return null;
     if (_emptyWorkingSetFn != null) return _emptyWorkingSetFn;
     final psapi = DynamicLibrary.open('psapi.dll');
-    _emptyWorkingSetFn = psapi.lookupFunction<_EmptyWorkingSetNative,
-        _EmptyWorkingSetDart>('EmptyWorkingSet');
+    _emptyWorkingSetFn =
+        psapi.lookupFunction<_EmptyWorkingSetNative, _EmptyWorkingSetDart>(
+            'EmptyWorkingSet');
     return _emptyWorkingSetFn;
   }
 
@@ -158,7 +159,8 @@ class Win32RamService {
       }
 
       for (final pid in app.pids) {
-        if (ProtectedSystemWhitelist.isProtected(app.executableName, pid: pid)) {
+        if (ProtectedSystemWhitelist.isProtected(app.executableName,
+            pid: pid)) {
           continue;
         }
         final handle = OpenProcess(

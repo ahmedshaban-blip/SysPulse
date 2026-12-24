@@ -37,7 +37,9 @@ class SidebarAdminCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    isAdmin ? 'Admin Elevated' : 'Standard User',
+                    isAdmin
+                        ? context.appStrings.adminElevatedCard
+                        : context.appStrings.standardUserCard,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -49,8 +51,8 @@ class SidebarAdminCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 isAdmin
-                    ? 'Service control, system removal and IFEO lock are unlocked.'
-                    : 'Elevate via UAC for service control and system changes.',
+                    ? context.appStrings.adminCardNote
+                    : context.appStrings.standardCardNote,
                 style: TextStyle(fontSize: 11, color: tokens.textSecondary),
               ),
               if (!isAdmin) ...<Widget>[

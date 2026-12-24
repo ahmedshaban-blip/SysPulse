@@ -26,8 +26,10 @@ class ShutdownCoordinator {
 
   /// A window close request. The caller hides the window on [CloseOutcome.hidToTray].
   Future<CloseOutcome> handleWindowClose({required bool windowVisible}) {
-    if (_shuttingDown) return Future<CloseOutcome>.value(CloseOutcome.shuttingDown);
-    if (windowVisible) return Future<CloseOutcome>.value(CloseOutcome.hidToTray);
+    if (_shuttingDown)
+      return Future<CloseOutcome>.value(CloseOutcome.shuttingDown);
+    if (windowVisible)
+      return Future<CloseOutcome>.value(CloseOutcome.hidToTray);
     return requestExit();
   }
 

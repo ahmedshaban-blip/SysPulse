@@ -104,15 +104,21 @@ class Win32LargeFileHunterService {
 
     final candidateFolderRoots = <MapEntry<String, String>>[
       if (userProfile.isNotEmpty) ...<MapEntry<String, String>>[
-        MapEntry<String, String>('Gradle Cache', p.join(userProfile, '.gradle', 'caches')),
+        MapEntry<String, String>(
+            'Gradle Cache', p.join(userProfile, '.gradle', 'caches')),
         MapEntry<String, String>('Downloads', p.join(userProfile, 'Downloads')),
-        MapEntry<String, String>('Android AVDs', p.join(userProfile, '.android', 'avd')),
+        MapEntry<String, String>(
+            'Android AVDs', p.join(userProfile, '.android', 'avd')),
       ],
       if (localAppData.isNotEmpty) ...<MapEntry<String, String>>[
-        MapEntry<String, String>('Crash Dumps', p.join(localAppData, 'CrashDumps')),
-        MapEntry<String, String>('Dart Pub Cache', p.join(localAppData, 'Pub', 'Cache')),
-        MapEntry<String, String>('npm Cache', p.join(localAppData, 'npm-cache')),
-        MapEntry<String, String>('pip Cache', p.join(localAppData, 'pip', 'Cache')),
+        MapEntry<String, String>(
+            'Crash Dumps', p.join(localAppData, 'CrashDumps')),
+        MapEntry<String, String>(
+            'Dart Pub Cache', p.join(localAppData, 'Pub', 'Cache')),
+        MapEntry<String, String>(
+            'npm Cache', p.join(localAppData, 'npm-cache')),
+        MapEntry<String, String>(
+            'pip Cache', p.join(localAppData, 'pip', 'Cache')),
         MapEntry<String, String>('NuGet Cache', p.join(localAppData, 'NuGet')),
         MapEntry<String, String>('User Temp', p.join(localAppData, 'Temp')),
       ],

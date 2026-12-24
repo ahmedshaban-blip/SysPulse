@@ -109,8 +109,16 @@ class HeroSystemHealthCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               optState.lastPurgeResult != null
-                                  ? 'Last RAM Purge reclaimed ${optState.lastPurgeResult!.freedMb.toStringAsFixed(1)} MB across ${optState.lastPurgeResult!.trimmedProcessCount} working sets.'
-                                  : 'Real-time Win32 kernel telemetry active. Trim standby working sets or freeze background bloat.',
+                                  ? fillTemplate(
+                                      context.appStrings.lastPurge,
+                                      <String, String>{
+                                          'mb': optState
+                                              .lastPurgeResult!.freedMb
+                                              .toStringAsFixed(1),
+                                          'n':
+                                              '${optState.lastPurgeResult!.trimmedProcessCount}',
+                                        })
+                                  : context.appStrings.purgeHint,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: tokens.onPrimary.withValues(alpha: 0.9),
@@ -149,8 +157,8 @@ class HeroSystemHealthCard extends StatelessWidget {
                                 size: 17),
                         label: Text(
                           optState.isPurging
-                              ? 'Purging RAM...'
-                              : 'Purge RAM Now',
+                              ? context.appStrings.purgingRam
+                              : context.appStrings.purgeRamNow,
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,

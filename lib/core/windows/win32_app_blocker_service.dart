@@ -51,8 +51,8 @@ class BlockedAppRule extends Equatable {
       executableName: json['executableName'] as String,
       ifeoLocked: json['ifeoLocked'] as bool? ?? false,
       blockedCount: json['blockedCount'] as int? ?? 0,
-      addedAt: DateTime.tryParse(json['addedAt'] as String? ?? '') ??
-          DateTime.now(),
+      addedAt:
+          DateTime.tryParse(json['addedAt'] as String? ?? '') ?? DateTime.now(),
     );
   }
 
@@ -130,10 +130,10 @@ class Win32AppBlockerService {
   final List<BlockedAttemptLog> _logs = <BlockedAttemptLog>[];
   void Function()? _onWatchdogEvent;
 
-  List<BlockedAttemptLog> get logs => List<BlockedAttemptLog>.unmodifiable(_logs);
+  List<BlockedAttemptLog> get logs =>
+      List<BlockedAttemptLog>.unmodifiable(_logs);
 
-  bool get isWatchdogEnabled =>
-      _prefs.getBool(_watchdogEnabledKey) ?? true;
+  bool get isWatchdogEnabled => _prefs.getBool(_watchdogEnabledKey) ?? true;
 
   List<BlockedAppRule> loadRules() {
     final raw = _prefs.getString(_rulesKey);
@@ -430,9 +430,8 @@ class Win32AppBlockerService {
       return result.exitCode == 0;
     }
 
-    final root = item.sourceType == 'HKLM Run'
-        ? HKEY_LOCAL_MACHINE
-        : HKEY_CURRENT_USER;
+    final root =
+        item.sourceType == 'HKLM Run' ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
     final fromPath = enable ? _disabledRunKeyPath : _runKeyPath;
     final toPath = enable ? _runKeyPath : _disabledRunKeyPath;
 

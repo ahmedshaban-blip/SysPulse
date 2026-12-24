@@ -61,7 +61,8 @@ Get-AppxPackage | Select-Object Name, PackageFullName, PublisherDisplayName,
       final packages = <AppxPackageEntry>[];
       for (final dynamic item in items) {
         if (item is! Map<String, dynamic>) continue;
-        final String fullName = (item['PackageFullName'] as String? ?? '').trim();
+        final String fullName =
+            (item['PackageFullName'] as String? ?? '').trim();
         if (fullName.isEmpty) continue;
         packages.add(
           AppxPackageEntry(

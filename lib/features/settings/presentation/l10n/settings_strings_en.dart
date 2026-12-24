@@ -99,4 +99,6 @@ const SettingsStrings englishStrings = SettingsStrings(
   logExported: "Log exported to {path}",
   elevatedNote:
       "SysPulse is running as Administrator, so process control and cleaning are fully available.",
+  standardNote:
+      'SysPulse is running as a standard user. Windows will ask before anything that needs Administrator.',
 );

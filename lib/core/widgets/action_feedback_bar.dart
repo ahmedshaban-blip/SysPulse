@@ -32,7 +32,8 @@ class ActionFeedbackBar extends StatelessWidget {
         color: isError ? tokens.errorSubtle : tokens.successSubtle,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: (isError ? tokens.error : tokens.success).withValues(alpha: 0.3),
+          color:
+              (isError ? tokens.error : tokens.success).withValues(alpha: 0.3),
         ),
       ),
       child: Row(
@@ -56,7 +57,8 @@ class ActionFeedbackBar extends StatelessWidget {
           ),
           InkWell(
             onTap: onDismiss,
-            child: Icon(Icons.close_rounded, size: 14, color: tokens.textSecondary),
+            child: Icon(Icons.close_rounded,
+                size: 14, color: tokens.textSecondary),
           ),
         ],
       ),

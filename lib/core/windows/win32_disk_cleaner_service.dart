@@ -626,10 +626,12 @@ class Win32DiskCleanerService {
     final tokens = <String>{};
 
     final advapi32 = DynamicLibrary.open('advapi32.dll');
-    final regEnumKeyEx = advapi32.lookupFunction<_RegEnumKeyExWNative,
-        _RegEnumKeyExWDart>('RegEnumKeyExW');
-    final regQueryValueEx = advapi32.lookupFunction<_RegQueryValueExWNative,
-        _RegQueryValueExWDart>('RegQueryValueExW');
+    final regEnumKeyEx =
+        advapi32.lookupFunction<_RegEnumKeyExWNative, _RegEnumKeyExWDart>(
+            'RegEnumKeyExW');
+    final regQueryValueEx =
+        advapi32.lookupFunction<_RegQueryValueExWNative, _RegQueryValueExWDart>(
+            'RegQueryValueExW');
 
     final uninstallPaths = <MapEntry<int, String>>[
       const MapEntry<int, String>(

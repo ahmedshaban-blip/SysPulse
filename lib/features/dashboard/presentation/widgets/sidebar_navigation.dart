@@ -70,7 +70,7 @@ class SidebarNavigation extends StatelessWidget {
                   return SidebarNavTile(
                     icon: Icons.bolt_rounded,
                     label: strings.focusMode,
-                    badgeText: focusState.isActive ? 'ON' : null,
+                    badgeText: focusState.isActive ? strings.onBadge : null,
                     isSelected:
                         state.activeTab == overlay.DashboardTab.focusMode,
                     onTap: () => select(overlay.DashboardTab.focusMode),
@@ -84,7 +84,8 @@ class SidebarNavigation extends StatelessWidget {
                   return SidebarNavTile(
                     icon: Icons.do_not_disturb_on_outlined,
                     label: strings.soloMode,
-                    badgeText: soloState.session.isActive ? 'ON' : null,
+                    badgeText:
+                        soloState.session.isActive ? strings.onBadge : null,
                     isSelected:
                         state.activeTab == overlay.DashboardTab.soloMode,
                     onTap: () => select(overlay.DashboardTab.soloMode),

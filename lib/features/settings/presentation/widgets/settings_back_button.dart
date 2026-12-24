@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 
 /// The way back to the dashboard. It pops the settings route; it never touches
@@ -13,7 +14,7 @@ class SettingsBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
     return Tooltip(
-      message: 'Back to the dashboard',
+      message: context.appStrings.backToDashboardTooltip,
       child: Material(
         color: tokens.surfaceElevated,
         borderRadius: BorderRadius.circular(8),

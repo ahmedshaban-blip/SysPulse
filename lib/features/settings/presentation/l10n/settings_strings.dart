@@ -100,6 +100,7 @@ class SettingsStrings {
     required this.exportLogFailed,
     required this.logExported,
     required this.elevatedNote,
+    required this.standardNote,
   });
 
   final String title;
@@ -194,6 +195,7 @@ class SettingsStrings {
   final String exportLogFailed;
   final String logExported;
   final String elevatedNote;
+  final String standardNote;
 
   static SettingsStrings of(AppLanguage language) {
     switch (language) {

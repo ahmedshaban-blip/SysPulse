@@ -62,9 +62,15 @@ class UninstallKeyReader {
 
   List<UninstallEntry> readAll() {
     final entries = <UninstallEntry>[];
-    entries.addAll(_read(hive: HKEY_LOCAL_MACHINE, hiveName: 'HKLM', view64: true));
-    entries.addAll(_read(hive: HKEY_LOCAL_MACHINE, hiveName: 'HKLM', view64: false));
-    entries.addAll(_read(hive: HKEY_CURRENT_USER, hiveName: 'HKCU', view64: true, isPerUser: true));
+    entries.addAll(
+        _read(hive: HKEY_LOCAL_MACHINE, hiveName: 'HKLM', view64: true));
+    entries.addAll(
+        _read(hive: HKEY_LOCAL_MACHINE, hiveName: 'HKLM', view64: false));
+    entries.addAll(_read(
+        hive: HKEY_CURRENT_USER,
+        hiveName: 'HKCU',
+        view64: true,
+        isPerUser: true));
     return entries;
   }
 
@@ -75,7 +81,8 @@ class UninstallKeyReader {
     bool isPerUser = false,
   }) {
     final entries = <UninstallEntry>[];
-    for (final String subKey in _registry.subKeyNames(hive, _uninstallPath, view64: view64)) {
+    for (final String subKey
+        in _registry.subKeyNames(hive, _uninstallPath, view64: view64)) {
       final Map<String, Object> values =
           _registry.values(hive, '$_uninstallPath\\$subKey', view64: view64);
       final String name = _string(values['DisplayName']).trim();

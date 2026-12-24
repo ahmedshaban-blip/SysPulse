@@ -42,6 +42,20 @@ class AppStrings {
     required this.hideToTrayWatchdog,
     required this.systemHealthIndex,
     required this.groupedAppsSummary,
+    required this.watchdogActive,
+    required this.watchdogPaused,
+    required this.lastPurge,
+    required this.purgeHint,
+    required this.purgeRamNow,
+    required this.purgingRam,
+    required this.adminElevatedCard,
+    required this.standardUserCard,
+    required this.adminCardNote,
+    required this.standardCardNote,
+    required this.onBadge,
+    required this.backToDashboardTooltip,
+    required this.diskFreeValue,
+    required this.driveLetter,
     required this.elevateUac,
   });
 
@@ -85,6 +99,20 @@ class AppStrings {
 
   /// `{apps}` and `{background}`.
   final String groupedAppsSummary;
+  final String watchdogActive;
+  final String watchdogPaused;
+  final String lastPurge;
+  final String purgeHint;
+  final String purgeRamNow;
+  final String purgingRam;
+  final String adminElevatedCard;
+  final String standardUserCard;
+  final String adminCardNote;
+  final String standardCardNote;
+  final String onBadge;
+  final String backToDashboardTooltip;
+  final String diskFreeValue;
+  final String driveLetter;
   final String elevateUac;
 
   static AppStrings of(AppLanguage language) {

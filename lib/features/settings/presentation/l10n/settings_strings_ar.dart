@@ -98,4 +98,6 @@ const SettingsStrings arabicStrings = SettingsStrings(
   logExported: "تم تصدير السجل إلى {path}",
   elevatedNote:
       "يعمل SysPulse كمدير نظام، فالتحكم في العمليات والتنظيف متاحان بالكامل.",
+  standardNote:
+      'يعمل SysPulse كمستخدم عادي. سيسأل ويندوز قبل أي شيء يحتاج صلاحية مدير النظام.',
 );

@@ -67,7 +67,8 @@ class OverlayCubit extends Cubit<OverlayState> {
   Future<void> toggleThemeMode() async {
     final nextDark = state.themeMode != ThemeMode.dark;
     await _prefs.setBool('syspulse_dark_mode', nextDark);
-    emit(state.copyWith(themeMode: nextDark ? ThemeMode.dark : ThemeMode.light));
+    emit(
+        state.copyWith(themeMode: nextDark ? ThemeMode.dark : ThemeMode.light));
     _bridge.updateTelemetry(
       isDarkMode: nextDark,
       telemetry: _ipcService.latestTelemetry,

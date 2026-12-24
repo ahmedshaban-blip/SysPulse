@@ -83,8 +83,9 @@ class Win32ProcessControlService {
     if (_setPriorityClassFn != null) return;
 
     final kernel32 = DynamicLibrary.open('kernel32.dll');
-    _setPriorityClassFn = kernel32.lookupFunction<_SetPriorityClassNative,
-        _SetPriorityClassDart>('SetPriorityClass');
+    _setPriorityClassFn =
+        kernel32.lookupFunction<_SetPriorityClassNative, _SetPriorityClassDart>(
+            'SetPriorityClass');
 
     try {
       _setProcessInfoFn = kernel32.lookupFunction<_SetProcessInformationNative,

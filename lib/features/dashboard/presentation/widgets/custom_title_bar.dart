@@ -198,7 +198,7 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
                 _HeaderMetricPill(
                   label: fillTemplate(
                       context.appStrings.diskFree, <String, String>{
-                    'letter': 'C',
+                    'letter': context.appStrings.driveLetter,
                   }),
                   value:
                       '${cleanState.driveStats.freeGb.toStringAsFixed(1)} GB',

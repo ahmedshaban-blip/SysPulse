@@ -32,8 +32,8 @@ typedef _ChangeServiceConfigWDart = int Function(
 
 final DynamicLibrary _advapi32 = DynamicLibrary.open('advapi32.dll');
 
-final _ChangeServiceConfigWDart _changeServiceConfig =
-    _advapi32.lookupFunction<_ChangeServiceConfigWNative, _ChangeServiceConfigWDart>(
+final _ChangeServiceConfigWDart _changeServiceConfig = _advapi32
+    .lookupFunction<_ChangeServiceConfigWNative, _ChangeServiceConfigWDart>(
   'ChangeServiceConfigW',
 );
 
@@ -43,7 +43,8 @@ final _ChangeServiceConfigWDart _changeServiceConfig =
 /// ChangeServiceConfig, and the latter is the only way to move a service
 /// between Automatic, Manual and Disabled. Everything else is left untouched by
 /// passing SERVICE_NO_CHANGE.
-int changeServiceConfigStartType(int serviceHandle, int startType, int noChange) {
+int changeServiceConfigStartType(
+    int serviceHandle, int startType, int noChange) {
   return _changeServiceConfig(
     serviceHandle,
     noChange,

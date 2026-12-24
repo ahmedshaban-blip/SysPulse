@@ -35,7 +35,8 @@ class RawServiceConfig {
 RawServiceConfig readServiceConfig(int serviceHandle) {
   final Pointer<Uint32> needed = calloc<Uint32>();
   try {
-    final Pointer<QUERY_SERVICE_CONFIG> config = _queryConfig(serviceHandle, needed);
+    final Pointer<QUERY_SERVICE_CONFIG> config =
+        _queryConfig(serviceHandle, needed);
     if (config == nullptr) return RawServiceConfig.unreadable;
     try {
       return RawServiceConfig(
@@ -53,11 +54,13 @@ RawServiceConfig readServiceConfig(int serviceHandle) {
   }
 }
 
-Pointer<QUERY_SERVICE_CONFIG> _queryConfig(int serviceHandle, Pointer<Uint32> needed) {
+Pointer<QUERY_SERVICE_CONFIG> _queryConfig(
+    int serviceHandle, Pointer<Uint32> needed) {
   var size = 8 * 1024;
   Pointer<Uint8> buffer = calloc<Uint8>(size);
   for (var attempt = 0; attempt < 3; attempt++) {
-    final int ok = QueryServiceConfig(serviceHandle, buffer.cast<QUERY_SERVICE_CONFIG>(), size, needed);
+    final int ok = QueryServiceConfig(
+        serviceHandle, buffer.cast<QUERY_SERVICE_CONFIG>(), size, needed);
     if (ok != 0) return buffer.cast<QUERY_SERVICE_CONFIG>();
     if (GetLastError() != ScmConstants.errorInsufficientBuffer) break;
     size = needed.value + 1024;
@@ -70,7 +73,8 @@ Pointer<QUERY_SERVICE_CONFIG> _queryConfig(int serviceHandle, Pointer<Uint32> ne
 
 bool _readDelayedAutoStart(int serviceHandle) {
   final Pointer<Uint32> needed = calloc<Uint32>();
-  final Pointer<Uint8> buffer = calloc<Uint8>(sizeOf<SERVICE_DELAYED_AUTO_START_INFO>());
+  final Pointer<Uint8> buffer =
+      calloc<Uint8>(sizeOf<SERVICE_DELAYED_AUTO_START_INFO>());
   try {
     final int ok = QueryServiceConfig2(
       serviceHandle,
@@ -80,7 +84,11 @@ bool _readDelayedAutoStart(int serviceHandle) {
       needed,
     );
     if (ok == 0) return false;
-    return buffer.cast<SERVICE_DELAYED_AUTO_START_INFO>().ref.fDelayedAutostart != 0;
+    return buffer
+            .cast<SERVICE_DELAYED_AUTO_START_INFO>()
+            .ref
+            .fDelayedAutostart !=
+        0;
   } finally {
     calloc.free(buffer);
     calloc.free(needed);

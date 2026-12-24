@@ -80,7 +80,8 @@ class RegistryValues {
               ERROR_SUCCESS) {
             continue;
           }
-          final Pointer<Uint8> data = calloc<Uint8>((size.value == 0 ? 2 : size.value) + 2);
+          final Pointer<Uint8> data =
+              calloc<Uint8>((size.value == 0 ? 2 : size.value) + 2);
           try {
             if (_queryValue(key, namePointer, nullptr, type, data, size) !=
                 ERROR_SUCCESS) {
@@ -114,8 +115,8 @@ class RegistryValues {
     try {
       for (var index = 0; index < 512; index++) {
         length.value = 512;
-        final int result =
-            _enumValue(key, index, buffer, length, nullptr, nullptr, nullptr, nullptr);
+        final int result = _enumValue(
+            key, index, buffer, length, nullptr, nullptr, nullptr, nullptr);
         if (result != ERROR_SUCCESS) break;
         names.add(buffer.toDartString());
       }

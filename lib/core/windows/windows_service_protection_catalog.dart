@@ -42,7 +42,8 @@ class WindowsServiceProtectionCatalog {
     // Security stack.
     'bfe': 'Base filtering engine. The firewall cannot run without it.',
     'mpssvc': 'Windows Defender Firewall.',
-    'windefend': 'Microsoft Defender antivirus. Tamper protection blocks changes.',
+    'windefend':
+        'Microsoft Defender antivirus. Tamper protection blocks changes.',
     'wdfilter': 'Defender file-system filter driver.',
     'securityhealthservice': 'Windows security health agent.',
     'wscsvc': 'Security center reporting.',
@@ -72,6 +73,5 @@ class WindowsServiceProtectionCatalog {
   static String? reasonFor(String serviceName) =>
       protectedServices[serviceName.trim().toLowerCase()];
 
-  static bool isProtected(String serviceName) =>
-      reasonFor(serviceName) != null;
+  static bool isProtected(String serviceName) => reasonFor(serviceName) != null;
 }

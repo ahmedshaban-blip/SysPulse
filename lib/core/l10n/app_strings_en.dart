@@ -37,4 +37,19 @@ const AppStrings englishAppStrings = AppStrings(
   groupedAppsSummary:
       '{apps} Grouped Apps • {background} Background / Tray Processes',
   elevateUac: 'Elevate (UAC)',
+  watchdogActive: "WATCHDOG ACTIVE ({n} FROZEN)",
+  watchdogPaused: "WATCHDOG PAUSED",
+  lastPurge: "Last RAM Purge reclaimed {mb} MB across {n} working sets.",
+  purgeHint:
+      "Real-time Win32 kernel telemetry active. Trim standby working sets or freeze background bloat.",
+  purgeRamNow: "Purge RAM Now",
+  purgingRam: "Purging RAM...",
+  adminElevatedCard: "Admin Elevated",
+  standardUserCard: "Standard User",
+  adminCardNote: "Service control, system removal and IFEO lock are unlocked.",
+  standardCardNote: "Elevate via UAC for service control and system changes.",
+  onBadge: "ON",
+  backToDashboardTooltip: "Back to the dashboard",
+  diskFreeValue: "{gb} GB",
+  driveLetter: "C",
 );

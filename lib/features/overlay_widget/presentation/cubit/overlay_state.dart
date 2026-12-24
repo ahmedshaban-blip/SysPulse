@@ -43,9 +43,8 @@ class OverlayState extends Equatable {
       floatingWidgetWindowId: clearFloatingWidget
           ? null
           : (floatingWidgetWindowId ?? this.floatingWidgetWindowId),
-      trayPopupWindowId: clearTrayPopup
-          ? null
-          : (trayPopupWindowId ?? this.trayPopupWindowId),
+      trayPopupWindowId:
+          clearTrayPopup ? null : (trayPopupWindowId ?? this.trayPopupWindowId),
     );
   }
 

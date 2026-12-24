@@ -54,11 +54,7 @@ class SettingsAdvancedSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          elevated
-              ? 'SysPulse is running as Administrator, so process control and '
-                  'cleaning are fully available.'
-              : 'SysPulse is running as a standard user. Windows will ask before '
-                  'anything that needs Administrator.',
+          elevated ? strings.elevatedNote : strings.standardNote,
           style: TextStyle(
             fontSize: 12,
             height: 1.45,

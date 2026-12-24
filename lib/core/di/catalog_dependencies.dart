@@ -39,8 +39,10 @@ void registerCatalogDependencies(GetIt sl) {
     () => UninstallKeyReader(registry: sl<RegistryKeyReader>()),
   );
   sl.registerLazySingleton<AppxPackageReader>(() => const AppxPackageReader());
-  sl.registerLazySingleton<Win32AppUninstaller>(() => const Win32AppUninstaller());
-  sl.registerLazySingleton<AppLeftoversService>(() => const AppLeftoversService());
+  sl.registerLazySingleton<Win32AppUninstaller>(
+      () => const Win32AppUninstaller());
+  sl.registerLazySingleton<AppLeftoversService>(
+      () => const AppLeftoversService());
   sl.registerLazySingleton<RestorePointService>(() => RestorePointService());
   sl.registerLazySingleton<InstalledAppsRepository>(
     () => Win32InstalledAppsRepository(

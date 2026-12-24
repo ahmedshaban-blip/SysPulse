@@ -73,7 +73,8 @@ class ScmServiceApi {
           nullptr,
         );
         if (ok != 0) break;
-        if (GetLastError() != ScmConstants.errorMoreData) return const <RawServiceRecord>[];
+        if (GetLastError() != ScmConstants.errorMoreData)
+          return const <RawServiceRecord>[];
         bufferSize = needed.value + 16 * 1024;
         calloc.free(buffer);
         buffer = calloc<Uint8>(bufferSize);
@@ -105,7 +106,8 @@ class ScmServiceApi {
       ScmConstants.serviceQueryConfig | ScmConstants.serviceQueryStatus,
     );
     if (service == 0) {
-      service = OpenService(manager, namePointer, ScmConstants.serviceQueryStatus);
+      service =
+          OpenService(manager, namePointer, ScmConstants.serviceQueryStatus);
     }
     calloc.free(namePointer);
     if (service == 0) return null;

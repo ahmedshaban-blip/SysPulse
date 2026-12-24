@@ -35,7 +35,8 @@ class TrayService with TrayListener {
     final exeDir = File(Platform.resolvedExecutable).parent.path;
     final candidates = <String>[
       p.join(exeDir, 'syspulse_quvlox.ico'),
-      p.join(exeDir, 'data', 'flutter_assets', 'assets', 'icons', 'app_icon.ico'),
+      p.join(
+          exeDir, 'data', 'flutter_assets', 'assets', 'icons', 'app_icon.ico'),
       p.join('assets', 'icons', 'app_icon.ico'),
       p.join('windows', 'runner', 'resources', 'app_icon.ico'),
     ];

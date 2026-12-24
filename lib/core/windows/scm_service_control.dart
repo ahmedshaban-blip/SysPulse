@@ -13,22 +13,26 @@ import 'scm_constants.dart';
 class ScmServiceControl {
   ScmServiceControl();
 
-  int start(String serviceName) => _withService(serviceName, ScmConstants.serviceStart, (int handle) {
+  int start(String serviceName) =>
+      _withService(serviceName, ScmConstants.serviceStart, (int handle) {
         final int ok = StartService(handle, 0, nullptr);
         return ok != 0 ? 0 : GetLastError();
       });
 
-  int stop(String serviceName) => _withService(serviceName, ScmConstants.serviceStop, (int handle) {
+  int stop(String serviceName) =>
+      _withService(serviceName, ScmConstants.serviceStop, (int handle) {
         final Pointer<SERVICE_STATUS> status = calloc<SERVICE_STATUS>();
         try {
-          final int ok = ControlService(handle, ScmConstants.controlStop, status);
+          final int ok =
+              ControlService(handle, ScmConstants.controlStop, status);
           return ok != 0 ? 0 : GetLastError();
         } finally {
           calloc.free(status);
         }
       });
 
-  int changeStartType(String serviceName, int startType, {required bool delayed}) =>
+  int changeStartType(String serviceName, int startType,
+          {required bool delayed}) =>
       _withService(serviceName, ScmConstants.serviceChangeConfig, (int handle) {
         final int ok = changeServiceConfigStartType(
           handle,
@@ -48,7 +52,8 @@ class ScmServiceControl {
     final bool alreadyStopped = stopCode == ScmConstants.errorServiceNotActive;
     if (stopCode != 0 && !alreadyStopped) return stopCode;
     if (!alreadyStopped) {
-      final bool stopped = await _awaitState(serviceName, ScmConstants.stateStopped);
+      final bool stopped =
+          await _awaitState(serviceName, ScmConstants.stateStopped);
       if (!stopped) return ScmConstants.errorServiceCannotAcceptCtrl;
     }
     return start(serviceName);
@@ -71,7 +76,8 @@ class ScmServiceControl {
   int _interrogate(int handle) {
     final Pointer<SERVICE_STATUS> status = calloc<SERVICE_STATUS>();
     try {
-      final int ok = ControlService(handle, ScmConstants.controlInterrogate, status);
+      final int ok =
+          ControlService(handle, ScmConstants.controlInterrogate, status);
       if (ok == 0) return -1;
       return status.ref.dwCurrentState;
     } finally {
@@ -95,7 +101,8 @@ class ScmServiceControl {
     }
   }
 
-  int _withService(String serviceName, int access, int Function(int handle) action) {
+  int _withService(
+      String serviceName, int access, int Function(int handle) action) {
     if (!Platform.isWindows) return ScmConstants.errorServiceDoesNotExist;
     final int manager = OpenSCManager(
       nullptr,

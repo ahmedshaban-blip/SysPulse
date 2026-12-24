@@ -17,7 +17,8 @@ import '../../features/auto_updater/presentation/cubit/update_cubit.dart';
 Future<void> registerUpdaterDependencies(GetIt sl) async {
   final String runningVersion = await _runningVersion();
 
-  sl.registerLazySingleton<ReleaseHttpClient>(() => const IoReleaseHttpClient());
+  sl.registerLazySingleton<ReleaseHttpClient>(
+      () => const IoReleaseHttpClient());
   sl.registerLazySingleton<ReleaseRepository>(
     () => GithubReleaseRepository(client: sl<ReleaseHttpClient>()),
   );
