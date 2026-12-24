@@ -59,7 +59,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
-Name: "autostart"; Description: "Start SysPulse with Windows (floating widget on screen, dashboard closed)"; GroupDescription: "System Integration:"; Flags: unchecked
+Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"; Flags: unchecked
 
 [Files]
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

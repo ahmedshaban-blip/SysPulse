@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/app/launch_policy.dart';
 import 'core/app/shutdown_coordinator.dart';
 import 'core/app/syspulse_material_app.dart';
 import 'core/di/injection_container.dart';
@@ -11,6 +12,7 @@ import 'core/ipc/multi_window_ipc_service.dart';
 import 'core/windows/running_instance_quit.dart';
 import 'core/app/widget_metric_sync.dart';
 import 'core/windows/overlay_surface_port.dart';
+import 'core/windows/native_windows_surfaces_bridge.dart';
 import 'core/windows/single_instance_mutex.dart';
 import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
@@ -50,6 +52,27 @@ Future<void> main(List<String> args) async {
 
   await configureDependencies();
 
+  final SettingsCubit settingsCubit = sl<SettingsCubit>();
+  await settingsCubit.load();
+
+  final bool startHidden = shouldStartMinimized(
+    launchedFromStartup: launchedFromStartup,
+    startMinimizedSetting: settingsCubit.state.general.startMinimized,
+  );
+
+  // A second copy hands over to the running one unless the user turned that
+  // setting off, in which case it opens as its own window.
+  if (decideSecondLaunch(
+        alreadyRunning: instanceMutex.alreadyExisted,
+        singleInstanceEnabled: settingsCubit.state.general.singleInstance,
+      ) ==
+      SecondLaunchDecision.handOffToRunningInstance) {
+    if (Platform.isWindows) {
+      NativeWindowsSurfacesBridge().restoreMainWindowNative();
+    }
+    exit(0);
+  }
+
   if (Platform.isWindows) {
     await windowManager.ensureInitialized();
     const windowOptions = WindowOptions(
@@ -61,9 +84,9 @@ Future<void> main(List<String> args) async {
     );
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
       await windowManager.setPreventClose(true);
-      if (launchedFromStartup) {
-        // Started by the Windows startup entry: the widget is the window, and
-        // the dashboard stays closed until it is asked for.
+      if (startHidden) {
+        // Started by the Windows startup entry with "start minimized" on: the
+        // widget is the window, and the dashboard stays closed until asked for.
         await windowManager.hide();
       } else {
         await windowManager.show();
@@ -86,11 +109,9 @@ Future<void> main(List<String> args) async {
   final focusModeCubit = sl<FocusModeCubit>();
   final appsManagerCubit = sl<AppsManagerCubit>();
   final updateCubit = sl<UpdateCubit>();
-  final settingsCubit = sl<SettingsCubit>();
-  await settingsCubit.load();
   final servicesManagerCubit = sl<ServicesManagerCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
-  if (launchedFromStartup) {
+  if (startHidden) {
     // The whole service runs here, with the dashboard never shown.
     await overlayCubit.showFloatingWidget();
   }
