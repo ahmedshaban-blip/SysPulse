@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 import '../../domain/entities/windows_service.dart';
 import '../cubit/service_action_kind.dart';
 
@@ -15,30 +17,32 @@ class ServiceOverflowMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     return PopupMenuButton<String>(
-      tooltip: 'More actions',
-      icon: Icon(Icons.more_horiz_rounded, size: 15, color: tokens.textSecondary),
+      tooltip: strings.moreActions,
+      icon:
+          Icon(Icons.more_horiz_rounded, size: 15, color: tokens.textSecondary),
       padding: EdgeInsets.zero,
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         if (onAction != null) ...<PopupMenuEntry<String>>[
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'start',
-            child: Text('Start', style: TextStyle(fontSize: 12)),
+            child: Text(strings.start, style: const TextStyle(fontSize: 12)),
           ),
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'stop',
-            child: Text('Stop', style: TextStyle(fontSize: 12)),
+            child: Text(strings.stop, style: const TextStyle(fontSize: 12)),
           ),
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'restart',
-            child: Text('Restart', style: TextStyle(fontSize: 12)),
+            child: Text(strings.restart, style: const TextStyle(fontSize: 12)),
           ),
           const PopupMenuDivider(),
         ],
-        const PopupMenuItem<String>(
+        PopupMenuItem<String>(
           value: 'copy',
-          child: Text('Copy service name', style: TextStyle(fontSize: 12)),
+          child: Text(strings.copyName, style: const TextStyle(fontSize: 12)),
         ),
       ],
       onSelected: (String value) {

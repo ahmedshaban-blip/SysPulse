@@ -4,17 +4,27 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/service_action_result.dart';
 import '../../domain/entities/windows_service.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/repositories/services_repository.dart';
+import '../l10n/service_strings.dart';
+import '../l10n/service_strings_en.dart';
 import 'service_action_kind.dart';
 import 'service_action_messages.dart';
 import 'services_manager_state.dart';
 
 class ServicesManagerCubit extends Cubit<ServicesManagerState> {
-  ServicesManagerCubit({required ServicesRepository repository})
-      : _repository = repository,
+  ServicesManagerCubit({
+    required ServicesRepository repository,
+    this.strings = englishServiceStrings,
+  })  : _repository = repository,
         super(ServicesManagerState(isElevated: repository.isElevated()));
 
   final ServicesRepository _repository;
+
+  /// The words its messages are built from; the view sets the language.
+  ServiceStrings strings;
+
+  void setStrings(ServiceStrings next) => strings = next;
 
   /// Reads the list from the SCM. [silent] keeps the table on screen while a
   /// post-action refresh runs.
@@ -45,7 +55,9 @@ class ServicesManagerCubit extends Cubit<ServicesManagerState> {
       emit(
         state.copyWith(
           isLoading: false,
-          loadError: 'Could not read the service list. $error',
+          loadError: fillTemplate(strings.readFailed, <String, String>{
+            'error': '$error',
+          }),
         ),
       );
     }
@@ -71,7 +83,8 @@ class ServicesManagerCubit extends Cubit<ServicesManagerState> {
   }) async {
     if (state.isActing) return;
     if (!_isAllowed(service)) {
-      emit(state.copyWith(errorMessage: ServiceActionMessages.refusal(service)));
+      emit(state.copyWith(
+          errorMessage: ServiceActionMessages.refusal(service, strings)));
       return;
     }
     emit(
@@ -97,7 +110,7 @@ class ServicesManagerCubit extends Cubit<ServicesManagerState> {
         state.copyWith(
           isActing: false,
           clearBusy: true,
-          errorMessage: ServiceActionMessages.failure(result, service),
+          errorMessage: ServiceActionMessages.failure(result, service, strings),
         ),
       );
       return;
@@ -109,8 +122,12 @@ class ServicesManagerCubit extends Cubit<ServicesManagerState> {
       state.copyWith(
         isActing: false,
         clearBusy: true,
-        statusMessage:
-            ServiceActionMessages.success(kind, service, startupLabel: label),
+        statusMessage: ServiceActionMessages.success(
+          kind,
+          service,
+          strings,
+          startupLabel: label,
+        ),
       ),
     );
     await load(silent: true);
@@ -122,9 +139,7 @@ class ServicesManagerCubit extends Cubit<ServicesManagerState> {
     emit(
       state.copyWith(
         isElevated: _repository.isElevated(),
-        errorMessage: accepted
-            ? null
-            : 'UAC elevation was cancelled, so service changes stay locked.',
+        errorMessage: accepted ? null : strings.elevationCancelled,
         clearMessages: accepted,
       ),
     );

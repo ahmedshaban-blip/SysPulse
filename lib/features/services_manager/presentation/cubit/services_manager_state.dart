@@ -1,20 +1,31 @@
 import 'package:equatable/equatable.dart';
 
 import '../../domain/entities/windows_service.dart';
+import '../l10n/service_strings_en.dart';
 
 /// Which slice of the list the toolbar is showing.
 enum ServicesFilter { all, running, automatic, thirdParty }
 
 /// One titled block of rows. Protected services are kept in their own block so
 /// they are never buried inside the normal list.
-class ServiceSection extends Equatable {
-  const ServiceSection({required this.title, required this.services});
+/// Which half of the table a group belongs to. The words live in the strings
+/// table, not in the state, so a language change re-labels the group.
+enum ServiceSectionKind { standard, protected }
 
-  final String title;
+class ServiceSection extends Equatable {
+  const ServiceSection({required this.kind, required this.services});
+
+  final ServiceSectionKind kind;
   final List<WindowsService> services;
 
+  /// The English label, kept as a stable key for the state tests; the view
+  /// reads the live language from the strings table instead.
+  String get title => kind == ServiceSectionKind.protected
+      ? englishServiceStrings.sectionProtected
+      : englishServiceStrings.sectionServices;
+
   @override
-  List<Object?> get props => <Object?>[title, services];
+  List<Object?> get props => <Object?>[kind, services];
 }
 
 class ServicesManagerState extends Equatable {
@@ -86,12 +97,15 @@ class ServicesManagerState extends Equatable {
 
   List<ServiceSection> get sections {
     final List<WindowsService> visible = visibleServices;
-    final standard = visible.where((WindowsService s) => !s.isProtected).toList();
-    final protected = visible.where((WindowsService s) => s.isProtected).toList();
+    final standard =
+        visible.where((WindowsService s) => !s.isProtected).toList();
+    final protected =
+        visible.where((WindowsService s) => s.isProtected).toList();
     return <ServiceSection>[
-      if (standard.isNotEmpty) ServiceSection(title: 'SERVICES', services: standard),
+      if (standard.isNotEmpty)
+        ServiceSection(kind: ServiceSectionKind.standard, services: standard),
       if (protected.isNotEmpty)
-        ServiceSection(title: 'PROTECTED BY WINDOWS', services: protected),
+        ServiceSection(kind: ServiceSectionKind.protected, services: protected),
     ];
   }
 

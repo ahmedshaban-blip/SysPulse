@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 
 /// One line of context above the table: what is unlocked, and the Advanced mode
 /// switch that decides whether protected services can be touched at all.
@@ -21,8 +23,10 @@ class ServicesNoticeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
-    final Color background = isElevated ? tokens.infoSubtle : tokens.warningSubtle;
+    final Color background =
+        isElevated ? tokens.infoSubtle : tokens.warningSubtle;
     final Color foreground = isElevated ? tokens.info : tokens.warning;
 
     return Container(
@@ -36,27 +40,26 @@ class ServicesNoticeBanner extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Icon(
-            isElevated ? Icons.shield_outlined : Icons.admin_panel_settings_outlined,
+            isElevated
+                ? Icons.shield_outlined
+                : Icons.admin_panel_settings_outlined,
             size: 14,
             color: foreground,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isElevated
-                  ? 'Elevated: start, stop, restart and startup type are live. '
-                      'Protected Windows services stay locked until Advanced mode is on.'
-                  : 'Standard user: Windows will refuse most service changes. '
-                      'Elevate SysPulse to control services.',
+              isElevated ? strings.elevatedBanner : strings.standardBanner,
               style: TextStyle(fontSize: 11.5, color: foreground),
             ),
           ),
           const SizedBox(width: 8),
           if (!isElevated)
-            _PillButton(label: 'Elevate now', color: foreground, onTap: onElevate)
+            _PillButton(
+                label: strings.elevateNow, color: foreground, onTap: onElevate)
           else
             _PillButton(
-              label: isAdvancedMode ? 'Advanced mode: on' : 'Advanced mode: off',
+              label: isAdvancedMode ? strings.advancedOn : strings.advancedOff,
               color: foreground,
               filled: isAdvancedMode,
               onTap: onToggleAdvancedMode,

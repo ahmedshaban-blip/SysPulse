@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/service_strings.dart';
 import '../cubit/services_manager_state.dart';
 
 /// Title block and the elevation state for the whole screen.
@@ -19,6 +22,7 @@ class ServicesHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final bool elevated = state.isElevated;
 
@@ -30,7 +34,7 @@ class ServicesHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'SYSTEM CATALOG · SERVICES',
+                strings.breadcrumb,
                 style: AppTheme.mono(
                   context,
                   fontSize: 9.5,
@@ -39,20 +43,23 @@ class ServicesHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              Text('Services Manager', style: AppTheme.display(context, fontSize: 16)),
+              Text(strings.title,
+                  style: AppTheme.display(context, fontSize: 16)),
               const SizedBox(height: 3),
               Text(
-                '${state.services.length} services · ${state.runningCount} running · '
-                '${state.automaticCount} automatic · ${state.protectedCount} protected',
+                fillTemplate(strings.summary, <String, String>{
+                  'total': '${state.services.length}',
+                  'running': '${state.runningCount}',
+                  'automatic': '${state.automaticCount}',
+                  'protected': '${state.protectedCount}',
+                }),
                 style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
               ),
             ],
           ),
         ),
         Tooltip(
-          message: elevated
-              ? 'SysPulse is running with an elevated token.'
-              : 'Windows blocks service changes without elevation.',
+          message: elevated ? strings.elevatedHint : strings.standardHint,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
@@ -71,7 +78,7 @@ class ServicesHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  elevated ? 'ADMIN ELEVATED' : 'STANDARD USER',
+                  elevated ? strings.adminElevated : strings.standardUser,
                   style: AppTheme.mono(
                     context,
                     fontSize: 9.5,
@@ -90,14 +97,15 @@ class ServicesHeader extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onElevate,
               icon: const Icon(Icons.lock_open_rounded, size: 14),
-              label: const Text('Elevate (UAC)', style: TextStyle(fontSize: 11.5)),
+              label: Text(strings.elevateUac,
+                  style: const TextStyle(fontSize: 11.5)),
             ),
           ),
         OutlinedButton.icon(
           onPressed: state.isLoading ? null : onRefresh,
           icon: const Icon(Icons.refresh_rounded, size: 14),
           label: Text(
-            state.isLoading ? 'Loading…' : 'Refresh',
+            state.isLoading ? strings.loading : strings.refresh,
             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
           ),
         ),

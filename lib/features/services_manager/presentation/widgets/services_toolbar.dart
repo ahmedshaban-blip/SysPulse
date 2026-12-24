@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 import '../cubit/services_manager_state.dart';
 import '../../../../core/widgets/count_filter_chip.dart';
 
@@ -37,6 +39,7 @@ class _ServicesToolbarState extends State<ServicesToolbar> {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final ServicesManagerState state = widget.state;
 
@@ -51,7 +54,7 @@ class _ServicesToolbarState extends State<ServicesToolbar> {
             onChanged: widget.onQueryChanged,
             style: const TextStyle(fontSize: 12.5),
             decoration: InputDecoration(
-              hintText: 'Search service, display name or logon',
+              hintText: strings.searchHint,
               prefixIcon: const Icon(Icons.search_rounded, size: 17),
               suffixIcon: state.searchQuery.isEmpty
                   ? Padding(
@@ -59,7 +62,7 @@ class _ServicesToolbarState extends State<ServicesToolbar> {
                       child: Center(
                         widthFactor: 1,
                         child: Text(
-                          'Ctrl K',
+                          strings.shortcutHint,
                           style: AppTheme.mono(
                             context,
                             fontSize: 9,
@@ -80,28 +83,28 @@ class _ServicesToolbarState extends State<ServicesToolbar> {
         ),
         const SizedBox(width: 10),
         CountFilterChip(
-          label: 'All',
+          label: strings.filterAll,
           count: state.services.length,
           selected: state.filter == ServicesFilter.all,
           onTap: () => widget.onFilterChanged(ServicesFilter.all),
         ),
         const SizedBox(width: 6),
         CountFilterChip(
-          label: 'Running',
+          label: strings.filterRunning,
           count: state.runningCount,
           selected: state.filter == ServicesFilter.running,
           onTap: () => widget.onFilterChanged(ServicesFilter.running),
         ),
         const SizedBox(width: 6),
         CountFilterChip(
-          label: 'Automatic',
+          label: strings.filterAutomatic,
           count: state.automaticCount,
           selected: state.filter == ServicesFilter.automatic,
           onTap: () => widget.onFilterChanged(ServicesFilter.automatic),
         ),
         const SizedBox(width: 6),
         CountFilterChip(
-          label: 'Third-party',
+          label: strings.filterThirdParty,
           count: state.thirdPartyCount,
           selected: state.filter == ServicesFilter.thirdParty,
           onTap: () => widget.onFilterChanged(ServicesFilter.thirdParty),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 import '../../domain/entities/windows_service.dart';
 import '../cubit/service_action_kind.dart';
 import 'service_row_actions.dart';
@@ -28,6 +30,7 @@ class ServiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
 
     return Container(
@@ -60,7 +63,7 @@ class ServiceRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   service.isProtected
-                      ? '${service.name} · protected'
+                      ? '${service.name} · ${strings.locked.toLowerCase()}'
                       : service.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

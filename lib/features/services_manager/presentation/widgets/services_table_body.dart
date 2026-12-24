@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/service_strings.dart';
 import '../../domain/entities/windows_service.dart';
 import '../cubit/service_action_kind.dart';
 import '../cubit/services_manager_state.dart';
@@ -26,6 +28,7 @@ class ServicesTableBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final List<ServiceSection> sections = state.sections;
 
     if (sections.isEmpty) {
@@ -34,8 +37,8 @@ class ServicesTableBody extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             state.services.isEmpty
-                ? 'No services reported. Refresh, or check that SysPulse can reach the service control manager.'
-                : 'No service matches this search or filter.',
+                ? strings.emptyNoServices
+                : strings.emptyFilter,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: tokens.textSecondary),
           ),
@@ -45,10 +48,12 @@ class ServicesTableBody extends StatelessWidget {
 
     final children = <Widget>[];
     for (final ServiceSection section in sections) {
-      final bool isProtected = section.title == 'PROTECTED BY WINDOWS';
+      final bool isProtected = section.kind == ServiceSectionKind.protected;
       children.add(
         ServicesGroupHeader(
-          title: section.title,
+          title: section.kind == ServiceSectionKind.protected
+              ? strings.sectionProtected
+              : strings.sectionServices,
           count: section.services.length,
           isProtectedGroup: isProtected,
         ),

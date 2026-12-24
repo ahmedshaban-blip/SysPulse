@@ -38,13 +38,15 @@ class ServiceStatusPill extends StatelessWidget {
             SizedBox(
               width: 8,
               height: 8,
-              child: CircularProgressIndicator(strokeWidth: 1.4, color: foreground),
+              child: CircularProgressIndicator(
+                  strokeWidth: 1.4, color: foreground),
             )
           else
             Container(
               width: 5,
               height: 5,
-              decoration: BoxDecoration(color: foreground, shape: BoxShape.circle),
+              decoration:
+                  BoxDecoration(color: foreground, shape: BoxShape.circle),
             ),
           const SizedBox(width: 5),
           Text(

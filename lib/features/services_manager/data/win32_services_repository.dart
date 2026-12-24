@@ -112,7 +112,8 @@ ServiceActionResult mapWin32Result(int code) {
     ScmConstants.errorAccessDenied => ServiceActionOutcome.accessDenied,
     ScmConstants.errorServiceDoesNotExist => ServiceActionOutcome.notFound,
     ScmConstants.errorServiceDisabled => ServiceActionOutcome.disabled,
-    ScmConstants.errorServiceAlreadyRunning => ServiceActionOutcome.alreadyRunning,
+    ScmConstants.errorServiceAlreadyRunning =>
+      ServiceActionOutcome.alreadyRunning,
     ScmConstants.errorServiceNotActive => ServiceActionOutcome.notActive,
     ScmConstants.errorDependentServicesRunning =>
       ServiceActionOutcome.dependenciesRunning,

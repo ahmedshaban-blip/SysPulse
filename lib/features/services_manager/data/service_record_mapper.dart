@@ -40,7 +40,7 @@ ServiceStartType _startType(int code) => switch (code) {
     };
 
 bool _isDriver(int serviceType) {
-  const int drivers = ScmConstants.serviceKernelDriver |
-      ScmConstants.serviceFileSystemDriver;
+  const int drivers =
+      ScmConstants.serviceKernelDriver | ScmConstants.serviceFileSystemDriver;
   return serviceType & drivers != 0;
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 import '../../domain/entities/windows_service.dart';
 import '../cubit/service_action_kind.dart';
 import 'service_action_button.dart';
@@ -24,6 +26,7 @@ class ServiceRowActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
 
     if (!canAct) {
@@ -31,8 +34,7 @@ class ServiceRowActions extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: <Widget>[
           Tooltip(
-            message: service.protectionReason ??
-                'SysPulse cannot control this service.',
+            message: service.protectionReason ?? strings.cannotControl,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
               decoration: BoxDecoration(
@@ -46,7 +48,7 @@ class ServiceRowActions extends StatelessWidget {
                       size: 11, color: tokens.textSecondary),
                   const SizedBox(width: 4),
                   Text(
-                    'Locked',
+                    strings.locked,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -73,19 +75,19 @@ class ServiceRowActions extends StatelessWidget {
           )
         else if (service.isRunning) ...<Widget>[
           ServiceActionButton(
-            label: 'Stop',
+            label: strings.stop,
             icon: Icons.stop_rounded,
             onTap: () => onAction(ServiceActionKind.stop),
           ),
           const SizedBox(width: 6),
           ServiceActionButton(
-            label: 'Restart',
+            label: strings.restart,
             icon: Icons.restart_alt_rounded,
             onTap: () => onAction(ServiceActionKind.restart),
           ),
         ] else
           ServiceActionButton(
-            label: 'Start',
+            label: strings.start,
             icon: Icons.play_arrow_rounded,
             filled: true,
             onTap: () => onAction(ServiceActionKind.start),

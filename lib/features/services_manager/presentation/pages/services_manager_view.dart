@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/service_strings.dart';
 import '../../domain/entities/windows_service.dart';
 import '../cubit/service_action_kind.dart';
 import '../cubit/service_action_messages.dart';
@@ -56,7 +58,7 @@ class _ServicesManagerViewState extends State<ServicesManagerView> {
       final bool confirmed = await showProtectedActionDialog(
         context,
         service: service,
-        actionLabel: ServiceActionMessages.label(kind),
+        actionLabel: ServiceActionMessages.label(kind, cubit.strings),
       );
       if (!confirmed) return;
     }
@@ -64,7 +66,8 @@ class _ServicesManagerViewState extends State<ServicesManagerView> {
         startType: choice?.type, delayed: choice?.delayed ?? false);
   }
 
-  Future<void> _toggleAdvancedMode(ServicesManagerCubit cubit, bool current) async {
+  Future<void> _toggleAdvancedMode(
+      ServicesManagerCubit cubit, bool current) async {
     if (current) return cubit.setAdvancedMode(false);
     if (await showAdvancedModeDialog(context)) cubit.setAdvancedMode(true);
   }
@@ -81,7 +84,10 @@ class _ServicesManagerViewState extends State<ServicesManagerView> {
       padding: const EdgeInsets.all(16),
       child: BlocBuilder<ServicesManagerCubit, ServicesManagerState>(
         builder: (BuildContext context, ServicesManagerState state) {
-          final ServicesManagerCubit cubit = context.read<ServicesManagerCubit>();
+          final ServicesManagerCubit cubit =
+              context.read<ServicesManagerCubit>();
+          // The messages the cubit composes follow the chosen language.
+          cubit.setStrings(ServiceStrings.of(languageOf(context)));
           return CallbackShortcuts(
             bindings: <ShortcutActivator, VoidCallback>{
               const SingleActivator(LogicalKeyboardKey.keyK, control: true):
@@ -106,8 +112,8 @@ class _ServicesManagerViewState extends State<ServicesManagerView> {
                 ServicesNoticeBanner(
                   isElevated: state.isElevated,
                   isAdvancedMode: state.isAdvancedMode,
-                  onToggleAdvancedMode: () =>
-                      unawaited(_toggleAdvancedMode(cubit, state.isAdvancedMode)),
+                  onToggleAdvancedMode: () => unawaited(
+                      _toggleAdvancedMode(cubit, state.isAdvancedMode)),
                   onElevate: () => unawaited(cubit.requestElevation()),
                 ),
                 const ServicesTableHeader(),
@@ -116,10 +122,12 @@ class _ServicesManagerViewState extends State<ServicesManagerView> {
                       ? const Center(child: CircularProgressIndicator())
                       : ServicesTableBody(
                           state: state,
-                          onAction: (WindowsService service, ServiceActionKind kind) =>
+                          onAction: (WindowsService service,
+                                  ServiceActionKind kind) =>
                               unawaited(_runAction(cubit, service, kind)),
-                          onStartupChoice: (WindowsService service, StartupChoice choice) =>
-                              unawaited(_runAction(
+                          onStartupChoice:
+                              (WindowsService service, StartupChoice choice) =>
+                                  unawaited(_runAction(
                             cubit,
                             service,
                             ServiceActionKind.startupType,

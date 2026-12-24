@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../l10n/service_strings.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../domain/entities/windows_service.dart';
 import '../cubit/service_action_kind.dart';
@@ -38,6 +40,7 @@ class ServiceStartupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final bool known = service.startType != ServiceStartType.unknown;
     final Color color = known
@@ -48,7 +51,7 @@ class ServiceStartupMenu extends StatelessWidget {
 
     return PopupMenuButton<StartupChoice>(
       enabled: enabled,
-      tooltip: 'Change startup type',
+      tooltip: strings.changeStartupType,
       onSelected: onSelected,
       itemBuilder: (BuildContext context) => <PopupMenuEntry<StartupChoice>>[
         for (final StartupChoice choice in choices)
@@ -71,14 +74,15 @@ class ServiceStartupMenu extends StatelessWidget {
         children: <Widget>[
           Flexible(
             child: Text(
-              known ? service.startupLabel : 'Elevation needed',
+              known ? service.startupLabel : strings.elevationNeeded,
               overflow: TextOverflow.ellipsis,
               style: AppTheme.mono(context, fontSize: 10.5, color: color),
             ),
           ),
           if (enabled) ...<Widget>[
             const SizedBox(width: 4),
-            Icon(Icons.expand_more_rounded, size: 13, color: tokens.textSecondary),
+            Icon(Icons.expand_more_rounded,
+                size: 13, color: tokens.textSecondary),
           ],
         ],
       ),

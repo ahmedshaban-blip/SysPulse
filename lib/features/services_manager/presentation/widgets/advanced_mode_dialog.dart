@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 
 /// Explains what Advanced mode unlocks before it is switched on. It never
 /// enables anything itself; it only answers yes or no.
@@ -9,12 +11,14 @@ Future<bool> showAdvancedModeDialog(BuildContext context) async {
   final bool? accepted = await showDialog<bool>(
     context: context,
     builder: (BuildContext dialogContext) {
+      final ServiceStrings strings =
+          ServiceStrings.of(languageOf(dialogContext));
       return AlertDialog(
         title: Row(
           children: <Widget>[
             Icon(Icons.warning_amber_rounded, color: tokens.warning, size: 20),
             const SizedBox(width: 8),
-            const Expanded(child: Text('Turn on Advanced mode?')),
+            Expanded(child: Text(strings.advancedTitle)),
           ],
         ),
         content: SizedBox(
@@ -24,17 +28,15 @@ Future<bool> showAdvancedModeDialog(BuildContext context) async {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Advanced mode unlocks stop, restart and startup-type changes for '
-                'the services Windows marks as protected: the RPC broker, the '
-                'Defender stack, the servicing chain.',
-                style: TextStyle(fontSize: 12.5, color: tokens.textPrimary, height: 1.45),
+                strings.advancedUnlocks,
+                style: TextStyle(
+                    fontSize: 12.5, color: tokens.textPrimary, height: 1.45),
               ),
               const SizedBox(height: 10),
               Text(
-                'Stopping one of them can freeze the desktop, drop the network, or '
-                'force a reboot. SysPulse still asks for confirmation on every '
-                'protected action, and turning Advanced mode off locks them again.',
-                style: TextStyle(fontSize: 12.5, color: tokens.textSecondary, height: 1.45),
+                strings.advancedWarning,
+                style: TextStyle(
+                    fontSize: 12.5, color: tokens.textSecondary, height: 1.45),
               ),
             ],
           ),
@@ -42,12 +44,12 @@ Future<bool> showAdvancedModeDialog(BuildContext context) async {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(backgroundColor: tokens.warning),
-            child: const Text('Turn on Advanced mode'),
+            child: Text(strings.turnOnAdvanced),
           ),
         ],
       );

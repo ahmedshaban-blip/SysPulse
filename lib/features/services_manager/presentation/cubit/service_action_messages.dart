@@ -1,5 +1,7 @@
 import '../../domain/entities/service_action_result.dart';
 import '../../domain/entities/windows_service.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/service_strings.dart';
 import 'service_action_kind.dart';
 
 /// All user-facing copy for a service action, in one place.
@@ -8,52 +10,66 @@ class ServiceActionMessages {
 
   static String success(
     ServiceActionKind kind,
-    WindowsService service, {
+    WindowsService service,
+    ServiceStrings strings, {
     String? startupLabel,
   }) {
-    return switch (kind) {
-      ServiceActionKind.start => 'Started "${service.displayName}".',
-      ServiceActionKind.stop => 'Stopped "${service.displayName}".',
-      ServiceActionKind.restart => 'Restarted "${service.displayName}".',
-      ServiceActionKind.startupType =>
-        'Set "${service.displayName}" to ${startupLabel ?? service.startupLabel}.',
+    final Map<String, String> values = <String, String>{
+      'name': service.displayName,
+      'startup': startupLabel ?? service.startupLabel,
     };
+    return fillTemplate(
+      switch (kind) {
+        ServiceActionKind.start => strings.started,
+        ServiceActionKind.stop => strings.stopped,
+        ServiceActionKind.restart => strings.restarted,
+        ServiceActionKind.startupType => strings.startupSet,
+      },
+      values,
+    );
   }
 
   /// Dialog title verb for one action.
-  static String label(ServiceActionKind kind) => switch (kind) {
-        ServiceActionKind.start => 'Start',
-        ServiceActionKind.stop => 'Stop',
-        ServiceActionKind.restart => 'Restart',
-        ServiceActionKind.startupType => 'Change startup type for',
+  static String label(ServiceActionKind kind, ServiceStrings strings) =>
+      switch (kind) {
+        ServiceActionKind.start => strings.start,
+        ServiceActionKind.stop => strings.stop,
+        ServiceActionKind.restart => strings.restart,
+        ServiceActionKind.startupType => strings.changeStartup,
       };
 
-  static String failure(ServiceActionResult result, WindowsService service) {
-    final String name = service.displayName;
-    return switch (result.outcome) {
-      ServiceActionOutcome.accessDenied =>
-        'Windows denied the change. Elevate SysPulse with UAC and try again.',
-      ServiceActionOutcome.disabled =>
-        '"$name" is disabled. Set its startup type to Manual or Automatic first.',
-      ServiceActionOutcome.dependenciesRunning =>
-        'Other services depend on "$name". Stop those first.',
-      ServiceActionOutcome.notActive => '"$name" is already stopped.',
-      ServiceActionOutcome.alreadyRunning => '"$name" is already running.',
-      ServiceActionOutcome.notFound => 'Windows could not find "$name".',
-      ServiceActionOutcome.cannotAcceptControl =>
-        '"$name" did not stop in time. Windows refused the control request.',
-      ServiceActionOutcome.unsupported => 'SysPulse cannot control "$name".',
-      ServiceActionOutcome.success => '',
-      ServiceActionOutcome.failed =>
-        'Windows refused the change (code ${result.win32Code}).',
+  static String failure(
+    ServiceActionResult result,
+    WindowsService service,
+    ServiceStrings strings,
+  ) {
+    final Map<String, String> values = <String, String>{
+      'name': service.displayName,
+      'code': '${result.win32Code}',
     };
+    return fillTemplate(
+      switch (result.outcome) {
+        ServiceActionOutcome.accessDenied => strings.failureAccessDenied,
+        ServiceActionOutcome.disabled => strings.failureDisabled,
+        ServiceActionOutcome.dependenciesRunning => strings.failureDependencies,
+        ServiceActionOutcome.notActive => strings.failureNotActive,
+        ServiceActionOutcome.alreadyRunning => strings.failureAlreadyRunning,
+        ServiceActionOutcome.notFound => strings.failureNotFound,
+        ServiceActionOutcome.cannotAcceptControl => strings.failureNoControl,
+        ServiceActionOutcome.unsupported => strings.failureNoControl,
+        ServiceActionOutcome.success => '',
+        ServiceActionOutcome.failed => strings.failureRefused,
+      },
+      values,
+    );
   }
 
-  static String refusal(WindowsService service) {
-    if (!service.canBeControlled) {
-      return '"${service.displayName}" is a driver. Drivers stay read-only in SysPulse.';
-    }
-    return '"${service.displayName}" is protected by Windows. '
-        'Turn on Advanced mode to change it.';
+  static String refusal(WindowsService service, ServiceStrings strings) {
+    return fillTemplate(
+      service.canBeControlled
+          ? strings.refusalProtected
+          : strings.refusalDriver,
+      <String, String>{'name': service.displayName},
+    );
   }
 }

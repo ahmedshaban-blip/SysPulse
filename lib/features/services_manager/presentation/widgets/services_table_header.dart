@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/service_strings.dart';
 import 'service_table_layout.dart';
 
 /// Column titles. Widths come from [ServiceTableLayout] so the header and the
@@ -11,6 +13,7 @@ class ServicesTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ServiceStrings strings = ServiceStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final TextStyle style = AppTheme.mono(
       context,
@@ -27,19 +30,28 @@ class ServicesTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(child: Text('SERVICE', style: style)),
+          Expanded(child: Text(strings.columnService, style: style)),
           const SizedBox(width: ServiceTableLayout.gap),
-          SizedBox(width: ServiceTableLayout.status, child: Text('STATUS', style: style)),
+          SizedBox(
+              width: ServiceTableLayout.status,
+              child: Text(strings.columnStatus, style: style)),
           const SizedBox(width: ServiceTableLayout.gap),
-          SizedBox(width: ServiceTableLayout.startup, child: Text('STARTUP', style: style)),
+          SizedBox(
+              width: ServiceTableLayout.startup,
+              child: Text(strings.columnStartup, style: style)),
           const SizedBox(width: ServiceTableLayout.gap),
-          SizedBox(width: ServiceTableLayout.logon, child: Text('LOGON AS', style: style)),
+          SizedBox(
+              width: ServiceTableLayout.logon,
+              child: Text(strings.columnLogon, style: style)),
           const SizedBox(width: ServiceTableLayout.gap),
-          SizedBox(width: ServiceTableLayout.pid, child: Text('PID', style: style)),
+          SizedBox(
+              width: ServiceTableLayout.pid,
+              child: Text(strings.columnPid, style: style)),
           const SizedBox(width: ServiceTableLayout.gap),
           SizedBox(
             width: ServiceTableLayout.actions,
-            child: Text('ACTIONS', style: style, textAlign: TextAlign.right),
+            child: Text(strings.columnActions,
+                style: style, textAlign: TextAlign.right),
           ),
         ],
       ),

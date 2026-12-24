@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/service_strings.dart';
 import '../../domain/entities/windows_service.dart';
 
 /// Per-action confirmation for a protected service. Advanced mode only gets the
@@ -15,12 +18,21 @@ Future<bool> showProtectedActionDialog(
   final bool? accepted = await showDialog<bool>(
     context: context,
     builder: (BuildContext dialogContext) {
+      final ServiceStrings strings =
+          ServiceStrings.of(languageOf(dialogContext));
       return AlertDialog(
         title: Row(
           children: <Widget>[
             Icon(Icons.gpp_maybe_outlined, color: tokens.error, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text('$actionLabel ${service.displayName}?')),
+            Expanded(
+              child: Text(
+                fillTemplate(strings.protectedTitle, <String, String>{
+                  'action': actionLabel,
+                  'name': service.displayName,
+                }),
+              ),
+            ),
           ],
         ),
         content: SizedBox(
@@ -30,19 +42,25 @@ Future<bool> showProtectedActionDialog(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: tokens.errorSubtle,
                   borderRadius: BorderRadius.circular(7),
                 ),
                 child: Text(
-                  service.protectionReason ?? 'Windows marks this service as critical.',
-                  style: TextStyle(fontSize: 12, color: tokens.error, height: 1.4),
+                  service.protectionReason ?? strings.protectedCritical,
+                  style:
+                      TextStyle(fontSize: 12, color: tokens.error, height: 1.4),
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                'Service: ${service.name} · ${service.logonLabel} · ${service.startupLabel}',
+                fillTemplate(strings.protectedDetails, <String, String>{
+                  'name': service.name,
+                  'logon': service.logonLabel,
+                  'startup': service.startupLabel,
+                }),
                 style: AppTheme.mono(
                   context,
                   fontSize: 10.5,
@@ -51,9 +69,9 @@ Future<bool> showProtectedActionDialog(
               ),
               const SizedBox(height: 8),
               Text(
-                'This changes how Windows itself runs. If the desktop or the '
-                'network stops responding, reboot to restore the default state.',
-                style: TextStyle(fontSize: 12, color: tokens.textSecondary, height: 1.45),
+                strings.protectedWarning,
+                style: TextStyle(
+                    fontSize: 12, color: tokens.textSecondary, height: 1.45),
               ),
             ],
           ),
@@ -61,12 +79,16 @@ Future<bool> showProtectedActionDialog(
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(backgroundColor: tokens.error),
-            child: Text('$actionLabel anyway'),
+            child: Text(
+              fillTemplate(strings.anyway, <String, String>{
+                'action': actionLabel,
+              }),
+            ),
           ),
         ],
       );
