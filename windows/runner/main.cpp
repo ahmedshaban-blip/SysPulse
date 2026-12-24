@@ -39,6 +39,7 @@ constexpr UINT kMsgHideTrayPopup = WM_APP + 6;
 constexpr UINT kMsgRestoreMain = WM_APP + 7;
 constexpr UINT kMsgHideMain = WM_APP + 8;
 constexpr UINT kMsgClearMailbox = WM_APP + 9;
+constexpr UINT kMsgSetWidgetMetric = WM_APP + 10;
 
 constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
@@ -144,6 +145,8 @@ struct TelemetryState {
   int overlay_anchor_right = 0;
   int overlay_anchor_top = 0;
   bool is_purging = false;
+  // 0 CPU, 1 memory, 2 both; set from the settings screen, live.
+  overlay::WidgetMetric widget_metric = overlay::WidgetMetric::kBoth;
   std::wstring toast_text;
   ULONGLONG popup_shown_tick = 0;
 };
@@ -583,6 +586,7 @@ void BuildOverlayFrame(overlay::Frame& frame,
   overlay::PaintChrome(frame, radius, palette);
 
   overlay::LayoutInput input;
+  input.widget_metric = g_state.widget_metric;
   input.ram_percent = g_state.ram_percent;
   input.cpu_percent = g_state.cpu_percent;
   input.c_free_gb = g_state.c_free_gb;
@@ -1224,6 +1228,18 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       g_pending_actions.clear();
       ::SetWindowTextW(hwnd, L"");
       return 0;
+
+    case kMsgSetWidgetMetric: {
+      // The compact square redraws at once; nothing waits for a relaunch.
+      const int metric = static_cast<int>(wparam);
+      g_state.widget_metric = metric == 0   ? overlay::WidgetMetric::kCpu
+                              : metric == 1 ? overlay::WidgetMetric::kMemory
+                                            : overlay::WidgetMetric::kBoth;
+      if (g_overlay_hwnd != nullptr && ::IsWindowVisible(g_overlay_hwnd)) {
+        ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+      }
+      return 0;
+    }
 
     default:
       return ::DefWindowProcW(hwnd, msg, wparam, lparam);

@@ -28,6 +28,7 @@ class NativeWindowsSurfacesBridge {
   static const int _msgRestoreMain = _wmApp + 7;
   static const int _msgHideMain = _wmApp + 8;
   static const int _msgClearMailbox = _wmApp + 9;
+  static const int _msgSetWidgetMetric = _wmApp + 10;
 
   Timer? _actionPollTimer;
   int _cachedMailboxHwnd = 0;
@@ -80,6 +81,14 @@ class NativeWindowsSurfacesBridge {
     final hwnd = _mailboxHwnd();
     if (hwnd == 0) return;
     PostMessage(hwnd, msg, 0, 0);
+  }
+
+  /// 0 CPU, 1 memory, 2 both. The overlay redraws on the next paint.
+  void setWidgetMetric(int metric) {
+    if (!Platform.isWindows) return;
+    final hwnd = _mailboxHwnd();
+    if (hwnd == 0) return;
+    PostMessage(hwnd, _msgSetWidgetMetric, metric, 0);
   }
 
   void _writeBufferText(int targetHwnd, String text) {

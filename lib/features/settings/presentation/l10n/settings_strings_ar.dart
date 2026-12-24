@@ -55,4 +55,11 @@ const SettingsStrings arabicStrings = SettingsStrings(
   logPath: 'مجلد السجلات',
   pasteDocument: 'الصق مستند الإعدادات',
   apply: 'تطبيق',
+  installVersion: 'تثبيت',
+  checkingForUpdates: 'جارٍ التحقق من إصدار أحدث على GitHub...',
+  checkForUpdatesHint: 'يتحقق SysPulse مرة يوميًا عند التشغيل. هذا يتحقق الآن.',
+  upToDate: 'أنت على أحدث إصدار',
+  updateAvailable: 'يوجد إصدار أحدث',
+  updateCheckFailed: 'فشل التحقق:',
+  updateCheckFailedUnknown: 'لم يستجب GitHub.',
 );

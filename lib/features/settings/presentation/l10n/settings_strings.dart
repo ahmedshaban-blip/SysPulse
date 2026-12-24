@@ -61,6 +61,13 @@ class SettingsStrings {
     required this.logPath,
     required this.pasteDocument,
     required this.apply,
+    required this.installVersion,
+    required this.checkingForUpdates,
+    required this.checkForUpdatesHint,
+    required this.upToDate,
+    required this.updateAvailable,
+    required this.updateCheckFailed,
+    required this.updateCheckFailedUnknown,
   });
 
   final String title;
@@ -115,6 +122,13 @@ class SettingsStrings {
   final String logPath;
   final String pasteDocument;
   final String apply;
+  final String installVersion;
+  final String checkingForUpdates;
+  final String checkForUpdatesHint;
+  final String upToDate;
+  final String updateAvailable;
+  final String updateCheckFailed;
+  final String updateCheckFailedUnknown;
 
   static SettingsStrings of(AppLanguage language) {
     switch (language) {

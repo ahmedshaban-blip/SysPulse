@@ -9,6 +9,8 @@ import 'core/app/syspulse_material_app.dart';
 import 'core/di/injection_container.dart';
 import 'core/ipc/multi_window_ipc_service.dart';
 import 'core/windows/running_instance_quit.dart';
+import 'core/app/widget_metric_sync.dart';
+import 'core/windows/overlay_surface_port.dart';
 import 'core/windows/single_instance_mutex.dart';
 import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
@@ -93,6 +95,11 @@ Future<void> main(List<String> args) async {
     await overlayCubit.showFloatingWidget();
   }
   final optimizerCubit = sl<OptimizerCubit>()..startTelemetryStream();
+
+  WidgetMetricSync(
+    settings: settingsCubit,
+    port: NativeOverlaySurfacePort(),
+  ).start();
 
   final trayService = TrayService(
     overlayCubit: overlayCubit,

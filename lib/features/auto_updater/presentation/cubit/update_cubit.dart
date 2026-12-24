@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_version.dart';
 import '../../domain/entities/release_info.dart';
+import '../../domain/repositories/release_diagnostics.dart';
 import '../../domain/repositories/release_repository.dart';
 import '../../domain/repositories/update_launcher.dart';
 import '../../domain/repositories/update_preferences_store.dart';
@@ -57,6 +58,10 @@ class UpdateCubit extends Cubit<UpdateState> {
     await check();
   }
 
+  /// A check the user asked for. Same path as the startup check, minus the
+  /// gates, and it always leaves a result behind for the screen to report.
+  Future<void> checkNow() => check();
+
   /// One check, no gate: this is what a manual "check now" would call.
   Future<void> check() async {
     if (state.status == UpdateStatus.checking) return;
@@ -67,7 +72,15 @@ class UpdateCubit extends Cubit<UpdateState> {
       return;
     }
 
-    emit(state.copyWith(status: UpdateStatus.checking, clearRelease: true));
+    emit(
+      state.copyWith(
+        status: UpdateStatus.checking,
+        clearRelease: true,
+        outcome: UpdateOutcome.none,
+        failureReason: null,
+        runningVersion: running.toString(),
+      ),
+    );
     final DateTime at = now();
     ReleaseInfo? release;
     try {
@@ -89,6 +102,9 @@ class UpdateCubit extends Cubit<UpdateState> {
             : UpdateStatus.updateAvailable,
         release: offered,
         snoozedUntil: state.snoozedUntil,
+        outcome: _outcomeOf(release, offered),
+        failureReason: release == null ? _failureReason() : null,
+        runningVersion: running.toString(),
       ),
     );
   }
@@ -121,6 +137,22 @@ class UpdateCubit extends Cubit<UpdateState> {
 
   /// Closing the dialog remembers nothing, so the offer returns next launch.
   void closeDialog() => emit(state.copyWith(status: UpdateStatus.dismissed));
+
+  UpdateOutcome _outcomeOf(ReleaseInfo? release, ReleaseInfo? offered) {
+    if (offered != null) return UpdateOutcome.available;
+    if (release == null) return UpdateOutcome.failed;
+    return UpdateOutcome.upToDate;
+  }
+
+  /// The repository's own reason when it has one, and an honest general answer
+  /// when it does not: "no answer" is not the same claim as "no update".
+  String? _failureReason() {
+    final ReleaseRepository repository = releases;
+    if (repository is ReleaseDiagnostics) {
+      return (repository as ReleaseDiagnostics).lastFailureReason;
+    }
+    return null;
+  }
 
   bool _gateOpen({required DateTime? lastCheck, required DateTime at}) {
     if (lastCheck == null) return true;

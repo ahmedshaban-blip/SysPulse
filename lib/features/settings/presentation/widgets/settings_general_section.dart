@@ -7,6 +7,7 @@ import '../cubit/settings_state.dart';
 import '../l10n/settings_strings.dart';
 import 'settings_choice_tile.dart';
 import 'settings_toggle_tile.dart';
+import 'settings_update_check_row.dart';
 
 /// General: how SysPulse starts, and the two choices that change the app's
 /// whole surface (language and theme).
@@ -46,6 +47,8 @@ class SettingsGeneralSection extends StatelessWidget {
           value: state.general.checkForUpdates,
           onChanged: cubit.setCheckForUpdates,
         ),
+        const SizedBox(height: 4),
+        SettingsUpdateCheckRow(strings: strings),
         const Divider(height: 24),
         SettingsChoiceTile<AppLanguage>(
           label: strings.language,

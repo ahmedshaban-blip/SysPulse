@@ -251,6 +251,10 @@ struct CompactGeometry {
   static constexpr int kRow2TextTop = 54;
   static constexpr int kRow2BarTop = 74;
   static constexpr int kBarHeight = 7;
+  // Where the single line sits when the widget shows only one metric: centred
+  // between the two-row positions, so it never looks like it fell to the top.
+  static constexpr int kSingleTextTop = 34;
+  static constexpr int kSingleBarTop = 54;
 };
 
 // Deliberately conservative monospace metrics: a face at `px` advances at most
@@ -322,7 +326,12 @@ struct Layout {
   std::vector<RectF> chips;   // rounded surfaces behind runs
 };
 
+// Which metrics the compact widget draws. The values match the order the Dart
+// side sends: 0 CPU, 1 memory, 2 both.
+enum class WidgetMetric : int { kCpu = 0, kMemory = 1, kBoth = 2 };
+
 struct LayoutInput {
+  WidgetMetric widget_metric = WidgetMetric::kBoth;
   double ram_percent = 0;
   double cpu_percent = 0;
   double c_free_gb = 0;
@@ -383,14 +392,33 @@ inline Layout CompactLayout(const LayoutInput& in) {
                            CompactGeometry::kRow2BarTop}};
   const wchar_t* labels[2] = {L"RAM", L"CPU"};
   const double values[2] = {in.ram_percent, in.cpu_percent};
-  for (int i = 0; i < 2; ++i) {
+
+  // The setting decides which lines exist: CPU only, memory only, or both.
+  std::vector<int> shown;
+  switch (in.widget_metric) {
+    case WidgetMetric::kCpu:
+      shown.push_back(1);
+      break;
+    case WidgetMetric::kMemory:
+      shown.push_back(0);
+      break;
+    case WidgetMetric::kBoth:
+      shown.push_back(0);
+      shown.push_back(1);
+      break;
+  }
+  const bool single = shown.size() == 1;
+
+  for (const int i : shown) {
     wchar_t buf[16];
     swprintf(buf, 16, L"%.0f%%", values[i] < 0 ? 0 : (values[i] > 100 ? 100 : values[i]));
-    out.runs.push_back(MakeRun(labels[i], pad, right, rows[i][0], px, Align::kLeft, Face::kMono, Role::kLabel));
-    out.runs.push_back(MakeRun(buf, pad, right, rows[i][0], px, Align::kRight));
-    out.bars.push_back(RectF{static_cast<float>(pad), static_cast<float>(rows[i][1]),
+    const int text_top = single ? CompactGeometry::kSingleTextTop : rows[i][0];
+    const int bar_top = single ? CompactGeometry::kSingleBarTop : rows[i][1];
+    out.runs.push_back(MakeRun(labels[i], pad, right, text_top, px, Align::kLeft, Face::kMono, Role::kLabel));
+    out.runs.push_back(MakeRun(buf, pad, right, text_top, px, Align::kRight));
+    out.bars.push_back(RectF{static_cast<float>(pad), static_cast<float>(bar_top),
                              static_cast<float>(right),
-                             static_cast<float>(rows[i][1] + CompactGeometry::kBarHeight)});
+                             static_cast<float>(bar_top + CompactGeometry::kBarHeight)});
   }
   return out;
 }

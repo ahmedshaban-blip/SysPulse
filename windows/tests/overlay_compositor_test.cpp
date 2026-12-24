@@ -190,6 +190,41 @@ void CheckLayout(const overlay::Layout& layout, const std::string& name) {
   }
 }
 
+// The widget-shows setting decides how many lines the compact square draws,
+// and a single line is centred rather than left hanging at the top.
+void TestCompactLayoutFollowsTheMetricSetting() {
+  using G = overlay::CompactGeometry;
+
+  overlay::LayoutInput both;
+  both.cpu_percent = 40;
+  both.ram_percent = 60;
+  Check(overlay::CompactLayout(both).runs.size() == 4,
+        "both metrics draw two labels and two values");
+
+  overlay::LayoutInput cpu = both;
+  cpu.widget_metric = overlay::WidgetMetric::kCpu;
+  const overlay::Layout cpu_layout = overlay::CompactLayout(cpu);
+  Check(cpu_layout.runs.size() == 2, "cpu only draws one line");
+  Check(cpu_layout.bars.size() == 1, "cpu only draws one bar");
+  Check(cpu_layout.runs[0].text == L"CPU", "the cpu line is the one shown");
+
+  overlay::LayoutInput memory = both;
+  memory.widget_metric = overlay::WidgetMetric::kMemory;
+  const overlay::Layout memory_layout = overlay::CompactLayout(memory);
+  Check(memory_layout.runs.size() == 2, "memory only draws one line");
+  Check(memory_layout.runs[0].text == L"RAM", "the memory line is the one shown");
+
+  CheckLayout(cpu_layout, "compact cpu only");
+  CheckLayout(memory_layout, "compact memory only");
+
+  const int single_line_h = overlay::EstimatedLineHeight(G::kTextPx);
+  Check(G::kSingleTextTop >= G::kPad, "the single line starts below the padding");
+  Check(G::kSingleTextTop + single_line_h <= G::kSingleBarTop,
+        "the single line box fits above its bar");
+  Check(G::kSingleBarTop + G::kBarHeight + G::kPad <= G::kWindow,
+        "the single bar keeps a bottom margin");
+}
+
 void TestLayoutsAreClean() {
   overlay::LayoutInput in;
   in.ram_percent = 100;
@@ -286,6 +321,7 @@ int main() {
   TestZeroAlphaFillIsInvisible();
   TestTextHasNoHalo();
   TestCompactLayoutFits();
+  TestCompactLayoutFollowsTheMetricSetting();
   TestLayoutsAreClean();
   TestGlassFillsTheWindowAtAnyScale();
   TestWholeFrame();

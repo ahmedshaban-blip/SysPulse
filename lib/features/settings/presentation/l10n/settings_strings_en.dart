@@ -54,4 +54,11 @@ const SettingsStrings englishStrings = SettingsStrings(
   logPath: 'Log folder',
   pasteDocument: 'Paste a settings document',
   apply: 'Apply',
+  installVersion: 'Install',
+  checkingForUpdates: 'Checking GitHub for a newer version...',
+  checkForUpdatesHint: 'SysPulse checks once a day at launch. This checks now.',
+  upToDate: 'You are on the latest version',
+  updateAvailable: 'A newer version is available',
+  updateCheckFailed: 'The check failed:',
+  updateCheckFailedUnknown: 'GitHub did not answer.',
 );
