@@ -96,7 +96,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "overlay compositor test failed with exit code $LASTEXITCODE" }
 
       - name: Run Flutter tests
-        run: flutter test
+        shell: pwsh
+        run: |
+          flutter test --reporter expanded 2>&1 | Tee-Object -FilePath test-output.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            # Name the failing tests in the run's annotations, so a failure is
+            # readable without admin rights on the log.
+            Select-String -Path test-output.log -Pattern '\[E\]$' | ForEach-Object {
+              Write-Host "::error title=Test failed::$($_.Line.Trim())"
+            }
+            exit $code
+          }
 
       - name: Build Flutter Windows Release (x64)
         run: flutter build windows --release --build-name=${{ steps.version.outputs.app_version }}
