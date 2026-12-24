@@ -52,4 +52,10 @@ const AppStrings englishAppStrings = AppStrings(
   backToDashboardTooltip: "Back to the dashboard",
   diskFreeValue: "{gb} GB",
   driveLetter: "C",
+  trayTooltip: "SysPulse • CPU: {cpu}% | RAM: {ram}%",
+  trayTitle: "SysPulse — Quvlox Core Telemetry",
+  toastFreed: "+{mb} MB freed",
+  toastStandby: "Standby trimmed",
+  watchdogActiveBadge: "WATCHDOG ACTIVE ({n} FROZEN)",
+  watchdogPausedBadge: "WATCHDOG PAUSED",
 );

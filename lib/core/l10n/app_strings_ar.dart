@@ -51,4 +51,10 @@ const AppStrings arabicAppStrings = AppStrings(
   backToDashboardTooltip: "العودة إلى اللوحة",
   diskFreeValue: "{gb} غيغابايت",
   driveLetter: "C",
+  trayTooltip: "SysPulse • المعالج: {cpu}% | الذاكرة: {ram}%",
+  trayTitle: "SysPulse — قياسات Quvlox الأساسية",
+  toastFreed: "تحرير +{mb} ميغابايت",
+  toastStandby: "تم تقليص الاحتياطي",
+  watchdogActiveBadge: "المراقب يعمل ({n} مجمَّد)",
+  watchdogPausedBadge: "المراقب متوقف",
 );

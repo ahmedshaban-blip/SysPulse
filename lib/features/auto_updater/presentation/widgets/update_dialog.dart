@@ -54,8 +54,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
     }
     setState(() {
       _busy = false;
-      _error = 'Windows did not open a browser for the download. '
-          'Try again, or use the release page on GitHub.';
+      _error = UpdateStrings.of(languageOf(context)).browserBlocked;
     });
   }
 

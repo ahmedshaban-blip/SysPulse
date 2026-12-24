@@ -13,5 +13,7 @@ const UpdateStrings englishUpdateStrings = UpdateStrings(
   runningVersion: 'Running {version}',
   newVersion: 'New {version}',
   openReleasePage: 'Open the release page',
+  browserBlocked:
+      'Windows did not open a browser for the download. Try again, or use the release page on GitHub.',
   downloadFailed: 'The download did not finish: {error}',
 );

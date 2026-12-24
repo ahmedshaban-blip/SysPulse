@@ -16,6 +16,7 @@ class UpdateStrings {
     required this.runningVersion,
     required this.newVersion,
     required this.openReleasePage,
+    required this.browserBlocked,
     required this.downloadFailed,
   });
 
@@ -36,6 +37,7 @@ class UpdateStrings {
   final String openReleasePage;
 
   /// `{error}` is what went wrong.
+  final String browserBlocked;
   final String downloadFailed;
 
   static UpdateStrings of(AppLanguage language) {

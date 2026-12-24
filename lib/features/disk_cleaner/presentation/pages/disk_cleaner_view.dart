@@ -58,7 +58,10 @@ class DiskCleanerView extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    'C: FREE ${drive.freeGb.toStringAsFixed(1)} / ${drive.totalGb.toStringAsFixed(1)} GB',
+                    fillTemplate(strings.driveFree, <String, String>{
+                      'free': drive.freeGb.toStringAsFixed(1),
+                      'total': drive.totalGb.toStringAsFixed(1),
+                    }),
                     style: AppTheme.mono(
                       context,
                       fontSize: 12,
@@ -357,7 +360,7 @@ class _LargeFileHunterBody extends StatelessWidget {
                       CircularProgressIndicator(color: tokens.primary),
                       const SizedBox(height: 10),
                       Text(
-                        'Scanning Downloads, CrashDumps, ISOs, Gradle/Pub & AppData...',
+                        strings.scanningHunter,
                         style: TextStyle(
                           color: tokens.textSecondary,
                           fontSize: 12,

@@ -7,9 +7,12 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/ipc/multi_window_ipc_service.dart';
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/windows/native_windows_surfaces_bridge.dart';
 import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
+import '../../../settings/domain/entities/app_language.dart';
 import 'overlay_state.dart';
 
 class OverlayCubit extends Cubit<OverlayState> {
@@ -29,6 +32,11 @@ class OverlayCubit extends Cubit<OverlayState> {
 
   final SharedPreferences _prefs;
   final MultiWindowIpcService _ipcService;
+
+  /// The words its toasts use; the shell sets the language.
+  AppStrings strings = AppStrings.of(AppLanguage.english);
+
+  void setStrings(AppStrings next) => strings = next;
   final NativeWindowsSurfacesBridge _bridge;
 
   void initializeIpcCallbacks() {
@@ -45,8 +53,10 @@ class OverlayCubit extends Cubit<OverlayState> {
       final freedMb = result?.freedMb ?? 0.0;
       _bridge.showOverlayToast(
         freedMb > 0
-            ? '+${freedMb.toStringAsFixed(0)} MB freed'
-            : 'Standby trimmed',
+            ? fillTemplate(strings.toastFreed, <String, String>{
+                'mb': freedMb.toStringAsFixed(0),
+              })
+            : strings.toastStandby,
       );
     };
     _bridge.onKillProcess = (exe, pids) {

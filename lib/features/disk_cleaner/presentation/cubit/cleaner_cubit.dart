@@ -24,7 +24,10 @@ class CleanerCubit extends Cubit<CleanerState> {
   /// The words its messages are built from; the view sets the language.
   CleanerStrings strings;
 
-  void setStrings(CleanerStrings next) => strings = next;
+  void setStrings(CleanerStrings next) {
+    strings = next;
+    _cleanerService.strings = next;
+  }
   Timer? _bannerDismissTimer;
   Timer? _hunterFeedbackTimer;
 

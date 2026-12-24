@@ -33,6 +33,7 @@ class OptimizerStrings {
     required this.refreshPlans,
     required this.activeScheme,
     required this.detecting,
+    required this.quietPreset,
     required this.balanced,
     required this.highPerf,
     required this.schemes,
@@ -71,6 +72,7 @@ class OptimizerStrings {
   final String refreshPlans;
   final String activeScheme;
   final String detecting;
+  final String quietPreset;
   final String balanced;
   final String highPerf;
   final String schemes;

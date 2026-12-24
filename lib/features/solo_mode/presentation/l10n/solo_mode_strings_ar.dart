@@ -21,6 +21,11 @@ const SoloModeStrings arabicSoloModeStrings = SoloModeStrings(
       'الوضع الفردي مفعَّل: {frozen} تطبيقات مجمَّدة، و{kept} محتفظ بها.',
   restoredLine: 'تمت استعادة {n} تطبيقات كان الوضع الفردي قد جمّدها.',
   refusedSuffix: 'رُفض أو فشل: {names}.',
+  freezeNote:
+      'كل ما لم تختره يُجمَّد: تبقى نوافذه وذاكرته كما هي، وزر واحد يعيد كل شيء.',
+  closeNote:
+      'كل ما لم تختره يُغلق. إغلاق تطبيق لا يمكن التراجع عنه، لذلك تُعرض القائمة أولًا.',
+  protectedNote: 'محمي: لا يُجمَّد ولا يُغلق أبدًا',
   protectedReason: '{name} منتج أمان. الوضع الفردي لا يمسّه أبدًا.',
   selfReason: 'SysPulse لا يجمّد نفسه ولا يغلقه أبدًا.',
   systemReason: '{name} عملية نظام في ويندوز. الوضع الفردي لا يمسّها أبدًا.',

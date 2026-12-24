@@ -200,8 +200,12 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
                       context.appStrings.diskFree, <String, String>{
                     'letter': context.appStrings.driveLetter,
                   }),
-                  value:
-                      '${cleanState.driveStats.freeGb.toStringAsFixed(1)} GB',
+                  value: fillTemplate(
+                    context.appStrings.diskFreeValue,
+                    <String, String>{
+                      'gb': cleanState.driveStats.freeGb.toStringAsFixed(1),
+                    },
+                  ),
                   valueColor: tokens.textPrimary,
                 ),
                 const SizedBox(width: 12),

@@ -56,6 +56,12 @@ class AppStrings {
     required this.backToDashboardTooltip,
     required this.diskFreeValue,
     required this.driveLetter,
+    required this.trayTooltip,
+    required this.trayTitle,
+    required this.toastFreed,
+    required this.toastStandby,
+    required this.watchdogActiveBadge,
+    required this.watchdogPausedBadge,
     required this.elevateUac,
   });
 
@@ -113,6 +119,12 @@ class AppStrings {
   final String backToDashboardTooltip;
   final String diskFreeValue;
   final String driveLetter;
+  final String trayTooltip;
+  final String trayTitle;
+  final String toastFreed;
+  final String toastStandby;
+  final String watchdogActiveBadge;
+  final String watchdogPausedBadge;
   final String elevateUac;
 
   static AppStrings of(AppLanguage language) {

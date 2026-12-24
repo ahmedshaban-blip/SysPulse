@@ -19,6 +19,11 @@ const SoloModeStrings englishSoloModeStrings = SoloModeStrings(
   frozenLine: 'Solo Mode is on: {frozen} apps frozen, {kept} kept.',
   restoredLine: 'Restored {n} apps that Solo Mode had frozen.',
   refusedSuffix: 'Refused or failed: {names}.',
+  freezeNote:
+      'Everything you did not pick is frozen: it keeps its windows and its memory, and one control puts it all back.',
+  closeNote:
+      'Everything you did not pick is closed. Closing an app cannot be undone, so the list is shown first.',
+  protectedNote: 'Protected: never frozen or closed',
   protectedReason: '{name} is a security product. Solo Mode never touches it.',
   selfReason: 'SysPulse never freezes or closes itself.',
   systemReason: '{name} is a Windows system process. Solo Mode never touches '

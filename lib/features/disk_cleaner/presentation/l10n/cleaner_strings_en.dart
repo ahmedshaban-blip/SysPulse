@@ -1,8 +1,20 @@
 import 'cleaner_strings.dart';
 
 const CleanerStrings englishCleanerStrings = CleanerStrings(
+  junkUserTemp: "User Temporary Files (%TEMP%)",
+  junkSystemTemp: "Windows System Temp",
+  junkPrefetch: "Windows Prefetch Cache",
+  junkBrowserCaches: "Browser Caches (Brave, Chrome, Edge)",
+  junkBrowserCachesNote: "HTTP & V8 bytecode caches (preserves logins & bookmarks)",
+  junkUpdateCache: "Windows Update Download Cache",
+  junkRecycleBin: "Windows Recycle Bin",
+  junkRecycleBinNote: "Empties deleted files across C: drive",
+  leftoverTitle: "{folder} ({root} Leftover)",
   junkTitle: "Junk & AppData Cleaner",
   hunterTitle: "Large File & Folder Hunter (C:)",
+  driveFree: 'C: FREE {free} / {total} GB',
+  scanningHunter:
+      'Scanning Downloads, CrashDumps, ISOs, Gradle/Pub & AppData...',
   scanDrive: "Scan C: Drive",
   scanningDrive: "Scanning C:...",
   cleaning: "Cleaning...",

@@ -14,5 +14,7 @@ const UpdateStrings arabicUpdateStrings = UpdateStrings(
   runningVersion: 'النسخة العاملة {version}',
   newVersion: 'الإصدار الجديد {version}',
   openReleasePage: 'فتح صفحة الإصدار',
+  browserBlocked:
+      'لم يفتح ويندوز متصفحًا للتنزيل. أعد المحاولة أو استخدم صفحة الإصدار على GitHub.',
   downloadFailed: 'لم يكتمل التنزيل: {error}',
 );

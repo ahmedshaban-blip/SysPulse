@@ -485,7 +485,12 @@ class _CpuSpikeGuardCard extends StatelessWidget {
                       final ts =
                           '${log.timestamp.hour.toString().padLeft(2, '0')}:${log.timestamp.minute.toString().padLeft(2, '0')}:${log.timestamp.second.toString().padLeft(2, '0')}';
                       return Text(
-                        '[$ts] ${log.executableName} (${log.cpuPercent.toStringAsFixed(1)}% CPU) -> ${log.modeLabel}',
+                        fillTemplate(strings.logLine, <String, String>{
+                          'time': ts,
+                          'app': log.executableName,
+                          'cpu': log.cpuPercent.toStringAsFixed(1),
+                          'mode': log.modeLabel,
+                        }),
                         style: AppTheme.mono(
                           context,
                           fontSize: 11,
@@ -558,7 +563,7 @@ class _PowerPlanSwitcherCard extends StatelessWidget {
               Expanded(
                 child: _PowerPresetButton(
                   icon: Icons.eco_outlined,
-                  label: 'Quiet / Cool',
+                  label: strings.quietPreset,
                   isSelected: activePlan?.category == PowerPlanCategory.quiet,
                   onTap: state.isSwitchingPowerPlan
                       ? null

@@ -1,5 +1,10 @@
 import 'dart:ffi';
 import 'dart:io';
+
+import '../l10n/l10n_fill.dart';
+
+import '../../features/disk_cleaner/presentation/l10n/cleaner_strings.dart';
+import '../../features/disk_cleaner/presentation/l10n/cleaner_strings_en.dart';
 import 'dart:isolate';
 
 import 'package:equatable/equatable.dart';
@@ -182,6 +187,13 @@ class DiskCleanupReport extends Equatable {
 /// - Uses file-count budgets and developer-folder exclusions so scanning
 ///   completes in ~1-3 seconds even on heavy dev machines.
 class Win32DiskCleanerService {
+  Win32DiskCleanerService({
+    this.strings = englishCleanerStrings,
+  });
+
+  /// The words the junk targets carry; the cleaner's cubit sets the language.
+  CleanerStrings strings;
+
   static const int _sherbNoConfirmation = 0x00000001;
   static const int _sherbNoProgressUi = 0x00000002;
   static const int _sherbNoSound = 0x00000004;
@@ -316,7 +328,7 @@ class Win32DiskCleanerService {
         results.add(
           CleanupTargetItem(
             id: 'user_temp',
-            title: 'User Temporary Files (%TEMP%)',
+            title: strings.junkUserTemp,
             subtitle: userTemp,
             paths: <String>[userTemp],
             sizeBytes: stats.bytes,
@@ -337,7 +349,7 @@ class Win32DiskCleanerService {
       results.add(
         CleanupTargetItem(
           id: 'windows_temp',
-          title: 'Windows System Temp',
+          title: strings.junkSystemTemp,
           subtitle: winTemp,
           paths: const <String>[winTemp],
           sizeBytes: winTempStats.bytes,
@@ -357,7 +369,7 @@ class Win32DiskCleanerService {
       results.add(
         CleanupTargetItem(
           id: 'windows_prefetch',
-          title: 'Windows Prefetch Cache',
+          title: strings.junkPrefetch,
           subtitle: prefetchDir,
           paths: const <String>[prefetchDir],
           sizeBytes: prefetchStats.bytes,
@@ -392,8 +404,8 @@ class Win32DiskCleanerService {
       results.add(
         CleanupTargetItem(
           id: 'browser_caches',
-          title: 'Browser Caches (Brave, Chrome, Edge)',
-          subtitle: 'HTTP & V8 bytecode caches (preserves logins & bookmarks)',
+          title: strings.junkBrowserCaches,
+          subtitle: strings.junkBrowserCachesNote,
           paths: browserCachePaths,
           sizeBytes: browserStats.bytes,
           fileCount: browserStats.files,
@@ -412,7 +424,7 @@ class Win32DiskCleanerService {
       results.add(
         CleanupTargetItem(
           id: 'windows_update_cache',
-          title: 'Windows Update Download Cache',
+          title: strings.junkUpdateCache,
           subtitle: wuCache,
           paths: const <String>[wuCache],
           sizeBytes: wuStats.bytes,
@@ -428,8 +440,8 @@ class Win32DiskCleanerService {
       results.add(
         CleanupTargetItem(
           id: 'recycle_bin',
-          title: 'Windows Recycle Bin',
-          subtitle: 'Empties deleted files across C: drive',
+          title: strings.junkRecycleBin,
+          subtitle: strings.junkRecycleBinNote,
           paths: const <String>[r'C:\$Recycle.Bin'],
           sizeBytes: recycleStats.bytes,
           fileCount: recycleStats.files,
@@ -476,7 +488,8 @@ class Win32DiskCleanerService {
             results.add(
               CleanupTargetItem(
                 id: 'leftover:${entity.path}',
-                title: '$folderName (${entry.key} Leftover)',
+                title: fillTemplate(strings.leftoverTitle,
+                    <String, String>{'folder': folderName, 'root': entry.key}),
                 subtitle: entity.path,
                 paths: <String>[entity.path],
                 sizeBytes: stats.bytes,

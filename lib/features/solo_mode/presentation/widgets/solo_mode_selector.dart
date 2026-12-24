@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/solo_mode_strings.dart';
 import '../../domain/entities/solo_mode.dart';
 
 /// Freeze or Close, with the line that says what each one does.
@@ -16,6 +18,7 @@ class SoloModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final SoloModeStrings strings = SoloModeStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,11 +37,7 @@ class SoloModeSelector extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          mode == SoloMode.freeze
-              ? 'Everything you did not pick is frozen: it keeps its windows '
-                  'and its memory, and one control puts it all back.'
-              : 'Everything you did not pick is closed. Closing an app cannot '
-                  'be undone, so the list is shown first.',
+          mode == SoloMode.freeze ? strings.freezeNote : strings.closeNote,
           style: TextStyle(
             fontSize: 12,
             height: 1.4,

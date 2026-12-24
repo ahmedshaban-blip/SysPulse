@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 
 import '../../../../core/app/shutdown_coordinator.dart';
 import '../../../../core/l10n/app_strings.dart';
@@ -61,7 +62,9 @@ class TrayService with TrayListener {
 
     final iconPath = await _resolveTrayIconPath();
     await trayManager.setIcon(iconPath);
-    await trayManager.setToolTip('SysPulse — Quvlox Core Telemetry');
+    await trayManager.setToolTip(
+      AppStrings.of(sl<SettingsCubit>().state.general.language).trayTitle,
+    );
 
     await setContextMenu();
     listenToLanguage();
@@ -112,7 +115,13 @@ class TrayService with TrayListener {
   }) async {
     if (!Platform.isWindows) return;
     await trayManager.setToolTip(
-      'SysPulse • CPU: ${cpuPercent.toStringAsFixed(0)}% | RAM: ${ramPercent.toStringAsFixed(0)}%',
+      fillTemplate(
+        AppStrings.of(sl<SettingsCubit>().state.general.language).trayTooltip,
+        <String, String>{
+          'cpu': cpuPercent.toStringAsFixed(0),
+          'ram': ramPercent.toStringAsFixed(0),
+        },
+      ),
     );
   }
 

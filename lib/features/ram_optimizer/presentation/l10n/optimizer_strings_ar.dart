@@ -34,6 +34,7 @@ const OptimizerStrings arabicOptimizerStrings = OptimizerStrings(
   refreshPlans: "حدّث خطط الطاقة",
   activeScheme: "الخطة النشطة: {name}",
   detecting: "جارٍ الكشف...",
+  quietPreset: 'هادئ / بارد',
   balanced: "متوازن",
   highPerf: "أداء عالٍ",
   schemes: "الخطط المثبَّتة ({n})",

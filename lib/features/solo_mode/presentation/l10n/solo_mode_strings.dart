@@ -22,6 +22,9 @@ class SoloModeStrings {
     required this.frozenLine,
     required this.restoredLine,
     required this.refusedSuffix,
+    required this.freezeNote,
+    required this.closeNote,
+    required this.protectedNote,
     required this.protectedReason,
     required this.selfReason,
     required this.systemReason,
@@ -63,6 +66,9 @@ class SoloModeStrings {
   final String refusedSuffix;
 
   /// `{name}` is the executable.
+  final String freezeNote;
+  final String closeNote;
+  final String protectedNote;
   final String protectedReason;
   final String selfReason;
   final String systemReason;

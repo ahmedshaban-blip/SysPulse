@@ -77,8 +77,14 @@ class HeroSystemHealthCard extends StatelessWidget {
                                 const SizedBox(width: 10),
                                 Text(
                                   blockState.isWatchdogEnabled
-                                      ? 'WATCHDOG ACTIVE (${blockState.rules.length} FROZEN)'
-                                      : 'WATCHDOG PAUSED',
+                                      ? fillTemplate(
+                                          context
+                                              .appStrings.watchdogActiveBadge,
+                                          <String, String>{
+                                            'n': '${blockState.rules.length}',
+                                          },
+                                        )
+                                      : context.appStrings.watchdogPausedBadge,
                                   style: AppTheme.mono(
                                     context,
                                     fontSize: 10,

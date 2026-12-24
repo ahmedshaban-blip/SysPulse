@@ -11,6 +11,8 @@ const Set<String> allowedLiterals = <String>{
   'SysPulse', 'QUVLOX TELEMETRY', 'QUVLOX',
   // Keys, ids and formats: stored, never shown.
   'yyyy-MM-dd', 'HH:mm', '0', '1',
+  // Asset file names: never shown.
+  'syspulse_quvlox.ico', 'app_icon.ico', 'syspulse_quvlox_tray.ico',
   // File extensions and suffixes: not words.
   '.exe', 'exe', '.dll', '.json', '.png', '.ttf',
 };

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/solo_mode_strings.dart';
 import '../../domain/entities/solo_group.dart';
 
 /// One app on the page: its name, how many processes, and whether it is kept.
@@ -12,6 +14,7 @@ class SoloGroupRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final SoloModeStrings strings = SoloModeStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     return Opacity(
       opacity: group.isProtected ? 0.55 : 1,
@@ -30,7 +33,7 @@ class SoloGroupRow extends StatelessWidget {
         ),
         subtitle: Text(
           group.isProtected
-              ? 'Protected: never frozen or closed'
+              ? strings.protectedNote
               : '${group.pids.length} '
                   '${group.pids.length == 1 ? 'process' : 'processes'}',
           style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),

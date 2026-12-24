@@ -31,6 +31,7 @@ const OptimizerStrings englishOptimizerStrings = OptimizerStrings(
   refreshPlans: "Refresh Windows Power Plans",
   activeScheme: "Active Scheme: {name}",
   detecting: "Detecting...",
+  quietPreset: 'Quiet / Cool',
   balanced: "Balanced",
   highPerf: "High Perf",
   schemes: "INSTALLED SCHEMES ({n})",

@@ -2,8 +2,20 @@ import 'cleaner_strings.dart';
 
 /// Arabic for the Disk Cleaner.
 const CleanerStrings arabicCleanerStrings = CleanerStrings(
+  junkUserTemp: "ملفات المستخدم المؤقتة (%TEMP%)",
+  junkSystemTemp: "مجلد ويندوز المؤقت",
+  junkPrefetch: "ذاكرة الجلب المسبق في ويندوز",
+  junkBrowserCaches: "ذاكرة المتصفحات (Brave وChrome وEdge)",
+  junkBrowserCachesNote: "ذاكرة HTTP وV8 (تحفظ تسجيلات الدخول والعلامات)",
+  junkUpdateCache: "ذاكرة تنزيل تحديثات ويندوز",
+  junkRecycleBin: "سلة المحذوفات في ويندوز",
+  junkRecycleBinNote: "يفرّغ الملفات المحذوفة في القرص C:",
+  leftoverTitle: "{folder} (متبقٍ من {root})",
   junkTitle: "تنظيف الملفات المؤقتة وبيانات التطبيقات",
   hunterTitle: "البحث عن الملفات والمجلدات الكبيرة (C:)",
+  driveFree: 'C: متاح {free} / {total} غيغابايت',
+  scanningHunter:
+      'فحص التنزيلات ومخلفات الأعطال وملفات ISO ومجلدات Gradle/Pub وAppData...',
   scanDrive: "افحص القرص C:",
   scanningDrive: "جارٍ فحص C:...",
   cleaning: "جارٍ التنظيف...",

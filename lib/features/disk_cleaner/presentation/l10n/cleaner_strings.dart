@@ -5,8 +5,19 @@ import 'cleaner_strings_en.dart';
 /// Every word the Disk Cleaner says.
 class CleanerStrings {
   const CleanerStrings({
+    required this.junkUserTemp,
+    required this.junkSystemTemp,
+    required this.junkPrefetch,
+    required this.junkBrowserCaches,
+    required this.junkBrowserCachesNote,
+    required this.junkUpdateCache,
+    required this.junkRecycleBin,
+    required this.junkRecycleBinNote,
+    required this.leftoverTitle,
     required this.junkTitle,
     required this.hunterTitle,
+    required this.driveFree,
+    required this.scanningHunter,
     required this.scanDrive,
     required this.scanningDrive,
     required this.cleaning,
@@ -46,8 +57,19 @@ class CleanerStrings {
     required this.size1gb,
   });
 
+  final String junkUserTemp;
+  final String junkSystemTemp;
+  final String junkPrefetch;
+  final String junkBrowserCaches;
+  final String junkBrowserCachesNote;
+  final String junkUpdateCache;
+  final String junkRecycleBin;
+  final String junkRecycleBinNote;
+  final String leftoverTitle;
   final String junkTitle;
   final String hunterTitle;
+  final String driveFree;
+  final String scanningHunter;
   final String scanDrive;
   final String scanningDrive;
   final String cleaning;

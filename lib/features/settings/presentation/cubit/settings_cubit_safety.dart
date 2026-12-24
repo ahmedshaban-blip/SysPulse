@@ -28,8 +28,9 @@ extension SettingsCubitSafety on SettingsCubit {
     final String name = SettingsLimits.executableName(raw);
     if (name.isEmpty) return;
     if (SettingsLimits.isBuiltIn(name)) {
-      _say('$name is already protected by Windows and SysPulse. '
-          'It can never be killed or frozen.');
+      _say(fillTemplate(strings.alreadyProtected, <String, String>{
+        'name': name,
+      }));
       return;
     }
     final List<String> current = state.safety.protectedProcesses;
