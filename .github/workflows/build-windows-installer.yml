@@ -165,7 +165,8 @@ jobs:
           if ($isccCode -ne 0) {
             # Annotations are readable through the API without admin rights,
             # which job logs are not.
-            Get-Content $isccLog -Tail 25 | ForEach-Object { Write-Host "::error::$_" }
+            Write-Host "::error::ISCC exited with code $isccCode"
+            Get-Content $isccLog | ForEach-Object { Write-Host "::error::$_" }
             throw "Inno Setup compiler failed with exit code $isccCode"
           }
 
