@@ -51,33 +51,14 @@ class Win32PrivilegeService {
     }
   }
 
-  /// Relaunches SysPulse with UAC elevation (`runas`).
-  /// Returns `true` if the UAC prompt was accepted and child launched.
-  Future<bool> requestAdminElevation() async {
-    if (!Platform.isWindows) return false;
-    if (isElevated()) return true;
-
-    final verbPtr = 'runas'.toNativeUtf16();
-    final exePtr = Platform.resolvedExecutable.toNativeUtf16();
-    final paramsPtr = ''.toNativeUtf16();
-
-    try {
-      final result = ShellExecute(
-        NULL,
-        verbPtr,
-        exePtr,
-        paramsPtr,
-        nullptr,
-        SW_SHOWNORMAL,
-      );
-      if (result > 32) {
-        exit(0);
-      }
-      return false;
-    } finally {
-      calloc.free(verbPtr);
-      calloc.free(exePtr);
-      calloc.free(paramsPtr);
-    }
-  }
+  /// Reports the elevation this process actually runs with.
+  ///
+  /// SysPulse's own manifest asks Windows for `requireAdministrator`, so every
+  /// launch already holds an elevated token. There is deliberately no relaunch
+  /// here: spawning a second copy with `runas` started a child that found the
+  /// single-instance mutex held, handed the request to the parent and exited
+  /// while the parent exited too, which is how Restore used to close the app.
+  /// Callers that need admin now get the token state and, when it is missing,
+  /// refuse the action instead of restarting the process.
+  Future<bool> requestAdminElevation() async => isElevated();
 }

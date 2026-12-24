@@ -46,6 +46,15 @@ jobs:
             Copy-Item "windows\runner\main.cpp" "$env:TEMP\syspulse_main.cpp" -Force
             flutter create --platforms=windows --project-name=syspulse .
             Copy-Item "$env:TEMP\syspulse_main.cpp" "windows\runner\main.cpp" -Force
+            # The app always runs elevated: the committed runner manifest and
+            # this link flag give the exe requireAdministrator, so UAC asks once
+            # at launch and the token is never short. flutter create leaves the
+            # extra manifest file in place.
+            $runnerCmake = "windows\runner\CMakeLists.txt"
+            $manifestLine = 'set_target_properties(${BINARY_NAME} PROPERTIES LINK_FLAGS "/MANIFESTUAC:\"level=''requireAdministrator'' uiAccess=''false''\"")'
+            if (-not (Select-String -Path $runnerCmake -Pattern "MANIFESTUAC" -Quiet)) {
+              Add-Content -Path $runnerCmake -Value $manifestLine
+            }
           }
 
           New-Item -ItemType Directory -Force -Path "assets\icons" | Out-Null
