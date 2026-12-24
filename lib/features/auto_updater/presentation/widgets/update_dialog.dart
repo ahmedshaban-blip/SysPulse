@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/theme/quvlox_tokens.dart';
+import '../../domain/entities/release_info.dart';
+import '../cubit/update_cubit.dart';
+import '../cubit/update_state.dart';
+import 'update_dialog_actions.dart';
+import 'update_release_notes_view.dart';
+import 'update_version_headline.dart';
+
+/// Puts the update dialog on screen. Nothing here downloads or installs.
+Future<void> showUpdateDialog(BuildContext context, ReleaseInfo release) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (BuildContext dialogContext) => UpdateDialog(release: release),
+  );
+}
+
+class UpdateDialog extends StatefulWidget {
+  const UpdateDialog({super.key, required this.release});
+
+  final ReleaseInfo release;
+
+  @override
+  State<UpdateDialog> createState() => _UpdateDialogState();
+}
+
+class _UpdateDialogState extends State<UpdateDialog> {
+  bool _busy = false;
+  String? _error;
+
+  UpdateCubit get _cubit => context.read<UpdateCubit>();
+
+  void _close() {
+    _cubit.closeDialog();
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _download() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    await _cubit.openDownload();
+    if (!mounted) return;
+    final bool opened = _cubit.state.status == UpdateStatus.dismissed;
+    if (opened) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = 'Windows did not open a browser for the download. '
+          'Try again, or use the release page on GitHub.';
+    });
+  }
+
+  Future<void> _later() async {
+    await _cubit.snooze();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _skip() async {
+    await _cubit.skipVersion();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final QuvloxTokens tokens = context.quvlox;
+    final String newVersion =
+        widget.release.version?.toString() ?? widget.release.tag;
+    return AlertDialog(
+      title: Row(
+        children: <Widget>[
+          Icon(Icons.system_update_alt, size: 20, color: tokens.primary),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('A new SysPulse is available')),
+          IconButton(
+            onPressed: _busy ? null : _close,
+            icon: const Icon(Icons.close, size: 18),
+            tooltip: 'Not now',
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            UpdateVersionHeadline(
+              runningVersion: _cubit.currentVersion,
+              newVersion: newVersion,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              "What's new",
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: tokens.textSecondary,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 6),
+            UpdateReleaseNotesView(notes: widget.release.notes),
+            if (!widget.release.hasDownload) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                'This release has no installer attached, so there is nothing '
+                'for SysPulse to open. Use the release page on GitHub.',
+                style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+              ),
+            ],
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: TextStyle(fontSize: 12, color: tokens.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        UpdateDialogActions(
+          isBusy: _busy,
+          onDownload: widget.release.hasDownload ? _download : null,
+          onLater: _later,
+          onSkip: _skip,
+        ),
+      ],
+    );
+  }
+}

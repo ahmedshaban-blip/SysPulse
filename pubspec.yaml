@@ -29,6 +29,10 @@ dependencies:
   # Persistence, Paths & Typography
   path_provider: ^2.1.5
   shared_preferences: ^2.3.3
+
+  # Auto-updater: version of the running build, and opening the release page
+  package_info_plus: ^8.1.1
+  url_launcher: ^6.3.1
   google_fonts: ^6.2.1
   intl: ^0.20.3
   path: ^1.9.0
