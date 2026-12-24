@@ -12,6 +12,7 @@ import '../ipc/multi_window_ipc_service.dart';
 import 'catalog_dependencies.dart';
 import 'settings_dependencies.dart';
 import 'solo_dependencies.dart';
+import 'windows_update_dependencies.dart';
 import '../app/shutdown_coordinator.dart';
 import 'updater_dependencies.dart';
 import '../windows/win32_app_blocker_service.dart';
@@ -77,6 +78,7 @@ Future<void> configureDependencies() async {
   await registerUpdaterDependencies(sl);
   await registerSettingsDependencies(sl);
   registerSoloDependencies(sl);
+  registerWindowsUpdateDependencies(sl);
 
   // Feature Cubits
   sl.registerLazySingleton<ProcessCubit>(

@@ -9,6 +9,7 @@ const AppStrings englishAppStrings = AppStrings(
   diskCleaner: 'C: Drive & Hunter',
   focusMode: 'Focus & Game Mode',
   soloMode: 'Solo Mode',
+  windowsUpdate: 'Windows Update',
   appBlocker: 'App Blocker & Freeze',
   portMonitor: 'Port & Net Killer',
   appsManager: 'Apps Manager',

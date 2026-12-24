@@ -118,6 +118,14 @@ class SidebarNavigation extends StatelessWidget {
                     state.activeTab == overlay.DashboardTab.servicesManager,
                 onTap: () => select(overlay.DashboardTab.servicesManager),
               ),
+              const SizedBox(height: 4),
+              SidebarNavTile(
+                icon: Icons.system_update_alt_rounded,
+                label: strings.windowsUpdate,
+                isSelected:
+                    state.activeTab == overlay.DashboardTab.windowsUpdate,
+                onTap: () => select(overlay.DashboardTab.windowsUpdate),
+              ),
               const Spacer(),
               const SidebarAdminCard(),
             ],

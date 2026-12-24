@@ -9,6 +9,7 @@ const AppStrings arabicAppStrings = AppStrings(
   diskCleaner: 'تنظيف القرص C',
   focusMode: 'وضع التركيز والألعاب',
   soloMode: 'الوضع الفردي',
+  windowsUpdate: 'تحديثات ويندوز',
   appBlocker: 'حجب وتجميد التطبيقات',
   portMonitor: 'إدارة المنافذ والشبكة',
   appsManager: 'إدارة التطبيقات',

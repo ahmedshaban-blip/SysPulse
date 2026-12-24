@@ -11,6 +11,7 @@ enum DashboardTab {
   portMonitor,
   appsManager,
   servicesManager,
+  windowsUpdate,
 }
 
 class OverlayState extends Equatable {

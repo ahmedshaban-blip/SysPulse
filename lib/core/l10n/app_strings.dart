@@ -16,6 +16,7 @@ class AppStrings {
     required this.diskCleaner,
     required this.focusMode,
     required this.soloMode,
+    required this.windowsUpdate,
     required this.appBlocker,
     required this.portMonitor,
     required this.appsManager,
@@ -45,6 +46,7 @@ class AppStrings {
   final String diskCleaner;
   final String focusMode;
   final String soloMode;
+  final String windowsUpdate;
   final String appBlocker;
   final String portMonitor;
   final String appsManager;

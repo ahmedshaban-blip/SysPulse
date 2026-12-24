@@ -13,6 +13,7 @@ import '../../../process_manager/presentation/pages/process_monitor_view.dart';
 import '../../../ram_optimizer/presentation/pages/ram_optimizer_view.dart';
 import '../../../services_manager/presentation/pages/services_manager_view.dart';
 import '../../../solo_mode/presentation/pages/solo_mode_view.dart';
+import '../../../windows_update/presentation/pages/windows_update_view.dart';
 import '../widgets/custom_title_bar.dart';
 import '../widgets/hero_system_health_card.dart';
 import '../widgets/sidebar_navigation.dart';
@@ -63,6 +64,8 @@ class MainDashboardPage extends StatelessWidget {
                                   const AppsManagerView(),
                                 overlay.DashboardTab.servicesManager =>
                                   const ServicesManagerView(),
+                                overlay.DashboardTab.windowsUpdate =>
+                                  const WindowsUpdateView(),
                               };
                             },
                           ),
