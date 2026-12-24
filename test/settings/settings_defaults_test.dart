@@ -22,7 +22,8 @@ void main() {
 
     expect(cubit.state.isLoaded, isTrue);
     expect(cubit.state.general.launchWithWindows, isFalse);
-    expect(cubit.state.general.startMinimized, isFalse);
+    // A startup launch lands in the floating widget; the switch turns that off.
+    expect(cubit.state.general.startMinimized, isTrue);
     expect(cubit.state.general.singleInstance, isTrue);
     expect(cubit.state.general.checkForUpdates, isTrue);
     expect(cubit.state.general.language, AppLanguage.english);

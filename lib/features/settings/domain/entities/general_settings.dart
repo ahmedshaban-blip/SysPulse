@@ -6,7 +6,7 @@ import 'app_language.dart';
 class GeneralSettings extends Equatable {
   const GeneralSettings({
     this.launchWithWindows = false,
-    this.startMinimized = false,
+    this.startMinimized = true,
     this.singleInstance = true,
     this.checkForUpdates = true,
     this.language = AppLanguage.english,
