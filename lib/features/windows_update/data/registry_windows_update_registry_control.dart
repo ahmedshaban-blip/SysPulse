@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
+import '../domain/entities/registry_write_outcome.dart';
 import '../domain/repositories/windows_update_registry_control.dart';
 
 /// The registry path Windows Update services fall back to when the SCM refuses
@@ -53,28 +54,36 @@ class RegistryWindowsUpdateRegistryControl
   }
 
   @override
-  Future<bool> writeStart(String serviceName, int startValue) async {
-    if (!Platform.isWindows) return false;
+  Future<RegistryWriteOutcome> writeStart(
+    String serviceName,
+    int startValue,
+  ) async {
+    if (!Platform.isWindows) {
+      return const RegistryWriteOutcome.failed(0, keyOpened: false);
+    }
     final Pointer<Utf16> path = '$_servicesKey\\$serviceName'.toNativeUtf16();
     final Pointer<HKEY> key = calloc<HKEY>();
     try {
-      if (RegOpenKeyEx(
-              HKEY_LOCAL_MACHINE, path, 0, KEY_READ | KEY_WRITE, key) !=
-          ERROR_SUCCESS) {
-        return false;
+      final int opened =
+          RegOpenKeyEx(HKEY_LOCAL_MACHINE, path, 0, KEY_READ | KEY_WRITE, key);
+      if (opened != ERROR_SUCCESS) {
+        // A protected key fails here, before any value is touched.
+        return RegistryWriteOutcome.failed(opened, keyOpened: false);
       }
       final Pointer<Utf16> value = 'Start'.toNativeUtf16();
       final Pointer<DWORD> data = calloc<DWORD>()..value = startValue;
       try {
-        return RegSetValueEx(
-              key.value,
-              value,
-              0,
-              REG_DWORD,
-              data.cast<Uint8>(),
-              4,
-            ) ==
-            ERROR_SUCCESS;
+        final int written = RegSetValueEx(
+          key.value,
+          value,
+          0,
+          REG_DWORD,
+          data.cast<Uint8>(),
+          4,
+        );
+        return written == ERROR_SUCCESS
+            ? const RegistryWriteOutcome.ok()
+            : RegistryWriteOutcome.failed(written);
       } finally {
         free(value);
         calloc.free(data);

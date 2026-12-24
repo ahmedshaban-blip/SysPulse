@@ -5,6 +5,7 @@ import '../../domain/entities/windows_update_level.dart';
 import '../../domain/entities/windows_update_record.dart';
 import '../../domain/repositories/windows_update_registry_control.dart';
 import '../../domain/repositories/windows_update_service_control.dart';
+import '../../domain/repositories/windows_update_system_writer.dart';
 import '../../domain/repositories/windows_update_store.dart';
 import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/update_date_format.dart';
@@ -24,10 +25,11 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     DateTime Function()? now,
     this.strings = englishWindowsUpdateStrings,
     WindowsUpdateRegistryControl? registry,
+    WindowsUpdateSystemWriter? system,
   })  : _store = store,
         _isElevated = isElevated,
         _now = now ?? DateTime.now,
-        _applier = WindowsUpdateApplier(services, registry),
+        _applier = WindowsUpdateApplier(services, registry, system),
         super(const WindowsUpdateState());
 
   final WindowsUpdateStore _store;
@@ -89,6 +91,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     final DisableOutcome outcome = await _applier.disable(record.originals);
     final List<String> refused = outcome.refused;
     final List<String> stillEnabled = outcome.stillEnabled;
+    final Map<String, String> errors = outcome.errors;
     final int changed = outcome.originals.length - stillEnabled.length;
     await _store.save(
       WindowsUpdateRecord(
@@ -115,11 +118,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
             : (stillEnabled.isEmpty
                 ? UpdateOutcome.success
                 : UpdateOutcome.partial),
-        error: refused.isEmpty
-            ? null
-            : fillTemplate(strings.refused, <String, String>{
-                'names': refused.join(', '),
-              }),
+        error: refused.isEmpty ? null : _refusedLine(refused, errors),
       ),
     );
   }
@@ -140,7 +139,9 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
       emit(state.copyWith(errorMessage: adminNeeded, clearStatus: true));
       return;
     }
-    final List<String> refused = await _applier.restore(record.originals);
+    final RestoreOutcome outcome = await _applier.restore(record.originals);
+    final List<String> refused = outcome.refused;
+    final Map<String, String> errors = outcome.errors;
     // Restore undoes the level it can: the services go back, and a pause that
     // was set underneath them stays set. A pause on its own is the level, so
     // restoring it clears it.
@@ -156,13 +157,22 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
         action: UpdateActionKind.restore,
         outcome:
             refused.isEmpty ? UpdateOutcome.success : UpdateOutcome.failure,
-        error: refused.isEmpty
-            ? null
-            : fillTemplate(strings.refused, <String, String>{
-                'names': refused.join(', '),
-              }),
+        error: refused.isEmpty ? null : _refusedLine(refused, errors),
       ),
     );
+  }
+
+  /// Names the services Windows refused and says why, with the Win32 code, so
+  /// the reason is a fact the app read rather than a guess.
+  String _refusedLine(List<String> refused, Map<String, String> errors) {
+    final String names = fillTemplate(strings.refused, <String, String>{
+      'names': refused.join(', '),
+    });
+    final List<String> reasons = <String>[
+      for (final String name in refused)
+        if (errors[name] != null) '$name: ${errors[name]}',
+    ];
+    return reasons.isEmpty ? names : '$names ${reasons.join('; ')}.';
   }
 
   WindowsUpdateState _view(

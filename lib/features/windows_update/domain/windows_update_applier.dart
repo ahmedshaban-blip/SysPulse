@@ -1,34 +1,38 @@
 import '../../services_manager/domain/entities/windows_service.dart';
+import 'entities/registry_write_outcome.dart';
 import 'entities/update_service_record.dart';
 import 'repositories/windows_update_registry_control.dart';
 import 'repositories/windows_update_service_control.dart';
+import 'repositories/windows_update_system_writer.dart';
 
-/// What a disable found and what Windows refused, so the cubit can save the
-/// record and say what happened.
 typedef DisableOutcome = ({
   Map<String, UpdateServiceRecord> originals,
   List<String> refused,
 
-  /// The services that are still enabled after the attempt, named so the card
-  /// can say which ones and never claim a full disable that did not happen.
+  /// Still enabled afterwards, named so the card never claims a full disable.
   List<String> stillEnabled,
+
+  /// Why each refused service stayed enabled: the Win32 code and its name.
+  Map<String, String> errors,
 });
 
-/// The writes themselves, kept out of the cubit: turn all five off, and put
-/// each one back the way it was found.
+typedef RestoreOutcome = ({List<String> refused, Map<String, String> errors});
+
+/// Turns all five off, and puts each one back.
 class WindowsUpdateApplier {
-  const WindowsUpdateApplier(this._services, [this._registry]);
+  const WindowsUpdateApplier(this._services, [this._registry, this._system]);
 
   final WindowsUpdateServiceControl _services;
-
-  /// Windows refuses a start-type change for some services through the SCM
-  /// (DoSvc and WaaSMedicSvc among them), but lets an elevated process write
-  /// their `Start` value. This is that path.
   final WindowsUpdateRegistryControl? _registry;
 
+  /// Writes as SYSTEM, for keys an administrator cannot change.
+  final WindowsUpdateSystemWriter? _system;
+
+  static const int _startDisabled = 4;
+
   /// Records how each service looks before the first change, then disables it.
-  /// A service that was already recorded keeps its first record, so pressing
-  /// Disable twice cannot lose the way back.
+  /// An already-recorded service keeps its first record, so pressing Disable
+  /// twice cannot lose the way back.
   Future<DisableOutcome> disable(
     Map<String, UpdateServiceRecord> alreadyKnown,
   ) async {
@@ -39,17 +43,19 @@ class WindowsUpdateApplier {
       originals.putIfAbsent(found.name, () => found);
     }
     final List<String> refused = <String>[];
+    final Map<String, String> errors = <String, String>{};
     for (final UpdateServiceRecord found in current) {
       bool changed =
           await _services.setStartType(found.name, ServiceStartType.disabled);
       if (!changed) {
-        // The SCM refused; the registry may not. "Refused here, accepted
-        // there" is a success, with the original value kept for Restore.
+        // The SCM refused. The key may still accept it, and SYSTEM may accept
+        // what an administrator cannot: refused here, accepted there is a
+        // success, with the original value kept for Restore.
         final int? originalStart = await _registry?.readStart(found.name);
-        final bool written =
-            await _registry?.writeStart(found.name, _startDisabled) ?? false;
-        if (!written) {
+        final String? reason = await _writeStart(found.name, _startDisabled);
+        if (reason != null) {
           refused.add(found.name);
+          errors[found.name] = reason;
           continue;
         }
         originals[found.name] = UpdateServiceRecord(
@@ -62,32 +68,33 @@ class WindowsUpdateApplier {
       }
       if (found.wasRunning && !await _services.stop(found.name)) {
         refused.add(found.name);
+        errors[found.name] = 'the service did not stop';
       }
     }
     return (
       originals: originals,
       refused: refused,
       stillEnabled: await _stillEnabled(originals.keys.toSet()),
+      errors: errors,
     );
   }
 
-  /// Puts every start type back and restarts only what was running before. A
-  /// service that was changed through the registry is put back the same way,
-  /// with the exact value it had.
-  Future<List<String>> restore(
+  /// Puts every start type back, restarting only what ran before. A service
+  /// changed through the registry goes back the same way, exact value.
+  Future<RestoreOutcome> restore(
     Map<String, UpdateServiceRecord> originals,
   ) async {
     final List<String> refused = <String>[];
+    final Map<String, String> errors = <String, String>{};
     for (final UpdateServiceRecord found in originals.values) {
       bool changed;
       final int? originalStart = found.originalStart;
       if (originalStart != null) {
-        changed =
-            await _registry?.writeStart(found.name, originalStart) ?? false;
-        if (changed) {
-          // Best effort through the SCM too, so Windows' own cache agrees.
-          await _services.setStartType(found.name, found.startType);
-        }
+        final String? reason = await _writeStart(found.name, originalStart);
+        changed = reason == null;
+        if (reason != null) errors[found.name] = reason;
+        // Best effort through the SCM too, so Windows' cache agrees.
+        if (changed) await _services.setStartType(found.name, found.startType);
       } else {
         changed = await _services.setStartType(found.name, found.startType);
       }
@@ -97,13 +104,36 @@ class WindowsUpdateApplier {
       }
       if (found.wasRunning && !await _services.start(found.name)) {
         refused.add(found.name);
+        errors[found.name] = 'the service did not start';
       }
     }
-    return refused;
+    return (refused: refused, errors: errors);
   }
 
-  /// Which of the named services are still enabled, reading the SCM first and
-  /// the registry where the SCM cannot say.
+  /// Writes `Start`, administrator first and SYSTEM second. Returns null when
+  /// the value really changed, or the reason it did not.
+  Future<String?> _writeStart(String serviceName, int value) async {
+    final WindowsUpdateRegistryControl? registry = _registry;
+    final WindowsUpdateSystemWriter? system = _system;
+    String? reason =
+        registry == null ? 'the registry path is not available' : null;
+    if (registry != null) {
+      final RegistryWriteOutcome outcome =
+          await registry.writeStart(serviceName, value);
+      if (outcome.ok) return null;
+      reason = outcome.describe();
+    }
+    if (system == null) return reason;
+    final SystemWriteResult result =
+        await system.writeStart(serviceName, value);
+    if (!result.ok) {
+      return reason == null ? result.detail : '$reason; ${result.detail}';
+    }
+    // The task ran, but only the value proves the write.
+    final int? readBack = await registry?.readStart(serviceName);
+    return readBack == value ? null : 'the SYSTEM write did not take effect';
+  }
+
   Future<List<String>> _stillEnabled(Set<String> names) async {
     final List<UpdateServiceRecord> current = await _services.readServices();
     final List<String> enabled = <String>[];
@@ -118,6 +148,4 @@ class WindowsUpdateApplier {
     enabled.sort();
     return enabled;
   }
-
-  static const int _startDisabled = 4;
 }

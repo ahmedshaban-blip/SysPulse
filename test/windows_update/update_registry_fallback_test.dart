@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/features/services_manager/domain/entities/windows_service.dart';
 import 'package:syspulse/features/windows_update/data/shared_prefs_windows_update_store.dart';
 import 'package:syspulse/features/windows_update/domain/entities/windows_update_level.dart';
+import 'package:syspulse/features/windows_update/domain/entities/registry_write_outcome.dart';
 import 'package:syspulse/features/windows_update/domain/repositories/windows_update_registry_control.dart';
 import 'package:syspulse/features/windows_update/presentation/cubit/windows_update_cubit.dart';
 
@@ -27,11 +28,14 @@ class FakeRegistry implements WindowsUpdateRegistryControl {
   Future<int?> readStart(String serviceName) async => startValues[serviceName];
 
   @override
-  Future<bool> writeStart(String serviceName, int startValue) async {
-    if (refusing) return false;
+  Future<RegistryWriteOutcome> writeStart(
+    String serviceName,
+    int startValue,
+  ) async {
+    if (refusing) return const RegistryWriteOutcome.failed(5);
     writes.add('$serviceName:$startValue');
     startValues[serviceName] = startValue;
-    return true;
+    return const RegistryWriteOutcome.ok();
   }
 }
 
