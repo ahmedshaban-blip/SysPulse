@@ -10,6 +10,7 @@ import '../../features/process_manager/presentation/cubit/process_cubit.dart';
 import '../../features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../ipc/multi_window_ipc_service.dart';
 import 'catalog_dependencies.dart';
+import 'settings_dependencies.dart';
 import 'updater_dependencies.dart';
 import '../windows/win32_app_blocker_service.dart';
 import '../windows/win32_disk_cleaner_service.dart';
@@ -66,6 +67,7 @@ Future<void> configureDependencies() async {
   );
   registerCatalogDependencies(sl);
   await registerUpdaterDependencies(sl);
+  await registerSettingsDependencies(sl);
 
   // Feature Cubits
   sl.registerLazySingleton<ProcessCubit>(

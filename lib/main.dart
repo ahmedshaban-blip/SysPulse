@@ -4,24 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/app/syspulse_material_app.dart';
 import 'core/di/injection_container.dart';
 import 'core/ipc/multi_window_ipc_service.dart';
-import 'core/theme/app_theme.dart';
 import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
-import 'features/dashboard/presentation/pages/main_dashboard_page.dart';
 import 'features/disk_cleaner/presentation/cubit/cleaner_cubit.dart';
 import 'features/focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import 'features/overlay_widget/presentation/cubit/overlay_cubit.dart';
-import 'features/overlay_widget/presentation/cubit/overlay_state.dart'
-    as overlay;
 import 'features/overlay_widget/presentation/services/tray_service.dart';
 import 'features/port_monitor/presentation/cubit/port_monitor_cubit.dart';
 import 'features/process_manager/presentation/cubit/process_cubit.dart';
 import 'features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import 'features/apps_manager/presentation/cubit/apps_manager_cubit.dart';
 import 'features/auto_updater/presentation/cubit/update_cubit.dart';
-import 'features/auto_updater/presentation/widgets/update_check_host.dart';
+import 'features/settings/presentation/cubit/settings_cubit.dart';
 import 'features/services_manager/presentation/cubit/services_manager_cubit.dart';
 
 Future<void> main(List<String> args) async {
@@ -68,6 +65,8 @@ Future<void> main(List<String> args) async {
   final focusModeCubit = sl<FocusModeCubit>();
   final appsManagerCubit = sl<AppsManagerCubit>();
   final updateCubit = sl<UpdateCubit>();
+  final settingsCubit = sl<SettingsCubit>();
+  await settingsCubit.load();
   final servicesManagerCubit = sl<ServicesManagerCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
   if (launchedFromStartup) {
@@ -99,6 +98,7 @@ Future<void> main(List<String> args) async {
       focusModeCubit: focusModeCubit,
       appsManagerCubit: appsManagerCubit,
       updateCubit: updateCubit,
+      settingsCubit: settingsCubit,
       servicesManagerCubit: servicesManagerCubit,
       overlayCubit: overlayCubit,
       trayService: trayService,
@@ -117,6 +117,7 @@ class SysPulseMainApp extends StatefulWidget {
     required this.focusModeCubit,
     required this.appsManagerCubit,
     required this.updateCubit,
+    required this.settingsCubit,
     required this.servicesManagerCubit,
     required this.overlayCubit,
     required this.trayService,
@@ -130,6 +131,7 @@ class SysPulseMainApp extends StatefulWidget {
   final FocusModeCubit focusModeCubit;
   final AppsManagerCubit appsManagerCubit;
   final UpdateCubit updateCubit;
+  final SettingsCubit settingsCubit;
   final ServicesManagerCubit servicesManagerCubit;
   final OverlayCubit overlayCubit;
   final TrayService trayService;
@@ -174,24 +176,13 @@ class _SysPulseMainAppState extends State<SysPulseMainApp>
         BlocProvider<FocusModeCubit>.value(value: widget.focusModeCubit),
         BlocProvider<AppsManagerCubit>.value(value: widget.appsManagerCubit),
         BlocProvider<UpdateCubit>.value(value: widget.updateCubit),
+        BlocProvider<SettingsCubit>.value(value: widget.settingsCubit),
         BlocProvider<ServicesManagerCubit>.value(
           value: widget.servicesManagerCubit,
         ),
         BlocProvider<OverlayCubit>.value(value: widget.overlayCubit),
       ],
-      child: BlocBuilder<OverlayCubit, overlay.OverlayState>(
-        buildWhen: (prev, curr) => prev.themeMode != curr.themeMode,
-        builder: (context, state) {
-          return MaterialApp(
-            title: 'SysPulse',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: state.themeMode,
-            home: const UpdateCheckHost(child: MainDashboardPage()),
-          );
-        },
-      ),
+      child: const SysPulseMaterialApp(),
     );
   }
 }

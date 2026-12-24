@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../domain/entities/settings_snapshot.dart';
+import 'settings_prefs_keys.dart';
+
+/// Writes the whole snapshot. `launchWithWindows` is left out on purpose: the
+/// Run entry is the truth, and a second copy here could only disagree with it.
+Future<void> writeSettings(
+  SharedPreferences prefs,
+  SettingsSnapshot snapshot,
+) async {
+  await prefs.setString(
+    SettingsPrefsKeys.language,
+    snapshot.general.language.code,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.darkMode,
+    snapshot.general.themeMode != ThemeMode.light,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.startMinimized,
+    snapshot.general.startMinimized,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.singleInstance,
+    snapshot.general.singleInstance,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.checkForUpdates,
+    snapshot.general.checkForUpdates,
+  );
+
+  await prefs.setInt(
+    SettingsPrefsKeys.refreshSeconds,
+    snapshot.monitoring.refreshSeconds,
+  );
+  await prefs.setString(
+    SettingsPrefsKeys.widgetMetric,
+    snapshot.monitoring.widgetMetric.name,
+  );
+  await prefs.setInt(
+    SettingsPrefsKeys.heavyCpu,
+    snapshot.monitoring.heavyCpuPercent,
+  );
+  await prefs.setInt(
+    SettingsPrefsKeys.heavyMemory,
+    snapshot.monitoring.heavyMemoryMb,
+  );
+
+  await prefs.setBool(
+    SettingsPrefsKeys.confirmKill,
+    snapshot.safety.confirmBeforeKill,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.confirmFreeze,
+    snapshot.safety.confirmBeforeFreeze,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.restorePoint,
+    snapshot.safety.restorePointBeforeCleaning,
+  );
+  await prefs.setStringList(
+    SettingsPrefsKeys.protectedProcesses,
+    snapshot.safety.protectedProcesses,
+  );
+  await prefs.setStringList(
+    SettingsPrefsKeys.exceptions,
+    snapshot.safety.exceptions,
+  );
+
+  await prefs.setBool(
+    SettingsPrefsKeys.alertOnHeavyApp,
+    snapshot.notifications.alertOnHeavyApp,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.dailySummary,
+    snapshot.notifications.dailySummary,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.quietHoursEnabled,
+    snapshot.notifications.quietHoursEnabled,
+  );
+  await prefs.setInt(
+    SettingsPrefsKeys.quietStart,
+    snapshot.notifications.quietHoursStartMinutes,
+  );
+  await prefs.setInt(
+    SettingsPrefsKeys.quietEnd,
+    snapshot.notifications.quietHoursEndMinutes,
+  );
+
+  await prefs.setInt(
+    SettingsPrefsKeys.logRetention,
+    snapshot.data.logRetentionDays,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.diagnostics,
+    snapshot.advanced.diagnosticsEnabled,
+  );
+}

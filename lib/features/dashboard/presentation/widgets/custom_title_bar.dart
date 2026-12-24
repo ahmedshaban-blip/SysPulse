@@ -12,7 +12,7 @@ import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_state.dart'
     as overlay;
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
-import '../../../settings/presentation/widgets/startup_settings_dialog.dart';
+import '../../../settings/presentation/pages/settings_page.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_state.dart';
 
 class CustomTitleBar extends StatelessWidget {
@@ -91,7 +91,11 @@ class CustomTitleBar extends StatelessWidget {
           _TitleBarActionButton(
             tooltip: 'Settings',
             icon: Icons.settings_outlined,
-            onTap: () => StartupSettingsDialog.show(context),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext routeContext) => const SettingsPage(),
+              ),
+            ),
           ),
           // Floating Screen Widget Toggle
           BlocBuilder<OverlayCubit, overlay.OverlayState>(

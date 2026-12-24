@@ -1,0 +1,127 @@
+import '../../domain/entities/app_language.dart';
+import 'settings_strings_ar.dart';
+import 'settings_strings_en.dart';
+
+/// Every word the settings screen shows, in both languages.
+///
+/// Hand-rolled on purpose: the app has no ARB pipeline, and a screen with two
+/// languages does not need one. The English copy is also what the tests look
+/// for, so changing a label here changes what the app calls a setting.
+class SettingsStrings {
+  const SettingsStrings({
+    required this.title,
+    required this.general,
+    required this.monitoring,
+    required this.safety,
+    required this.notifications,
+    required this.data,
+    required this.advanced,
+    required this.startWithWindows,
+    required this.startMinimized,
+    required this.singleInstance,
+    required this.checkForUpdates,
+    required this.language,
+    required this.theme,
+    required this.themeDark,
+    required this.themeLight,
+    required this.themeSystem,
+    required this.english,
+    required this.arabic,
+    required this.refreshInterval,
+    required this.widgetMetric,
+    required this.metricCpu,
+    required this.metricMemory,
+    required this.metricBoth,
+    required this.heavyCpu,
+    required this.heavyMemory,
+    required this.seconds,
+    required this.percent,
+    required this.megabytes,
+    required this.confirmKill,
+    required this.confirmFreeze,
+    required this.restorePoint,
+    required this.protectedProcesses,
+    required this.exceptions,
+    required this.add,
+    required this.remove,
+    required this.emptyList,
+    required this.alertOnHeavyApp,
+    required this.dailySummary,
+    required this.quietHours,
+    required this.logRetention,
+    required this.days,
+    required this.exportLog,
+    required this.clearLog,
+    required this.exportSettings,
+    required this.importSettings,
+    required this.diagnostics,
+    required this.elevation,
+    required this.administrator,
+    required this.standardUser,
+    required this.logPath,
+    required this.pasteDocument,
+    required this.apply,
+  });
+
+  final String title;
+  final String general;
+  final String monitoring;
+  final String safety;
+  final String notifications;
+  final String data;
+  final String advanced;
+  final String startWithWindows;
+  final String startMinimized;
+  final String singleInstance;
+  final String checkForUpdates;
+  final String language;
+  final String theme;
+  final String themeDark;
+  final String themeLight;
+  final String themeSystem;
+  final String english;
+  final String arabic;
+  final String refreshInterval;
+  final String widgetMetric;
+  final String metricCpu;
+  final String metricMemory;
+  final String metricBoth;
+  final String heavyCpu;
+  final String heavyMemory;
+  final String seconds;
+  final String percent;
+  final String megabytes;
+  final String confirmKill;
+  final String confirmFreeze;
+  final String restorePoint;
+  final String protectedProcesses;
+  final String exceptions;
+  final String add;
+  final String remove;
+  final String emptyList;
+  final String alertOnHeavyApp;
+  final String dailySummary;
+  final String quietHours;
+  final String logRetention;
+  final String days;
+  final String exportLog;
+  final String clearLog;
+  final String exportSettings;
+  final String importSettings;
+  final String diagnostics;
+  final String elevation;
+  final String administrator;
+  final String standardUser;
+  final String logPath;
+  final String pasteDocument;
+  final String apply;
+
+  static SettingsStrings of(AppLanguage language) {
+    switch (language) {
+      case AppLanguage.arabic:
+        return arabicStrings;
+      case AppLanguage.english:
+        return englishStrings;
+    }
+  }
+}
