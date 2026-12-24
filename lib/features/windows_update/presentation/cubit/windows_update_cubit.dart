@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/windows_update_level.dart';
 import '../../domain/entities/windows_update_record.dart';
+import '../../domain/repositories/windows_update_registry_control.dart';
 import '../../domain/repositories/windows_update_service_control.dart';
 import '../../domain/repositories/windows_update_store.dart';
 import '../../../../core/l10n/l10n_fill.dart';
@@ -21,10 +22,11 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     required bool Function() isElevated,
     DateTime Function()? now,
     this.strings = englishWindowsUpdateStrings,
+    WindowsUpdateRegistryControl? registry,
   })  : _store = store,
         _isElevated = isElevated,
         _now = now ?? DateTime.now,
-        _applier = WindowsUpdateApplier(services),
+        _applier = WindowsUpdateApplier(services, registry),
         super(const WindowsUpdateState());
 
   final WindowsUpdateStore _store;
@@ -83,6 +85,8 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     final WindowsUpdateRecord record = await _store.load();
     final DisableOutcome outcome = await _applier.disable(record.originals);
     final List<String> refused = outcome.refused;
+    final List<String> stillEnabled = outcome.stillEnabled;
+    final int changed = outcome.originals.length - stillEnabled.length;
     await _store.save(
       WindowsUpdateRecord(
         pausedUntil: record.pausedUntil,
@@ -93,7 +97,15 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     emit(
       _view(
         await _store.load(),
-        status: strings.disabledStatus,
+        // The card never claims a full disable that did not happen.
+        status: stillEnabled.isEmpty
+            ? strings.disabledStatus
+            : fillTemplate(strings.partialStatus, <String, String>{
+                'changed': '$changed',
+                'total': '${outcome.originals.length}',
+                'names': stillEnabled.join(', '),
+              }),
+        stillEnabled: stillEnabled,
         error: refused.isEmpty
             ? null
             : fillTemplate(strings.refused, <String, String>{
@@ -145,13 +157,18 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     WindowsUpdateRecord record, {
     String? status,
     String? error,
+    List<String>? stillEnabled,
   }) {
     final DateTime now = _now();
     final DateTime? paused = record.pausedUntil;
     final bool isPaused = paused != null && paused.isAfter(now);
-    final WindowsUpdateLevel level = record.disabledSince != null
-        ? WindowsUpdateLevel.servicesDisabled
-        : (isPaused ? WindowsUpdateLevel.paused : WindowsUpdateLevel.active);
+    final List<String> remaining = stillEnabled ?? state.stillEnabled;
+    final bool partial = record.disabledSince != null && remaining.isNotEmpty;
+    final WindowsUpdateLevel level = record.disabledSince == null
+        ? (isPaused ? WindowsUpdateLevel.paused : WindowsUpdateLevel.active)
+        : (partial
+            ? WindowsUpdateLevel.servicesPartiallyDisabled
+            : WindowsUpdateLevel.servicesDisabled);
     return state.copyWith(
       level: level,
       pausedUntil: isPaused ? paused : null,
@@ -161,6 +178,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
       errorMessage: error,
       clearStatus: status == null,
       clearError: error == null,
+      stillEnabled: stillEnabled,
       clearPaused: !isPaused,
       clearDisabled: record.disabledSince == null,
     );

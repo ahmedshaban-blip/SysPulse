@@ -13,6 +13,7 @@ class WindowsUpdateState extends Equatable {
     this.statusMessage,
     this.errorMessage,
     this.weeks = 2,
+    this.stillEnabled = const <String>[],
   });
 
   final WindowsUpdateLevel level;
@@ -25,6 +26,10 @@ class WindowsUpdateState extends Equatable {
   /// The pause length the user picked, before pressing Pause.
   final int weeks;
 
+  /// Services the last action could not turn off, so the card can name them
+  /// instead of claiming a full disable.
+  final List<String> stillEnabled;
+
   WindowsUpdateState copyWith({
     WindowsUpdateLevel? level,
     DateTime? pausedUntil,
@@ -33,6 +38,7 @@ class WindowsUpdateState extends Equatable {
     String? statusMessage,
     String? errorMessage,
     int? weeks,
+    List<String>? stillEnabled,
     bool clearPaused = false,
     bool clearDisabled = false,
     bool clearStatus = false,
@@ -47,6 +53,7 @@ class WindowsUpdateState extends Equatable {
       statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       weeks: weeks ?? this.weeks,
+      stillEnabled: stillEnabled ?? this.stillEnabled,
     );
   }
 
@@ -59,5 +66,6 @@ class WindowsUpdateState extends Equatable {
         statusMessage,
         errorMessage,
         weeks,
+        stillEnabled,
       ];
 }

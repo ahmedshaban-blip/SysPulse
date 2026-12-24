@@ -71,7 +71,8 @@ void main() {
     expect(cubit.state.disabledSince, isNull);
   });
 
-  test('pausing while services are disabled keeps the stronger level', () async {
+  test('pausing while services are disabled keeps the stronger level',
+      () async {
     final WindowsUpdateCubit cubit = await openWindowsUpdate(
       services: FakeServiceControl(),
       now: () => clockStart,
@@ -93,14 +94,14 @@ void main() {
     addTearDown(paused.close);
     await paused.pauseForWeeks(2);
 
-    final WindowsUpdateCubit reopened =
-        await openWindowsUpdate(services: FakeServiceControl(), now: () => clockStart);
+    final WindowsUpdateCubit reopened = await openWindowsUpdate(
+        services: FakeServiceControl(), now: () => clockStart);
     addTearDown(reopened.close);
     expect(reopened.state.level, WindowsUpdateLevel.paused);
 
     await reopened.disableServices();
-    final WindowsUpdateCubit again =
-        await openWindowsUpdate(services: FakeServiceControl(), now: () => clockStart);
+    final WindowsUpdateCubit again = await openWindowsUpdate(
+        services: FakeServiceControl(), now: () => clockStart);
     addTearDown(again.close);
     expect(again.state.level, WindowsUpdateLevel.servicesDisabled);
   });

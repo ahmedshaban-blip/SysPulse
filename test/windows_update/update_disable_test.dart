@@ -18,7 +18,8 @@ void main() {
   test('disabling records the original start type of all five services',
       () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
 
     await cubit.disableServices();
@@ -35,7 +36,8 @@ void main() {
   test('restore puts every start type back and restarts only what was running',
       () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
     await cubit.disableServices();
 
@@ -60,7 +62,8 @@ void main() {
 
   test('disabling twice does not overwrite the recorded originals', () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
     await cubit.disableServices();
     await cubit.disableServices();
@@ -71,10 +74,10 @@ void main() {
     expect(services.startTypes['wuauserv'], ServiceStartType.manual);
   });
 
-  test('restore is idempotent and says there is nothing to restore',
-      () async {
+  test('restore is idempotent and says there is nothing to restore', () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
     await cubit.disableServices();
     await cubit.restore();
@@ -84,29 +87,34 @@ void main() {
 
     expect(services.calls.length, callsAfterFirst);
     expect(cubit.state.level, WindowsUpdateLevel.active);
-    expect(cubit.state.statusMessage!.toLowerCase(), contains('nothing to restore'));
+    expect(cubit.state.statusMessage!.toLowerCase(),
+        contains('nothing to restore'));
   });
 
   test('restore with nothing changed is a no-op, not an error', () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
 
     await cubit.restore();
 
     expect(services.calls, isEmpty);
     expect(cubit.state.errorMessage, isNull);
-    expect(cubit.state.statusMessage!.toLowerCase(), contains('nothing to restore'));
+    expect(cubit.state.statusMessage!.toLowerCase(),
+        contains('nothing to restore'));
   });
 
   test('the records survive a restart, so Restore still works after one',
       () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit first = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit first =
+        await openWindowsUpdate(services: services);
     addTearDown(first.close);
     await first.disableServices();
 
-    final WindowsUpdateCubit second = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit second =
+        await openWindowsUpdate(services: services);
     addTearDown(second.close);
     expect(second.state.level, WindowsUpdateLevel.servicesDisabled);
 
@@ -133,7 +141,8 @@ void main() {
       () async {
     final FakeServiceControl services = FakeServiceControl()
       ..refusing.add('BITS');
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
 
     await cubit.disableServices();

@@ -14,9 +14,13 @@ const WindowsUpdateStrings englishWindowsUpdateStrings = WindowsUpdateStrings(
       'exactly as it was found.',
   activeLine: 'Windows Update is active.',
   pausedLine: 'Windows Update is paused until {date}.',
+  partialLine:
+      'Only {changed} of {total} services are disabled. Still enabled: {names}.',
   disabledLine: 'Windows Update services are disabled since {date}.',
   adminNeeded: 'Administrator permission is required to change Windows Update.',
   pausedStatus: 'Windows Update is paused until {date}.',
+  partialStatus:
+      'Disabled {changed} of {total} services. Windows refused {names}.',
   disabledStatus: 'Windows Update services are disabled.',
   restoredStatus: 'Everything restored: services are back as they were.',
   nothingToRestore: 'There is nothing to restore.',

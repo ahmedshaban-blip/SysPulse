@@ -7,11 +7,16 @@ class UpdateServiceRecord {
     required this.name,
     required this.startType,
     required this.wasRunning,
+    this.originalStart,
   });
 
   final String name;
   final ServiceStartType startType;
   final bool wasRunning;
+
+  /// The service's own `Start` DWORD when it had to be changed through the
+  /// registry because the SCM refused it, so Restore can put it back exactly.
+  final int? originalStart;
 
   @override
   String toString() =>

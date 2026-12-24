@@ -16,9 +16,11 @@ class WindowsUpdateStrings {
     required this.disableCopy,
     required this.activeLine,
     required this.pausedLine,
+    required this.partialLine,
     required this.disabledLine,
     required this.adminNeeded,
     required this.pausedStatus,
+    required this.partialStatus,
     required this.disabledStatus,
     required this.restoredStatus,
     required this.nothingToRestore,
@@ -41,11 +43,16 @@ class WindowsUpdateStrings {
   final String pausedLine;
 
   /// `{date}` is the day the services were stopped.
+  /// `{changed}`, `{total}` and `{names}`.
+  final String partialLine;
   final String disabledLine;
   final String adminNeeded;
 
   /// `{date}` is the day the pause ends.
   final String pausedStatus;
+
+  /// `{changed}`, `{total}` and `{names}`.
+  final String partialStatus;
   final String disabledStatus;
   final String restoredStatus;
   final String nothingToRestore;

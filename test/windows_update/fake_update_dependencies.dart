@@ -39,7 +39,8 @@ class FakeServiceControl implements WindowsUpdateServiceControl {
   final List<String> calls = <String>[];
 
   @override
-  Future<List<UpdateServiceRecord>> readServices() async => <UpdateServiceRecord>[
+  Future<List<UpdateServiceRecord>> readServices() async =>
+      <UpdateServiceRecord>[
         for (final String name in startTypes.keys)
           UpdateServiceRecord(
             name: name,

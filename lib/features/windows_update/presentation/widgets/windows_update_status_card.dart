@@ -23,6 +23,15 @@ class WindowsUpdateStatusCard extends StatelessWidget {
               'date': formatUpdateDate(state.pausedUntil!),
             },
           ),
+        WindowsUpdateLevel.servicesPartiallyDisabled => fillTemplate(
+            strings.partialLine,
+            <String, String>{
+              'changed':
+                  '${state.stillEnabled.isEmpty ? 0 : 5 - state.stillEnabled.length}',
+              'total': '5',
+              'names': state.stillEnabled.join(', '),
+            },
+          ),
         WindowsUpdateLevel.servicesDisabled => fillTemplate(
             strings.disabledLine,
             <String, String>{

@@ -15,9 +15,12 @@ const WindowsUpdateStrings arabicWindowsUpdateStrings = WindowsUpdateStrings(
       'وBITS وWaaSMedicSvc. والاستعادة تعيد كل خدمة كما كانت بالضبط.',
   activeLine: 'تحديثات ويندوز تعمل الآن.',
   pausedLine: 'تحديثات ويندوز موقوفة مؤقتًا حتى {date}.',
+  partialLine:
+      'تم تعطيل {changed} من {total} خدمات فقط. ما زالت تعمل: {names}.',
   disabledLine: 'خدمات تحديثات ويندوز معطَّلة منذ {date}.',
   adminNeeded: 'تحتاج تغيير تحديثات ويندوز إلى صلاحية مدير النظام.',
   pausedStatus: 'تحديثات ويندوز موقوفة مؤقتًا حتى {date}.',
+  partialStatus: 'تم تعطيل {changed} من {total} خدمات. رفض ويندوز {names}.',
   disabledStatus: 'خدمات تحديثات ويندوز معطَّلة.',
   restoredStatus: 'تمت استعادة كل شيء: الخدمات عادت كما كانت.',
   nothingToRestore: 'لا يوجد ما يمكن استعادته.',

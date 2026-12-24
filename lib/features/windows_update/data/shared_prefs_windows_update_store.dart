@@ -47,11 +47,13 @@ class SharedPrefsWindowsUpdateStore implements WindowsUpdateStore {
     }
   }
 
-  /// `name|startType|running`, one service per entry.
+  /// `name|startType|running|originalStart`, one service per entry. Older
+  /// records have three fields and read back without an original value.
   List<String> _encode(Map<String, UpdateServiceRecord> originals) {
     return <String>[
       for (final UpdateServiceRecord record in originals.values)
-        '${record.name}|${record.startType.name}|${record.wasRunning}',
+        '${record.name}|${record.startType.name}|${record.wasRunning}|'
+            '${record.originalStart ?? ''}',
     ];
   }
 
@@ -60,7 +62,7 @@ class SharedPrefsWindowsUpdateStore implements WindowsUpdateStore {
         <String, UpdateServiceRecord>{};
     for (final String entry in entries) {
       final List<String> parts = entry.split('|');
-      if (parts.length != 3) continue;
+      if (parts.length < 3) continue;
       final String name = parts[0];
       originals[name] = UpdateServiceRecord(
         name: name,
@@ -69,6 +71,9 @@ class SharedPrefsWindowsUpdateStore implements WindowsUpdateStore {
           orElse: () => ServiceStartType.unknown,
         ),
         wasRunning: parts[2] == 'true',
+        originalStart: parts.length > 3 && parts[3].isNotEmpty
+            ? int.tryParse(parts[3])
+            : null,
       );
     }
     return originals;

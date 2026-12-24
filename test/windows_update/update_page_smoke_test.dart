@@ -76,7 +76,8 @@ void main() {
     expect(find.textContaining('2027'), findsWidgets);
   });
 
-  testWidgets('a machine with the services off shows the date they were stopped',
+  testWidgets(
+      'a machine with the services off shows the date they were stopped',
       (WidgetTester tester) async {
     final WindowsUpdateCubit cubit = await pumpPage(tester);
 

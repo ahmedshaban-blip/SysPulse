@@ -59,7 +59,8 @@ void main() {
 
   test('pausing does not touch a single service', () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
 
     await cubit.pauseForWeeks(2);
@@ -83,7 +84,8 @@ void main() {
 
   test('restoring clears the pause and nothing else', () async {
     final FakeServiceControl services = FakeServiceControl();
-    final WindowsUpdateCubit cubit = await openWindowsUpdate(services: services);
+    final WindowsUpdateCubit cubit =
+        await openWindowsUpdate(services: services);
     addTearDown(cubit.close);
     await cubit.pauseForWeeks(4);
 
