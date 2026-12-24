@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/focus_strings.dart';
 import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../../../process_manager/presentation/cubit/process_state.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
@@ -28,7 +31,10 @@ class _FocusModeViewState extends State<FocusModeView> {
 
   @override
   Widget build(BuildContext context) {
+    final FocusStrings strings = FocusStrings.of(languageOf(context));
     final tokens = context.quvlox;
+    // The status lines the cubit composes follow the chosen language.
+    context.read<FocusModeCubit>().setStrings(strings);
 
     return BlocBuilder<FocusModeCubit, FocusModeState>(
       builder: (context, state) {
@@ -42,9 +48,8 @@ class _FocusModeViewState extends State<FocusModeView> {
                   color: tokens.surface,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: state.isActive
-                        ? tokens.primary
-                        : tokens.borderSubtle,
+                    color:
+                        state.isActive ? tokens.primary : tokens.borderSubtle,
                     width: 1,
                   ),
                 ),
@@ -86,8 +91,8 @@ class _FocusModeViewState extends State<FocusModeView> {
                               children: <Widget>[
                                 Text(
                                   state.isActive
-                                      ? 'FOCUS & GAMING MODE ACTIVE'
-                                      : 'Focus & Gaming Mode Standby',
+                                      ? strings.activeTitle
+                                      : strings.standbyTitle,
                                   style: AppTheme.display(
                                     context,
                                     fontSize: 16,
@@ -98,8 +103,14 @@ class _FocusModeViewState extends State<FocusModeView> {
                                 ),
                                 Text(
                                   state.isActive
-                                      ? '${state.activeAffectedApps.length} app(s) frozen • Click Deactivate to restore all apps & Power Plan.'
-                                      : 'One click freezes heavy apps, purges RAM, and switches Windows Power Plan.',
+                                      ? fillTemplate(
+                                          strings.activeSubtitle,
+                                          <String, String>{
+                                            'n':
+                                                '${state.activeAffectedApps.length}',
+                                          },
+                                        )
+                                      : strings.standbySubtitle,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: tokens.textSecondary,
@@ -138,10 +149,10 @@ class _FocusModeViewState extends State<FocusModeView> {
                             ),
                             label: Text(
                               state.isTransitioning
-                                  ? 'Applying...'
+                                  ? strings.applying
                                   : (state.isActive
-                                      ? 'Deactivate & Restore'
-                                      : 'Activate Focus Mode'),
+                                      ? strings.deactivate
+                                      : strings.activate),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
@@ -176,7 +187,7 @@ class _FocusModeViewState extends State<FocusModeView> {
                     ],
                     const SizedBox(height: 14),
                     Text(
-                      'AUTOMATION PIPELINE CONTROLS',
+                      strings.pipelineTitle,
                       style: AppTheme.mono(
                         context,
                         fontSize: 10,
@@ -186,10 +197,10 @@ class _FocusModeViewState extends State<FocusModeView> {
                     ),
                     const SizedBox(height: 8),
                     _ConfigSwitchRow(
-                      title: 'Freeze Method: True Suspend (0.0% CPU)',
+                      title: strings.freezeMethodTitle,
                       subtitle: state.useSuspendMode
-                          ? 'Uses NtSuspendProcess (freezes apps to 0% CPU, restores tabs cleanly on exit).'
-                          : 'Uses Windows 11 EcoQoS Efficiency Mode (keeps apps alive at lowest priority).',
+                          ? strings.freezeMethodSuspend
+                          : strings.freezeMethodEco,
                       value: state.useSuspendMode,
                       onChanged: state.isActive
                           ? null
@@ -199,9 +210,8 @@ class _FocusModeViewState extends State<FocusModeView> {
                     ),
                     const SizedBox(height: 8),
                     _ConfigSwitchRow(
-                      title: 'Purge Standby RAM on Activation',
-                      subtitle:
-                          'Runs psapi.dll EmptyWorkingSet immediately when Focus Mode starts.',
+                      title: strings.purgeTitle,
+                      subtitle: strings.purgeSubtitle,
                       value: state.purgeRamOnActivate,
                       onChanged: (v) => context
                           .read<FocusModeCubit>()
@@ -209,9 +219,8 @@ class _FocusModeViewState extends State<FocusModeView> {
                     ),
                     const SizedBox(height: 8),
                     _ConfigSwitchRow(
-                      title: 'Switch Power Plan & Restore Automatically',
-                      subtitle:
-                          'Activates selected Windows Power Plan and reverts to previous plan when turned OFF.',
+                      title: strings.planTitle,
+                      subtitle: strings.planSubtitle,
                       value: state.switchPowerPlanOnActivate,
                       onChanged: (v) => context
                           .read<FocusModeCubit>()
@@ -243,7 +252,7 @@ class _FocusModeViewState extends State<FocusModeView> {
                             child: Row(
                               children: <Widget>[
                                 Text(
-                                  'Target Power Plan:',
+                                  strings.targetPlan,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: tokens.textSecondary,
@@ -257,11 +266,9 @@ class _FocusModeViewState extends State<FocusModeView> {
                                     underline: const SizedBox.shrink(),
                                     dropdownColor: tokens.surfaceElevated,
                                     items: <DropdownMenuItem<String>>[
-                                      const DropdownMenuItem<String>(
+                                      DropdownMenuItem<String>(
                                         value: '',
-                                        child: Text(
-                                          'Auto: High Performance Preset',
-                                        ),
+                                        child: Text(strings.autoPlan),
                                       ),
                                       ...plans.map(
                                         (p) => DropdownMenuItem<String>(
@@ -304,7 +311,9 @@ class _FocusModeViewState extends State<FocusModeView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Apps to Freeze During Focus (${state.targetExecutables.length})',
+                      fillTemplate(strings.targetsTitle, <String, String>{
+                        'n': '${state.targetExecutables.length}',
+                      }),
                       style: AppTheme.display(context, fontSize: 15),
                     ),
                     const SizedBox(height: 8),
@@ -313,8 +322,8 @@ class _FocusModeViewState extends State<FocusModeView> {
                         Expanded(
                           child: TextField(
                             controller: _exeController,
-                            decoration: const InputDecoration(
-                              hintText: 'Add .exe (e.g. discord.exe)',
+                            decoration: InputDecoration(
+                              hintText: strings.addHint,
                             ),
                           ),
                         ),
@@ -336,7 +345,7 @@ class _FocusModeViewState extends State<FocusModeView> {
                               vertical: 12,
                             ),
                           ),
-                          child: const Text('Add'),
+                          child: Text(strings.add),
                         ),
                       ],
                     ),
@@ -359,7 +368,7 @@ class _FocusModeViewState extends State<FocusModeView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'QUICK ADD RUNNING APPS',
+                              strings.quickAdd,
                               style: AppTheme.mono(
                                 context,
                                 fontSize: 10,
@@ -434,7 +443,7 @@ class _FocusModeViewState extends State<FocusModeView> {
                                 ),
                                 if (isCurrentlyFrozen)
                                   Text(
-                                    'FROZEN',
+                                    strings.frozen,
                                     style: AppTheme.mono(
                                       context,
                                       fontSize: 9,
@@ -443,7 +452,7 @@ class _FocusModeViewState extends State<FocusModeView> {
                                     ),
                                   ),
                                 IconButton(
-                                  tooltip: 'Remove from Focus Profile',
+                                  tooltip: strings.removeFromProfile,
                                   visualDensity: VisualDensity.compact,
                                   onPressed: state.isActive
                                       ? null

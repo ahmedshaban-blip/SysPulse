@@ -33,6 +33,8 @@ void main() {
   bool looksLikeCopy(String literal) {
     if (literal.isEmpty) return false;
     if (allowedLiterals.contains(literal)) return false;
+    // `$name.exe`: a value with an extension, not a sentence.
+    if (RegExp(r'^\$\{?\w+\}?\.\w+$').hasMatch(literal)) return false;
     if (!RegExp(r'[A-Za-z\u0600-\u06FF]').hasMatch(literal)) return false;
     if (RegExp(r'^[a-z0-9_]+$').hasMatch(literal)) return false;
     if (RegExp(r'^[A-Za-z0-9_./\\-]+\.(dart|exe|json|png|svg|ttf)$')

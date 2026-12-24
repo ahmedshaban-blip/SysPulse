@@ -62,8 +62,7 @@ class FocusModeState extends Equatable {
           ? null
           : (previousPowerPlanGuid ?? this.previousPowerPlanGuid),
       lastRamFreedMb: lastRamFreedMb ?? this.lastRamFreedMb,
-      statusMessage:
-          clearStatus ? null : (statusMessage ?? this.statusMessage),
+      statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
     );
   }
 

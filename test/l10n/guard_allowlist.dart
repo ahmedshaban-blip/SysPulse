@@ -11,6 +11,8 @@ const Set<String> allowedLiterals = <String>{
   'SysPulse', 'QUVLOX TELEMETRY', 'QUVLOX',
   // Keys, ids and formats: stored, never shown.
   'yyyy-MM-dd', 'HH:mm', '0', '1',
+  // File extensions and suffixes: not words.
+  '.exe', 'exe', '.dll', '.json', '.png', '.ttf',
 };
 
 /// Native literals that are not UI copy: brand, registry paths, window class

@@ -4,16 +4,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/windows/protected_system_whitelist.dart';
 import '../../../../core/windows/win32_power_plan_service.dart';
 import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
+import '../l10n/focus_strings.dart';
+import '../l10n/focus_strings_en.dart';
 import 'focus_mode_state.dart';
 
 class FocusModeCubit extends Cubit<FocusModeState> {
   FocusModeCubit({
     required SharedPreferences prefs,
     required Win32PowerPlanService powerPlanService,
+    this.strings = englishFocusStrings,
   })  : _prefs = prefs,
         _powerPlanService = powerPlanService,
         super(
@@ -32,6 +36,11 @@ class FocusModeCubit extends Cubit<FocusModeState> {
             targetPowerPlanGuid: prefs.getString(_targetPlanKey) ?? '',
           ),
         );
+
+  /// The words its status lines are built from; the view sets the language.
+  FocusStrings strings;
+
+  void setStrings(FocusStrings next) => strings = next;
 
   static const String _targetsKey = 'syspulse_focus_targets_v1';
   static const String _useSuspendKey = 'syspulse_focus_use_suspend_v1';
@@ -109,8 +118,13 @@ class FocusModeCubit extends Cubit<FocusModeState> {
         activeAffectedApps: affected,
         previousPowerPlanGuid: prevGuid,
         lastRamFreedMb: freedMb,
-        statusMessage:
-            'Focus Mode ON: ${affected.length} app(s) ${state.useSuspendMode ? "suspended to 0% CPU" : "throttled"} • +${freedMb.toStringAsFixed(0)} MB RAM freed.',
+        statusMessage: fillTemplate(strings.onLine, <String, String>{
+          'apps': '${affected.length}',
+          'method': state.useSuspendMode
+              ? strings.methodSuspend
+              : strings.methodThrottled,
+          'mb': freedMb.toStringAsFixed(0),
+        }),
       ),
     );
     _scheduleStatusDismiss();
@@ -150,8 +164,9 @@ class FocusModeCubit extends Cubit<FocusModeState> {
         isTransitioning: false,
         activeAffectedApps: const <String>[],
         clearPreviousPlan: true,
-        statusMessage:
-            'Focus Mode OFF: Restored $restoredCount app(s) and original Power Plan.',
+        statusMessage: fillTemplate(strings.offLine, <String, String>{
+          'n': '$restoredCount',
+        }),
       ),
     );
     _scheduleStatusDismiss();
@@ -166,8 +181,9 @@ class FocusModeCubit extends Cubit<FocusModeState> {
     if (ProtectedSystemWhitelist.isProtected(normalized)) {
       emit(
         state.copyWith(
-          statusMessage:
-              'Safety Guardrail: "$normalized" is protected and cannot be added.',
+          statusMessage: fillTemplate(strings.protectedGuard, <String, String>{
+            'app': normalized,
+          }),
         ),
       );
       _scheduleStatusDismiss();
