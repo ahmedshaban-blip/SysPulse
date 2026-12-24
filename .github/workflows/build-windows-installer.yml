@@ -166,7 +166,12 @@ jobs:
             # Annotations are readable through the API without admin rights,
             # which job logs are not.
             Write-Host "::error::ISCC exited with code $isccCode"
-            Get-Content $isccLog | ForEach-Object { Write-Host "::error::$_" }
+            # Only the lines that carry the reason: GitHub caps annotations per
+            # step, and the banner would eat the whole budget.
+            Get-Content $isccLog |
+              Where-Object { $_ -match 'Error|error|Warning|warning' } |
+              Select-Object -First 8 |
+              ForEach-Object { Write-Host "::error::$_" }
             throw "Inno Setup compiler failed with exit code $isccCode"
           }
 
