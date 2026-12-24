@@ -9,6 +9,7 @@ import 'package:syspulse/core/app/shutdown_effects.dart';
 import 'package:syspulse/core/theme/quvlox_tokens.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:syspulse/features/settings/presentation/pages/settings_page.dart';
+import 'package:syspulse/features/settings/presentation/widgets/settings_back_button.dart';
 
 import 'fake_settings_dependencies.dart';
 
@@ -67,7 +68,7 @@ void main() {
       (WidgetTester tester) async {
     await openOnDashboard(tester);
 
-    await tester.tap(find.byTooltip('Back to the dashboard'));
+    await tester.tap(find.byType(SettingsBackButton));
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsPage), findsNothing);
@@ -89,7 +90,7 @@ void main() {
   testWidgets('the settings screen can be opened again after leaving it',
       (WidgetTester tester) async {
     await openOnDashboard(tester);
-    await tester.tap(find.byTooltip('Back to the dashboard'));
+    await tester.tap(find.byType(SettingsBackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('open settings'));
