@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/apps_strings.dart';
 import '../../domain/entities/installed_app.dart';
 import 'dialog_primitives.dart';
 
@@ -27,12 +30,20 @@ Future<UninstallChoice?> showUninstallDialog(
     builder: (BuildContext dialogContext) {
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setState) {
+          final AppsStrings strings = AppsStrings.of(languageOf(context));
           return AlertDialog(
             title: Row(
               children: <Widget>[
-                Icon(Icons.delete_outline_rounded, color: tokens.accent, size: 20),
+                Icon(Icons.delete_outline_rounded,
+                    color: tokens.accent, size: 20),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Uninstall ${app.displayName}?')),
+                Expanded(
+                  child: Text(
+                    fillTemplate(strings.uninstallTitle, <String, String>{
+                      'app': app.displayName,
+                    }),
+                  ),
+                ),
               ],
             ),
             content: SizedBox(
@@ -41,22 +52,32 @@ Future<UninstallChoice?> showUninstallDialog(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  DialogKeyValueRow(label: 'PUBLISHER', value: app.publisher.isEmpty ? 'Unknown' : app.publisher),
-                  DialogKeyValueRow(label: 'VERSION', value: app.version.isEmpty ? 'Unknown' : app.version),
-                  DialogKeyValueRow(label: 'SIZE', value: app.sizeLabel),
                   DialogKeyValueRow(
-                    label: 'REMOVAL',
+                      label: strings.publisherLabel,
+                      value: app.publisher.isEmpty
+                          ? strings.unknown
+                          : app.publisher),
+                  DialogKeyValueRow(
+                      label: strings.versionLabel,
+                      value:
+                          app.version.isEmpty ? strings.unknown : app.version),
+                  DialogKeyValueRow(
+                      label: strings.sizeLabel, value: app.sizeLabel),
+                  DialogKeyValueRow(
+                    label: strings.removalLabel,
                     value: app.isStoreApp
-                        ? 'Store package (Remove-AppxPackage)'
+                        ? strings.storePackage
                         : app.productCode != null
-                            ? 'MSI · ${app.productCode}'
-                            : 'Vendor uninstaller',
+                            ? fillTemplate(strings.msiPackage, <String, String>{
+                                'code': '${app.productCode}',
+                              })
+                            : strings.vendorUninstaller,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     app.isStoreApp
-                        ? 'The package is removed from this PC. Your files in the app account stay untouched, and the Store can install it again.'
-                        : 'This runs the vendor uninstaller. Anything it leaves behind can be reviewed afterwards.',
+                        ? strings.storeRemovalNote
+                        : strings.vendorRemovalNote,
                     style: TextStyle(
                       fontSize: 12,
                       color: tokens.textSecondary,
@@ -66,15 +87,15 @@ Future<UninstallChoice?> showUninstallDialog(
                   if (app.isStoreApp) ...<Widget>[
                     const SizedBox(height: 12),
                     DialogScopeOption(
-                      label: 'This Windows account only',
-                      detail: 'No elevation needed.',
+                      label: strings.scopeThisAccount,
+                      detail: strings.scopeThisAccountDetail,
                       selected: !allUsers,
                       onTap: () => setState(() => allUsers = false),
                     ),
                     const SizedBox(height: 6),
                     DialogScopeOption(
-                      label: 'All users on this PC',
-                      detail: 'Needs administrator rights. Other people lose the app too.',
+                      label: strings.scopeAllUsers,
+                      detail: strings.scopeAllUsersDetail,
                       selected: allUsers,
                       onTap: () => setState(() => allUsers = true),
                     ),
@@ -82,7 +103,7 @@ Future<UninstallChoice?> showUninstallDialog(
                     const SizedBox(height: 8),
                     DialogCheckRow(
                       checked: quiet,
-                      label: 'Run it quietly where the installer allows it',
+                      label: strings.quietRun,
                       onTap: () => setState(() => quiet = !quiet),
                     ),
                   ],
@@ -92,13 +113,13 @@ Future<UninstallChoice?> showUninstallDialog(
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+                child: Text(strings.cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialogContext)
                     .pop(UninstallChoice(allUsers: allUsers, quiet: quiet)),
                 style: FilledButton.styleFrom(backgroundColor: tokens.accent),
-                child: const Text('Uninstall'),
+                child: Text(strings.uninstall),
               ),
             ],
           );
@@ -107,4 +128,3 @@ Future<UninstallChoice?> showUninstallDialog(
     },
   );
 }
-

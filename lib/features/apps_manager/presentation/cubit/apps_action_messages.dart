@@ -1,28 +1,34 @@
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/entities/installed_app.dart';
 import '../../domain/entities/restore_point_result.dart';
 import '../../domain/entities/uninstall_result.dart';
+import '../l10n/apps_strings.dart';
 
 /// Every user-facing sentence the Apps Manager says, in one place.
 class AppsActionMessages {
   const AppsActionMessages._();
 
-  static String message(UninstallResult result, InstalledApp app) {
-    return switch (result.outcome) {
-      UninstallOutcome.success => 'Removed "${app.displayName}".',
-      UninstallOutcome.successRebootRequired =>
-        'Removed "${app.displayName}". Windows asks for a restart to finish.',
-      UninstallOutcome.cancelledByUser =>
-        'The uninstaller was cancelled, so "${app.displayName}" is still installed.',
-      UninstallOutcome.alreadyRemoved =>
-        '"${app.displayName}" was already gone. The entry has been cleaned up.',
-      UninstallOutcome.accessDenied =>
-        'Windows denied the removal. Elevate SysPulse with UAC and try again.',
-      UninstallOutcome.notFound =>
-        'The uninstaller for "${app.displayName}" could not be found.',
-      UninstallOutcome.unsupported => 'SysPulse cannot remove "${app.displayName}".',
-      UninstallOutcome.failed =>
-        'The uninstaller failed (code ${result.exitCode ?? 0}).',
-    };
+  static String message(
+    UninstallResult result,
+    InstalledApp app,
+    AppsStrings strings,
+  ) {
+    return fillTemplate(
+      switch (result.outcome) {
+        UninstallOutcome.success => strings.removed,
+        UninstallOutcome.successRebootRequired => strings.removedNeedsRestart,
+        UninstallOutcome.cancelledByUser => strings.uninstallerCancelled,
+        UninstallOutcome.alreadyRemoved => strings.alreadyGone,
+        UninstallOutcome.accessDenied => strings.accessDenied,
+        UninstallOutcome.notFound => strings.uninstallerMissing,
+        UninstallOutcome.unsupported => strings.cannotRemove,
+        UninstallOutcome.failed => strings.uninstallerFailed,
+      },
+      <String, String>{
+        'app': app.displayName,
+        'code': '${result.exitCode ?? 0}',
+      },
+    );
   }
 
   static bool isSuccess(UninstallResult result) =>
@@ -32,36 +38,34 @@ class AppsActionMessages {
 
   /// Why the removal stopped before it started. Every case names what Windows
   /// did and what he can do about it.
-  static String restorePointFailure(RestorePointResult result) {
+  static String restorePointFailure(
+    RestorePointResult result,
+    AppsStrings strings,
+  ) {
     return switch (result.outcome) {
-      RestorePointOutcome.notCreated =>
-        'Windows did not create a new restore point, so nothing was removed. '
-            'Windows allows one restore point per day; try again after that '
-            'window, or check System Protection in Windows.',
-      RestorePointOutcome.protectionDisabled =>
-        'System Protection is off, so no restore point could be created. '
-            'Nothing was removed. Turn System Protection on in Windows and '
-            'try again.',
-      RestorePointOutcome.queryFailed =>
-        'SysPulse could not confirm that a restore point exists, so nothing '
-            'was removed. Check System Protection in Windows and try again.',
-      RestorePointOutcome.needsElevation =>
-        'Creating a restore point needs administrator rights. Elevate SysPulse '
-            'and try again.',
-      RestorePointOutcome.unsupported =>
-        'Restore points are not available on this machine, so nothing was '
-            'removed.',
+      RestorePointOutcome.notCreated => strings.restoreDaily,
+      RestorePointOutcome.protectionDisabled => strings.restoreOff,
+      RestorePointOutcome.queryFailed => strings.restoreUnconfirmed,
+      RestorePointOutcome.needsElevation => strings.restoreNeedsAdmin,
+      RestorePointOutcome.unsupported => strings.restoreUnavailable,
       RestorePointOutcome.created => '',
     };
   }
 
-  static String blocked(InstalledApp app) =>
-      '"${app.displayName}" is protected. ${app.blockReason ?? 'Windows depends on it.'}';
+  static String blocked(InstalledApp app, AppsStrings strings) =>
+      fillTemplate(strings.protectedApp, <String, String>{
+        'app': app.displayName,
+        'reason': app.blockReason ?? strings.unknown,
+      });
 
-  static String leftoversDeleted(int count) => count == 0
-      ? 'Nothing was deleted. Check the paths and try again.'
-      : 'Deleted $count leftover ${count == 1 ? 'item' : 'items'}.';
+  static String leftoversDeleted(int count, AppsStrings strings) => count == 0
+      ? strings.leftoversNothingDeleted
+      : fillTemplate(strings.leftoversDeleted, <String, String>{
+          'count': '$count',
+        });
 
-  static String leftoversEmpty(InstalledApp app) =>
-      'Nothing left behind for "${app.displayName}".';
+  static String leftoversEmpty(InstalledApp app, AppsStrings strings) =>
+      fillTemplate(strings.nothingLeftBehind, <String, String>{
+        'app': app.displayName,
+      });
 }

@@ -54,7 +54,8 @@ class AppsManagerState extends Equatable {
   List<InstalledApp> get visibleApps {
     final String query = searchQuery.trim().toLowerCase();
     final matches = apps.where((InstalledApp app) {
-      if (filter == AppsFilter.applications && app.kind != AppKind.application) {
+      if (filter == AppsFilter.applications &&
+          app.kind != AppKind.application) {
         return false;
       }
       if (filter == AppsFilter.system && app.kind != AppKind.systemComponent) {
@@ -87,10 +88,8 @@ class AppsManagerState extends Equatable {
         .where((InstalledApp a) => a.kind == AppKind.systemComponent)
         .toList();
     return <AppSection>[
-      if (standard.isNotEmpty)
-        AppSection(title: 'APPLICATIONS', apps: standard, isSystem: false),
-      if (system.isNotEmpty)
-        AppSection(title: 'SYSTEM COMPONENTS', apps: system, isSystem: true),
+      if (standard.isNotEmpty) AppSection(apps: standard, isSystem: false),
+      if (system.isNotEmpty) AppSection(apps: system, isSystem: true),
     ];
   }
 

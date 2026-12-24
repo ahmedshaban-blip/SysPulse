@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import '../../domain/entities/installed_app.dart';
 import 'app_row_action.dart';
 import 'app_type_badge.dart';
@@ -23,6 +25,7 @@ class AppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final bool system = app.kind == AppKind.systemComponent;
 
@@ -79,7 +82,9 @@ class AppRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         app.publisher.isEmpty
-                            ? (app.version.isEmpty ? 'Unknown publisher' : app.version)
+                            ? (app.version.isEmpty
+                                ? strings.unknownPublisher
+                                : app.version)
                             : '${app.publisher} · ${app.version}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -106,7 +111,8 @@ class AppRow extends StatelessWidget {
           const SizedBox(width: AppsTableLayout.gap),
           SizedBox(
             width: AppsTableLayout.size,
-            child: Text(app.sizeLabel, style: AppTheme.mono(context, fontSize: 11.5)),
+            child: Text(app.sizeLabel,
+                style: AppTheme.mono(context, fontSize: 11.5)),
           ),
           const SizedBox(width: AppsTableLayout.gap),
           SizedBox(
@@ -124,7 +130,9 @@ class AppRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
-              app.installLocation.isEmpty ? 'Not reported' : app.installLocation,
+              app.installLocation.isEmpty
+                  ? strings.notReported
+                  : app.installLocation,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTheme.mono(

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/apps_strings.dart';
 import '../cubit/apps_manager_state.dart';
 
 /// Title block: how many apps, how much space, and the elevation state.
@@ -19,6 +22,7 @@ class AppsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final bool elevated = state.isElevated;
 
@@ -30,7 +34,7 @@ class AppsHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'SYSTEM CATALOG · APPS',
+                strings.breadcrumb,
                 style: AppTheme.mono(
                   context,
                   fontSize: 9.5,
@@ -39,20 +43,23 @@ class AppsHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              Text('Apps Manager', style: AppTheme.display(context, fontSize: 16)),
+              Text(strings.title,
+                  style: AppTheme.display(context, fontSize: 16)),
               const SizedBox(height: 3),
               Text(
-                '${state.apps.length} entries · ${state.totalSizeLabel} on disk · '
-                '${state.systemCount} system components · ${state.blockedCount} protected',
+                fillTemplate(strings.summary, <String, String>{
+                  'entries': '${state.apps.length}',
+                  'size': state.totalSizeLabel,
+                  'system': '${state.systemCount}',
+                  'protected': '${state.blockedCount}',
+                }),
                 style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
               ),
             ],
           ),
         ),
         Tooltip(
-          message: elevated
-              ? 'SysPulse is running with an elevated token.'
-              : 'Removing machine-wide apps needs elevation.',
+          message: elevated ? strings.elevatedHint : strings.standardHint,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
@@ -71,7 +78,7 @@ class AppsHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  elevated ? 'ADMIN ELEVATED' : 'STANDARD USER',
+                  elevated ? strings.adminElevated : strings.standardUser,
                   style: AppTheme.mono(
                     context,
                     fontSize: 9.5,
@@ -90,14 +97,15 @@ class AppsHeader extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onElevate,
               icon: const Icon(Icons.lock_open_rounded, size: 14),
-              label: const Text('Elevate (UAC)', style: TextStyle(fontSize: 11.5)),
+              label: Text(strings.elevateUac,
+                  style: const TextStyle(fontSize: 11.5)),
             ),
           ),
         OutlinedButton.icon(
           onPressed: state.isLoading ? null : onRefresh,
           icon: const Icon(Icons.refresh_rounded, size: 14),
           label: Text(
-            state.isLoading ? 'Scanning…' : 'Rescan',
+            state.isLoading ? strings.scanning : strings.rescan,
             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
           ),
         ),

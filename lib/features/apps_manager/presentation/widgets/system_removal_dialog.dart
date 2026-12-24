@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/apps_strings.dart';
 import '../../domain/entities/installed_app.dart';
 import 'dialog_blocks.dart';
 import 'dialog_primitives.dart';
@@ -30,6 +33,7 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
     builder: (BuildContext dialogContext) {
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setState) {
+          final AppsStrings strings = AppsStrings.of(languageOf(context));
           final bool nameMatches = typed.trim().toLowerCase() ==
               app.displayName.trim().toLowerCase();
           return AlertDialog(
@@ -37,7 +41,13 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
               children: <Widget>[
                 Icon(Icons.gpp_maybe_outlined, color: tokens.error, size: 20),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Remove ${app.displayName}?')),
+                Expanded(
+                  child: Text(
+                    fillTemplate(strings.removeTitle, <String, String>{
+                      'app': app.displayName,
+                    }),
+                  ),
+                ),
               ],
             ),
             content: SizedBox(
@@ -48,46 +58,50 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     DialogWarningBox(
-                      title: 'WHAT THIS CAN BREAK',
+                      title: strings.whatCanBreak,
                       body: app.isStoreApp
-                          ? 'This package ships with Windows. Removing it can take a shell feature or the Store with it.'
-                          : 'Other programs can stop launching if they depend on this component. Windows does not put it back by itself.',
+                          ? strings.shipsWithWindows
+                          : strings.otherPrograms,
                     ),
                     const SizedBox(height: 10),
                     DialogKeyValueRow(
-                      label: 'PUBLISHER',
-                      value: app.publisher.isEmpty ? 'Unknown' : app.publisher,
+                      label: strings.publisherLabel,
+                      value: app.publisher.isEmpty
+                          ? strings.unknown
+                          : app.publisher,
                     ),
                     DialogKeyValueRow(
-                      label: 'VERSION',
-                      value: app.version.isEmpty ? 'Unknown' : app.version,
+                      label: strings.versionLabel,
+                      value:
+                          app.version.isEmpty ? strings.unknown : app.version,
                     ),
-                    DialogKeyValueRow(label: 'SIZE', value: app.sizeLabel),
+                    DialogKeyValueRow(
+                        label: strings.sizeLabel, value: app.sizeLabel),
                     const SizedBox(height: 8),
-                    DialogRequirementRow(
-                      label: 'A restore point is created and confirmed to exist '
-                          'before anything is removed. If Windows does not create '
-                          'one, nothing happens.',
-                    ),
+                    DialogRequirementRow(label: strings.restorePointNote),
                     const SizedBox(height: 8),
                     DialogCheckRow(
                       checked: reviewLeftovers,
-                      label: 'Review leftover files and registry keys afterwards',
-                      onTap: () => setState(() => reviewLeftovers = !reviewLeftovers),
+                      label: strings.reviewLeftovers,
+                      onTap: () =>
+                          setState(() => reviewLeftovers = !reviewLeftovers),
                     ),
                     const SizedBox(height: 6),
                     DialogCheckRow(
                       checked: acknowledged,
-                      label:
-                          'I understand this component belongs to Windows and removing it can break it.',
+                      label: strings.understandCheckbox,
                       onTap: () => setState(() => acknowledged = !acknowledged),
                     ),
                     const SizedBox(height: 12),
                     DialogTypedConfirmation(
-                      label: 'Type the name to confirm: ${app.displayName}',
+                      label:
+                          fillTemplate(strings.typeToConfirm, <String, String>{
+                        'app': app.displayName,
+                      }),
                       hint: app.displayName,
                       controller: controller,
-                      onChanged: (String value) => setState(() => typed = value),
+                      onChanged: (String value) =>
+                          setState(() => typed = value),
                     ),
                   ],
                 ),
@@ -96,7 +110,7 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+                child: Text(strings.cancel),
               ),
               FilledButton(
                 onPressed: nameMatches && acknowledged
@@ -107,7 +121,7 @@ Future<SystemRemovalChoice?> showSystemRemovalDialog(
                         )
                     : null,
                 style: FilledButton.styleFrom(backgroundColor: tokens.error),
-                child: const Text('Remove permanently'),
+                child: Text(strings.removePermanently),
               ),
             ],
           );

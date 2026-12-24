@@ -102,7 +102,12 @@ void main() {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       if (!entity.path.contains('/presentation/')) continue;
       if (isTranslationTable(entity.path)) continue;
-      final String content = entity.readAsStringSync();
+      // Comments are not shown to anyone, so they are not copy.
+      final String content = entity
+          .readAsStringSync()
+          .split('\n')
+          .where((String line) => !line.trimLeft().startsWith('//'))
+          .join('\n');
       for (final RegExp pattern in <RegExp>[doubleQuoted, singleQuoted]) {
         for (final RegExpMatch match in pattern.allMatches(content)) {
           final String value = match.group(1) ?? '';

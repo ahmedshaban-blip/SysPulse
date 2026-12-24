@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import 'apps_table_layout.dart';
 
 /// Section title above a block of rows.
@@ -19,6 +21,7 @@ class AppsGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final Color accent = isSystemGroup ? tokens.warning : tokens.textSecondary;
     return Container(
@@ -44,12 +47,13 @@ class AppsGroupHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             '$count',
-            style: AppTheme.mono(context, fontSize: 9.5, color: tokens.textSecondary),
+            style: AppTheme.mono(context,
+                fontSize: 9.5, color: tokens.textSecondary),
           ),
           if (isSystemGroup) ...<Widget>[
             const SizedBox(width: 8),
             Text(
-              '· marked by Windows, removal is gated',
+              strings.groupGatedSuffix,
               style: AppTheme.mono(
                 context,
                 fontSize: 9,

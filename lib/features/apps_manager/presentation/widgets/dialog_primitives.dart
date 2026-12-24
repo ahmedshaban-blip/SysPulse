@@ -30,7 +30,8 @@ class DialogKeyValueRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(value, style: TextStyle(fontSize: 12, color: tokens.textPrimary)),
+            child: Text(value,
+                style: TextStyle(fontSize: 12, color: tokens.textPrimary)),
           ),
         ],
       ),
@@ -62,7 +63,8 @@ class DialogScopeOption extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? tokens.surfaceSubtle : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: selected ? tokens.primary : tokens.borderSubtle),
+          border: Border.all(
+              color: selected ? tokens.primary : tokens.borderSubtle),
         ),
         child: Row(
           children: <Widget>[
@@ -86,7 +88,8 @@ class DialogScopeOption extends StatelessWidget {
                   ),
                   Text(
                     detail,
-                    style: TextStyle(fontSize: 10.5, color: tokens.textSecondary),
+                    style:
+                        TextStyle(fontSize: 10.5, color: tokens.textSecondary),
                   ),
                 ],
               ),
@@ -117,13 +120,16 @@ class DialogCheckRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Icon(
-            checked ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+            checked
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
             size: 16,
             color: checked ? tokens.primary : tokens.textSecondary,
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(label, style: TextStyle(fontSize: 11.5, color: tokens.textPrimary)),
+            child: Text(label,
+                style: TextStyle(fontSize: 11.5, color: tokens.textPrimary)),
           ),
         ],
       ),

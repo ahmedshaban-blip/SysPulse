@@ -4,16 +4,26 @@ import '../../domain/entities/installed_app.dart';
 import '../../domain/entities/leftover_item.dart';
 import '../../domain/entities/restore_point_result.dart';
 import '../../domain/entities/uninstall_result.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../domain/repositories/installed_apps_repository.dart';
+import '../l10n/apps_strings.dart';
+import '../l10n/apps_strings_en.dart';
 import 'apps_action_messages.dart';
 import 'apps_manager_state.dart';
 
 class AppsManagerCubit extends Cubit<AppsManagerState> {
-  AppsManagerCubit({required InstalledAppsRepository repository})
-      : _repository = repository,
+  AppsManagerCubit({
+    required InstalledAppsRepository repository,
+    this.strings = englishAppsStrings,
+  })  : _repository = repository,
         super(AppsManagerState(isElevated: repository.isElevated()));
 
   final InstalledAppsRepository _repository;
+
+  /// The words its messages are built from; the view sets the language.
+  AppsStrings strings;
+
+  void setStrings(AppsStrings next) => strings = next;
 
   /// Reads every installed app. Windows Update entries are dropped here: they
   /// are not apps, and nothing on this screen can remove them.
@@ -34,7 +44,8 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
       emit(
         state.copyWith(
           isLoading: false,
-          apps: apps.where((InstalledApp a) => a.kind != AppKind.update).toList(),
+          apps:
+              apps.where((InstalledApp a) => a.kind != AppKind.update).toList(),
           isElevated: _repository.isElevated(),
           lastLoadedAt: DateTime.now(),
         ),
@@ -44,7 +55,9 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
       emit(
         state.copyWith(
           isLoading: false,
-          loadError: 'Could not read the installed apps. $error',
+          loadError: fillTemplate(strings.readFailed, <String, String>{
+            'error': '$error',
+          }),
         ),
       );
     }
@@ -64,9 +77,7 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
     emit(
       state.copyWith(
         isElevated: _repository.isElevated(),
-        errorMessage: accepted
-            ? null
-            : 'UAC elevation was cancelled, so system changes stay locked.',
+        errorMessage: accepted ? null : strings.elevationCancelled,
         clearMessages: accepted,
       ),
     );
@@ -80,7 +91,8 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
   }) async {
     if (state.isActing) return null;
     if (!app.canRemove) {
-      emit(state.copyWith(errorMessage: AppsActionMessages.blocked(app)));
+      emit(state.copyWith(
+          errorMessage: AppsActionMessages.blocked(app, strings)));
       return null;
     }
     emit(
@@ -91,15 +103,19 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
     // The point has to be confirmed to exist, or nothing happens.
     bool restorePointVerified = false;
     if (app.needsTypedConfirmation) {
-      final RestorePointResult point = await _repository
-          .createVerifiedRestorePoint('SysPulse: removing ${app.displayName}');
+      final RestorePointResult point =
+          await _repository.createVerifiedRestorePoint(
+              fillTemplate(strings.removingTitle, <String, String>{
+        'app': app.displayName,
+      }));
       if (isClosed) return null;
       if (!point.isVerified) {
         emit(
           state.copyWith(
             isActing: false,
             clearBusy: true,
-            errorMessage: AppsActionMessages.restorePointFailure(point),
+            errorMessage:
+                AppsActionMessages.restorePointFailure(point, strings),
           ),
         );
         return null;
@@ -118,8 +134,10 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
       state.copyWith(
         isActing: false,
         clearBusy: true,
-        statusMessage: ok ? AppsActionMessages.message(result, app) : null,
-        errorMessage: ok ? null : AppsActionMessages.message(result, app),
+        statusMessage:
+            ok ? AppsActionMessages.message(result, app, strings) : null,
+        errorMessage:
+            ok ? null : AppsActionMessages.message(result, app, strings),
       ),
     );
     if (ok) await load(silent: true);
@@ -134,14 +152,16 @@ class AppsManagerCubit extends Cubit<AppsManagerState> {
     required InstalledApp app,
   }) async {
     if (items.isEmpty) return;
-    emit(state.copyWith(isActing: true, busyAppId: app.id, clearMessages: true));
+    emit(
+        state.copyWith(isActing: true, busyAppId: app.id, clearMessages: true));
     final List<String> removed = await _repository.deleteLeftovers(items);
     if (isClosed) return;
     emit(
       state.copyWith(
         isActing: false,
         clearBusy: true,
-        statusMessage: AppsActionMessages.leftoversDeleted(removed.length),
+        statusMessage:
+            AppsActionMessages.leftoversDeleted(removed.length, strings),
       ),
     );
     await load(silent: true);

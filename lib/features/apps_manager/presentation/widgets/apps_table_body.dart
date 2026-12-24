@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import '../../domain/entities/installed_app.dart';
 import '../cubit/app_section.dart';
 import '../cubit/apps_manager_state.dart';
@@ -21,6 +23,7 @@ class AppsTableBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final List<AppSection> sections = state.sections;
 
@@ -29,9 +32,7 @@ class AppsTableBody extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            state.apps.isEmpty
-                ? 'Nothing found. Rescan, or check that SysPulse can read the uninstall keys.'
-                : 'No app matches this search or filter.',
+            state.apps.isEmpty ? strings.emptyNoApps : strings.emptyFilter,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: tokens.textSecondary),
           ),
@@ -43,7 +44,9 @@ class AppsTableBody extends StatelessWidget {
     for (final AppSection section in sections) {
       children.add(
         AppsGroupHeader(
-          title: section.title,
+          title: section.isSystem
+              ? strings.sectionSystem
+              : strings.sectionApplications,
           count: section.apps.length,
           isSystemGroup: section.isSystem,
         ),

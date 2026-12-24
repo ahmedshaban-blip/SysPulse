@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import 'apps_table_layout.dart';
 
 /// Column titles, using the same widths as the rows.
@@ -10,6 +12,7 @@ class AppsTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final TextStyle style = AppTheme.mono(
       context,
@@ -26,22 +29,28 @@ class AppsTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 3, child: Text('APPLICATION', style: style)),
+          Expanded(
+              flex: 3, child: Text(strings.columnApplication, style: style)),
           const SizedBox(width: AppsTableLayout.gap),
-          SizedBox(width: AppsTableLayout.type, child: Text('TYPE', style: style)),
+          SizedBox(
+              width: AppsTableLayout.type,
+              child: Text(strings.columnType, style: style)),
           const SizedBox(width: AppsTableLayout.gap),
-          SizedBox(width: AppsTableLayout.size, child: Text('SIZE', style: style)),
+          SizedBox(
+              width: AppsTableLayout.size,
+              child: Text(strings.columnSize, style: style)),
           const SizedBox(width: AppsTableLayout.gap),
           SizedBox(
             width: AppsTableLayout.installed,
-            child: Text('INSTALLED', style: style),
+            child: Text(strings.columnInstalled, style: style),
           ),
           const SizedBox(width: AppsTableLayout.gap),
-          Expanded(flex: 2, child: Text('LOCATION', style: style)),
+          Expanded(flex: 2, child: Text(strings.columnLocation, style: style)),
           const SizedBox(width: AppsTableLayout.gap),
           SizedBox(
             width: AppsTableLayout.actions,
-            child: Text('ACTIONS', style: style, textAlign: TextAlign.right),
+            child: Text(strings.columnActions,
+                style: style, textAlign: TextAlign.right),
           ),
         ],
       ),

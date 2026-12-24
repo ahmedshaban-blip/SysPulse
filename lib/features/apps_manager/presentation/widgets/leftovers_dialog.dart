@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/apps_strings.dart';
+import '../l10n/apps_strings_en.dart';
 import '../../domain/entities/installed_app.dart';
 import '../../domain/entities/leftover_item.dart';
 
@@ -18,6 +22,7 @@ Future<List<LeftoverItem>?> showLeftoversDialog(
   return showDialog<List<LeftoverItem>>(
     context: context,
     builder: (BuildContext dialogContext) {
+      final AppsStrings strings = AppsStrings.of(languageOf(dialogContext));
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setState) {
           return AlertDialog(
@@ -26,7 +31,13 @@ Future<List<LeftoverItem>?> showLeftoversDialog(
                 Icon(Icons.cleaning_services_outlined,
                     color: tokens.primary, size: 20),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Left behind by ${app.displayName}')),
+                Expanded(
+                  child: Text(
+                    fillTemplate(strings.leftoverTitle, <String, String>{
+                      'app': app.displayName,
+                    }),
+                  ),
+                ),
               ],
             ),
             content: SizedBox(
@@ -36,8 +47,9 @@ Future<List<LeftoverItem>?> showLeftoversDialog(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'Nothing here is deleted automatically. Untick anything you want to keep.',
-                    style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
+                    strings.leftoverNotice,
+                    style:
+                        TextStyle(fontSize: 11.5, color: tokens.textSecondary),
                   ),
                   const SizedBox(height: 10),
                   Flexible(
@@ -63,7 +75,7 @@ Future<List<LeftoverItem>?> showLeftoversDialog(
                               style: AppTheme.mono(context, fontSize: 10.5),
                             ),
                             subtitle: Text(
-                              item.label,
+                              _label(item, strings),
                               style: TextStyle(
                                 fontSize: 10,
                                 color: tokens.textSecondary,
@@ -79,17 +91,22 @@ Future<List<LeftoverItem>?> showLeftoversDialog(
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Keep everything'),
+                child: Text(strings.keepEverything),
               ),
               FilledButton(
                 onPressed: selected.isEmpty
                     ? null
                     : () => Navigator.of(dialogContext).pop(
                           items
-                              .where((LeftoverItem i) => selected.contains(i.path))
+                              .where(
+                                  (LeftoverItem i) => selected.contains(i.path))
                               .toList(),
                         ),
-                child: Text('Delete ${selected.length} selected'),
+                child: Text(
+                  fillTemplate(strings.deleteSelected, <String, String>{
+                    'n': '${selected.length}',
+                  }),
+                ),
               ),
             ],
           );
@@ -97,4 +114,16 @@ Future<List<LeftoverItem>?> showLeftoversDialog(
       );
     },
   );
+}
+
+/// The service records two English labels; the row shows the chosen language
+/// for those two and the recorded label for everything else.
+String _label(LeftoverItem item, AppsStrings strings) {
+  if (item.label == englishAppsStrings.installFolder) {
+    return strings.installFolder;
+  }
+  if (item.label == englishAppsStrings.uninstallEntry) {
+    return strings.uninstallEntry;
+  }
+  return item.label;
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import '../../../../core/widgets/count_filter_chip.dart';
 import '../cubit/apps_manager_state.dart';
 
@@ -36,6 +38,7 @@ class _AppsToolbarState extends State<AppsToolbar> {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final AppsManagerState state = widget.state;
 
@@ -50,7 +53,7 @@ class _AppsToolbarState extends State<AppsToolbar> {
             onChanged: widget.onQueryChanged,
             style: const TextStyle(fontSize: 12.5),
             decoration: InputDecoration(
-              hintText: 'Search app, publisher or install path',
+              hintText: strings.searchHint,
               prefixIcon: const Icon(Icons.search_rounded, size: 17),
               suffixIcon: state.searchQuery.isEmpty
                   ? Padding(
@@ -58,7 +61,7 @@ class _AppsToolbarState extends State<AppsToolbar> {
                       child: Center(
                         widthFactor: 1,
                         child: Text(
-                          'Ctrl K',
+                          strings.shortcutHint,
                           style: AppTheme.mono(
                             context,
                             fontSize: 9,
@@ -79,28 +82,28 @@ class _AppsToolbarState extends State<AppsToolbar> {
         ),
         const SizedBox(width: 10),
         CountFilterChip(
-          label: 'All',
+          label: strings.filterAll,
           count: state.apps.length,
           selected: state.filter == AppsFilter.all,
           onTap: () => widget.onFilterChanged(AppsFilter.all),
         ),
         const SizedBox(width: 6),
         CountFilterChip(
-          label: 'Applications',
+          label: strings.filterApplications,
           count: state.applicationCount,
           selected: state.filter == AppsFilter.applications,
           onTap: () => widget.onFilterChanged(AppsFilter.applications),
         ),
         const SizedBox(width: 6),
         CountFilterChip(
-          label: 'System',
+          label: strings.filterSystem,
           count: state.systemCount,
           selected: state.filter == AppsFilter.system,
           onTap: () => widget.onFilterChanged(AppsFilter.system),
         ),
         const SizedBox(width: 6),
         CountFilterChip(
-          label: 'Store',
+          label: strings.filterStore,
           count: state.storeCount,
           selected: state.filter == AppsFilter.store,
           onTap: () => widget.onFilterChanged(AppsFilter.store),

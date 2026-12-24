@@ -69,7 +69,8 @@ class DialogTypedConfirmation extends StatelessWidget {
       children: <Widget>[
         Text(
           label,
-          style: AppTheme.mono(context, fontSize: 9.5, color: tokens.textSecondary),
+          style: AppTheme.mono(context,
+              fontSize: 9.5, color: tokens.textSecondary),
         ),
         const SizedBox(height: 5),
         TextField(

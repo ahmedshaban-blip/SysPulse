@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import '../../domain/entities/installed_app.dart';
 
 /// The single action a row offers: Uninstall, Remove for system components, or
@@ -19,11 +21,12 @@ class AppRowAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
 
     if (!app.canRemove) {
       return Tooltip(
-        message: app.blockReason ?? 'SysPulse will not remove this.',
+        message: app.blockReason ?? strings.protectedTooltip,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           decoration: BoxDecoration(
@@ -33,10 +36,11 @@ class AppRowAction extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.lock_outline_rounded, size: 11, color: tokens.textSecondary),
+              Icon(Icons.lock_outline_rounded,
+                  size: 11, color: tokens.textSecondary),
               const SizedBox(width: 4),
               Text(
-                'Protected',
+                strings.protectedBadge,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -72,13 +76,15 @@ class AppRowAction extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              destructive ? Icons.gpp_maybe_outlined : Icons.delete_outline_rounded,
+              destructive
+                  ? Icons.gpp_maybe_outlined
+                  : Icons.delete_outline_rounded,
               size: 11,
               color: color,
             ),
             const SizedBox(width: 4),
             Text(
-              destructive ? 'Remove' : 'Uninstall',
+              destructive ? strings.remove : strings.uninstall,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,

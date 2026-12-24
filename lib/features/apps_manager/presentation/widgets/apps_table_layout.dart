@@ -12,5 +12,6 @@ class AppsTableLayout {
   static const double rowHeight = 52;
   static const double headerHeight = 26;
   static const double groupHeight = 28;
-  static const EdgeInsets horizontalPadding = EdgeInsets.symmetric(horizontal: 8);
+  static const EdgeInsets horizontalPadding =
+      EdgeInsets.symmetric(horizontal: 8);
 }

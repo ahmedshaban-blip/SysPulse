@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import '../../domain/entities/installed_app.dart';
 
 /// APP / STORE / SYSTEM / CRITICAL chip. The colour is the warning: amber for
@@ -13,12 +15,25 @@ class AppTypeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppsStrings strings = AppsStrings.of(languageOf(context));
     final QuvloxTokens tokens = context.quvlox;
     final (String label, Color color, IconData icon) = switch (app.risk) {
-      RemovalRisk.blocked => ('CRITICAL', tokens.error, Icons.gpp_bad_outlined),
-      RemovalRisk.system => ('SYSTEM', tokens.warning, Icons.shield_outlined),
-      _ when app.isStoreApp => ('STORE', tokens.info, Icons.grid_view_rounded),
-      _ => ('APP', tokens.primary, Icons.apps_rounded),
+      RemovalRisk.blocked => (
+          strings.badgeCritical,
+          tokens.error,
+          Icons.gpp_bad_outlined
+        ),
+      RemovalRisk.system => (
+          strings.badgeSystem,
+          tokens.warning,
+          Icons.shield_outlined
+        ),
+      _ when app.isStoreApp => (
+          strings.badgeStore,
+          tokens.info,
+          Icons.grid_view_rounded
+        ),
+      _ => (strings.badgeApp, tokens.primary, Icons.apps_rounded),
     };
 
     return Container(

@@ -4,12 +4,12 @@ import 'package:path/path.dart' as p;
 
 import '../domain/entities/installed_app.dart';
 import '../domain/entities/leftover_item.dart';
+import '../presentation/l10n/apps_strings_en.dart';
 
 /// Finds what an uninstaller left behind, and deletes only what the user
 /// ticked. Nothing here runs automatically.
 class AppLeftoversService {
   const AppLeftoversService();
-
   Future<List<LeftoverItem>> scan(InstalledApp app) async {
     if (!Platform.isWindows) return const <LeftoverItem>[];
     final items = <LeftoverItem>[];
@@ -19,7 +19,7 @@ class AppLeftoversService {
         LeftoverItem(
           path: location,
           kind: LeftoverKind.folder,
-          label: 'Install folder',
+          label: englishAppsStrings.installFolder,
         ),
       );
     }
@@ -28,7 +28,7 @@ class AppLeftoversService {
         LeftoverItem(
           path: app.registryPath,
           kind: LeftoverKind.registryKey,
-          label: 'Uninstall entry',
+          label: englishAppsStrings.uninstallEntry,
         ),
       );
     }

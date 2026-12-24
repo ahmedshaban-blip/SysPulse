@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../l10n/apps_strings.dart';
 import '../../../../core/widgets/action_feedback_bar.dart';
 import '../../domain/entities/installed_app.dart';
 import '../cubit/apps_manager_cubit.dart';
@@ -55,6 +57,8 @@ class _AppsManagerViewState extends State<AppsManagerView> {
       child: BlocBuilder<AppsManagerCubit, AppsManagerState>(
         builder: (BuildContext context, AppsManagerState state) {
           final AppsManagerCubit cubit = context.read<AppsManagerCubit>();
+          // The messages the cubit composes follow the chosen language.
+          cubit.setStrings(AppsStrings.of(languageOf(context)));
           return CallbackShortcuts(
             bindings: <ShortcutActivator, VoidCallback>{
               const SingleActivator(LogicalKeyboardKey.keyK, control: true):
