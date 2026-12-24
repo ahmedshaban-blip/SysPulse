@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:syspulse/features/windows_update/data/reg_export_key_backup.dart';
 import 'package:syspulse/features/windows_update/data/schtasks_system_writer.dart';
 import 'package:syspulse/features/windows_update/data/shared_prefs_windows_update_store.dart';
 import 'package:syspulse/features/windows_update/domain/entities/registry_write_outcome.dart';
 import 'package:syspulse/features/windows_update/domain/repositories/windows_update_registry_control.dart';
+import 'package:syspulse/features/windows_update/domain/repositories/windows_update_key_backup.dart';
 import 'package:syspulse/features/windows_update/domain/repositories/windows_update_system_writer.dart';
 import 'package:syspulse/features/windows_update/presentation/cubit/windows_update_cubit.dart';
 
@@ -59,6 +62,21 @@ class FakeSystemWriter implements WindowsUpdateSystemWriter {
   }
 }
 
+/// Records the copy taken before a SYSTEM write.
+class FakeBackup implements WindowsUpdateKeyBackup {
+  final List<String> exported = <String>[];
+
+  String pathFor(String serviceName) =>
+      'C:\\Users\\Ahmed\\AppData\\Roaming\\SysPulse\\service-keys'
+      '\\$serviceName-20261224-090507.reg';
+
+  @override
+  Future<String?> exportKey(String serviceName) async {
+    exported.add(serviceName);
+    return pathFor(serviceName);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -67,8 +85,9 @@ void main() {
   Future<WindowsUpdateCubit> open(
     FakeServiceControl services,
     DeniedRegistry registry,
-    FakeSystemWriter system,
-  ) async {
+    FakeSystemWriter system, {
+    FakeBackup? backup,
+  }) async {
     final WindowsUpdateCubit cubit = WindowsUpdateCubit(
       store: SharedPrefsWindowsUpdateStore(
         await SharedPreferences.getInstance(),
@@ -78,6 +97,7 @@ void main() {
       now: () => DateTime(2026, 12, 24, 9),
       registry: registry,
       system: system,
+      backup: backup,
     );
     await cubit.load();
     return cubit;
@@ -146,6 +166,73 @@ void main() {
     expect(system.writes, containsAll(<String>['DoSvc:3', 'WaaSMedicSvc:2']));
     expect(values['DoSvc'], 3);
     expect(values['WaaSMedicSvc'], 2);
+  });
+
+  test('the key is copied before the SYSTEM write, and the path is shown',
+      () async {
+    final Map<String, int> values = <String, int>{
+      'DoSvc': 3,
+      'WaaSMedicSvc': 3
+    };
+    final FakeBackup backup = FakeBackup();
+    final WindowsUpdateCubit cubit = await open(
+      refusingTwo(),
+      DeniedRegistry(values),
+      FakeSystemWriter(values),
+      backup: backup,
+    );
+    addTearDown(cubit.close);
+
+    await cubit.disableServices();
+
+    expect(backup.exported, <String>['DoSvc', 'WaaSMedicSvc']);
+    expect(cubit.state.keyBackups, <String>[
+      backup.pathFor('DoSvc'),
+      backup.pathFor('WaaSMedicSvc'),
+    ]);
+  });
+
+  test('a key an administrator can write is not exported', () async {
+    final Map<String, int> values = <String, int>{};
+    final FakeBackup backup = FakeBackup();
+    final WindowsUpdateCubit cubit = await open(
+      FakeServiceControl(),
+      DeniedRegistry(values),
+      FakeSystemWriter(values),
+      backup: backup,
+    );
+    addTearDown(cubit.close);
+
+    await cubit.disableServices();
+
+    expect(backup.exported, isEmpty);
+  });
+
+  test('reg export names the key and the file, and keeps a real file',
+      () async {
+    final List<List<String>> calls = <List<String>>[];
+    final Directory folder = Directory.systemTemp.createTempSync('syspulse');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final RegExportKeyBackup backup = RegExportKeyBackup(
+      run: (List<String> args) async {
+        calls.add(args);
+        File(args[2]).writeAsStringSync('Windows Registry Editor Version 5.00');
+        return ProcessResult(1, 0, '', '');
+      },
+      folder: () async => folder,
+      now: () => DateTime(2026, 12, 24, 9, 5, 7),
+    );
+
+    final String? path = await backup.exportKey('DoSvc');
+
+    expect(path, isNotNull);
+    expect(p.basename(path!), 'DoSvc-20261224-090507.reg');
+    expect(calls.single.first, 'export');
+    expect(
+      calls.single[1],
+      r'HKLM\SYSTEM\CurrentControlSet\Services\DoSvc',
+    );
+    expect(calls.single.last, '/y');
   });
 
   test('the SYSTEM task is created, run and deleted in that order', () async {

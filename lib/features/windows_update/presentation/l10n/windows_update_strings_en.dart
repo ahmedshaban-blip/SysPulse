@@ -17,6 +17,9 @@ const WindowsUpdateStrings englishWindowsUpdateStrings = WindowsUpdateStrings(
   partialLine:
       'Only {changed} of {total} services are disabled. Still enabled: {names}.',
   disabledLine: 'Windows Update services are disabled since {date}.',
+  protectedNotice: 'Windows may turn DoSvc and WaaSMedicSvc back on by itself. '
+      'SysPulse keeps a copy of their keys, so recovery never depends on it.',
+  keyBackupNote: 'Service key saved to {path}',
   adminNeeded: 'Administrator permission is required to change Windows Update.',
   pausedStatus: 'Windows Update is paused until {date}.',
   partialStatus:

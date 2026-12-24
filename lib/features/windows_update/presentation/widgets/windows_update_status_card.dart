@@ -72,6 +72,15 @@ class WindowsUpdateStatusCard extends StatelessWidget {
           _Note(text: strings.pauseCopy, tokens: tokens),
           const SizedBox(height: 6),
           _Note(text: strings.disableCopy, tokens: tokens),
+          const SizedBox(height: 6),
+          _Note(text: strings.protectedNotice, tokens: tokens),
+          for (final String path in state.keyBackups)
+            _Note(
+              text: fillTemplate(strings.keyBackupNote, <String, String>{
+                'path': path,
+              }),
+              tokens: tokens,
+            ),
           if (!state.isElevated) ...<Widget>[
             const SizedBox(height: 8),
             _Note(

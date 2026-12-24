@@ -5,6 +5,7 @@ import '../../domain/entities/windows_update_level.dart';
 import '../../domain/entities/windows_update_record.dart';
 import '../../domain/repositories/windows_update_registry_control.dart';
 import '../../domain/repositories/windows_update_service_control.dart';
+import '../../domain/repositories/windows_update_key_backup.dart';
 import '../../domain/repositories/windows_update_system_writer.dart';
 import '../../domain/repositories/windows_update_store.dart';
 import '../../../../core/l10n/l10n_fill.dart';
@@ -26,10 +27,11 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     this.strings = englishWindowsUpdateStrings,
     WindowsUpdateRegistryControl? registry,
     WindowsUpdateSystemWriter? system,
+    WindowsUpdateKeyBackup? backup,
   })  : _store = store,
         _isElevated = isElevated,
         _now = now ?? DateTime.now,
-        _applier = WindowsUpdateApplier(services, registry, system),
+        _applier = WindowsUpdateApplier(services, registry, system, backup),
         super(const WindowsUpdateState());
 
   final WindowsUpdateStore _store;
@@ -92,6 +94,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     final List<String> refused = outcome.refused;
     final List<String> stillEnabled = outcome.stillEnabled;
     final Map<String, String> errors = outcome.errors;
+    final List<String> backups = outcome.backups.values.toList();
     final int changed = outcome.originals.length - stillEnabled.length;
     await _store.save(
       WindowsUpdateRecord(
@@ -119,6 +122,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
                 ? UpdateOutcome.success
                 : UpdateOutcome.partial),
         error: refused.isEmpty ? null : _refusedLine(refused, errors),
+        backups: backups,
       ),
     );
   }
@@ -180,6 +184,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
     String? status,
     String? error,
     List<String>? stillEnabled,
+    List<String>? backups,
     UpdateActionKind? action,
     UpdateOutcome? outcome,
   }) {
@@ -205,6 +210,7 @@ class WindowsUpdateCubit extends Cubit<WindowsUpdateState> {
       stillEnabled: stillEnabled,
       lastAction: action,
       lastOutcome: outcome,
+      keyBackups: backups,
       clearPaused: !isPaused,
       clearDisabled: record.disabledSince == null,
     );

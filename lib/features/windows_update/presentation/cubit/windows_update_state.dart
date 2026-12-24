@@ -17,6 +17,7 @@ class WindowsUpdateState extends Equatable {
     this.stillEnabled = const <String>[],
     this.lastAction = UpdateActionKind.none,
     this.lastOutcome = UpdateOutcome.none,
+    this.keyBackups = const <String>[],
   });
 
   final WindowsUpdateLevel level;
@@ -33,6 +34,10 @@ class WindowsUpdateState extends Equatable {
   /// instead of claiming a full disable.
   final List<String> stillEnabled;
 
+  /// The .reg copies taken before a write, so the card can show where they are
+  /// and recovery never depends on this app.
+  final List<String> keyBackups;
+
   /// The control the user pressed last, and how it ended.
   final UpdateActionKind lastAction;
   final UpdateOutcome lastOutcome;
@@ -48,6 +53,7 @@ class WindowsUpdateState extends Equatable {
     List<String>? stillEnabled,
     UpdateActionKind? lastAction,
     UpdateOutcome? lastOutcome,
+    List<String>? keyBackups,
     bool clearPaused = false,
     bool clearDisabled = false,
     bool clearStatus = false,
@@ -65,6 +71,7 @@ class WindowsUpdateState extends Equatable {
       stillEnabled: stillEnabled ?? this.stillEnabled,
       lastAction: lastAction ?? this.lastAction,
       lastOutcome: lastOutcome ?? this.lastOutcome,
+      keyBackups: keyBackups ?? this.keyBackups,
     );
   }
 
@@ -80,5 +87,6 @@ class WindowsUpdateState extends Equatable {
         stillEnabled,
         lastAction,
         lastOutcome,
+        keyBackups,
       ];
 }

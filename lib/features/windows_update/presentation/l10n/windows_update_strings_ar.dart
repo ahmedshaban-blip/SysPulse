@@ -18,6 +18,9 @@ const WindowsUpdateStrings arabicWindowsUpdateStrings = WindowsUpdateStrings(
   partialLine:
       'تم تعطيل {changed} من {total} خدمات فقط. ما زالت تعمل: {names}.',
   disabledLine: 'خدمات تحديثات ويندوز معطَّلة منذ {date}.',
+  protectedNotice: 'قد يعيد Windows تشغيل DoSvc وWaaSMedicSvc من نفسه. '
+      'يحفظ SysPulse نسخة من مفاتيحهما، فالاستعادة لا تعتمد عليه.',
+  keyBackupNote: 'حُفظ مفتاح الخدمة في {path}',
   adminNeeded: 'تحتاج تغيير تحديثات ويندوز إلى صلاحية مدير النظام.',
   pausedStatus: 'تحديثات ويندوز موقوفة مؤقتًا حتى {date}.',
   partialStatus: 'تم تعطيل {changed} من {total} خدمات. رفض ويندوز {names}.',

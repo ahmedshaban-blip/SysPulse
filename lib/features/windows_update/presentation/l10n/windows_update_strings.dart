@@ -14,6 +14,8 @@ class WindowsUpdateStrings {
     required this.weeks,
     required this.pauseCopy,
     required this.disableCopy,
+    required this.protectedNotice,
+    required this.keyBackupNote,
     required this.activeLine,
     required this.pausedLine,
     required this.partialLine,
@@ -37,6 +39,13 @@ class WindowsUpdateStrings {
   final String weeks;
   final String pauseCopy;
   final String disableCopy;
+
+  /// DoSvc and WaaSMedicSvc are Windows' own: say plainly that Windows may put
+  /// them back, so a later change does not read as SysPulse failing.
+  final String protectedNotice;
+
+  /// Where the .reg copy of a key was written, so recovery never needs us.
+  final String keyBackupNote;
   final String activeLine;
 
   /// `{date}` is the day the pause ends.
