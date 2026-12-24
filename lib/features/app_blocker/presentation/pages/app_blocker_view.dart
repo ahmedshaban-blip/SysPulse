@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/blocker_strings.dart';
 import '../cubit/blocker_cubit.dart';
 import '../cubit/blocker_state.dart';
 
@@ -25,6 +28,7 @@ class _AppBlockerViewState extends State<AppBlockerView> {
 
   @override
   Widget build(BuildContext context) {
+    final BlockerStrings strings = BlockerStrings.of(languageOf(context));
     final tokens = context.quvlox;
 
     return BlocBuilder<BlockerCubit, BlockerState>(
@@ -47,12 +51,12 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                     Row(
                       children: <Widget>[
                         Text(
-                          'Freeze & Blacklist Engine',
+                          strings.engineTitle,
                           style: AppTheme.display(context, fontSize: 16),
                         ),
                         const Spacer(),
                         Text(
-                          'Watchdog (1.5s)',
+                          strings.watchdogTitle,
                           style: TextStyle(
                             fontSize: 12,
                             color: tokens.textSecondary,
@@ -73,14 +77,14 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                         Expanded(
                           child: TextField(
                             controller: _exeController,
-                            decoration: const InputDecoration(
-                              hintText: 'e.g. brave.exe or ChatGPT.exe',
+                            decoration: InputDecoration(
+                              hintText: strings.exeHint,
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         FilterChip(
-                          label: const Text('IFEO Lock'),
+                          label: Text(strings.ifeoLock),
                           selected: _applyIfeoOnAdd,
                           onSelected: (val) =>
                               setState(() => _applyIfeoOnAdd = val),
@@ -108,9 +112,9 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                             ),
                           ),
                           icon: const Icon(Icons.lock_outline, size: 16),
-                          label: const Text(
-                            'Freeze App',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          label: Text(
+                            strings.freezeApp,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -147,7 +151,8 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                       ),
                     const SizedBox(height: 12),
                     Text(
-                      'FROZEN EXECUTABLES (${state.rules.length})',
+                      fillTemplate(strings.frozenTitle,
+                          <String, String>{'n': '${state.rules.length}'}),
                       style: AppTheme.mono(
                         context,
                         fontSize: 10,
@@ -161,7 +166,7 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                       child: state.rules.isEmpty
                           ? Center(
                               child: Text(
-                                'No frozen apps yet. Add an .exe above or click Freeze in Process Monitor.',
+                                strings.frozenEmpty,
                                 style: TextStyle(
                                   color: tokens.textSecondary,
                                   fontSize: 12,
@@ -209,7 +214,10 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                                               ),
                                             ),
                                             Text(
-                                              'Blocked ${rule.blockedCount}x • ${rule.ifeoLocked ? "IFEO Kernel Locked" : "Watchdog Active"}',
+                                              '${fillTemplate(strings.blockedCount, <String, String>{
+                                                    'n': '${rule.blockedCount}'
+                                                  })}'
+                                              ' • ${rule.ifeoLocked ? strings.ifeoLocked : strings.watchdogActive}',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 color: tokens.textSecondary,
@@ -219,8 +227,7 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                                         ),
                                       ),
                                       Tooltip(
-                                        message:
-                                            'Toggle HKLM IFEO Debugger Lock (Admin)',
+                                        message: strings.toggleIfeo,
                                         child: Switch(
                                           value: rule.ifeoLocked,
                                           activeThumbColor: tokens.accent,
@@ -233,7 +240,7 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                                         ),
                                       ),
                                       IconButton(
-                                        tooltip: 'Unblock App',
+                                        tooltip: strings.unblockApp,
                                         onPressed: () => context
                                             .read<BlockerCubit>()
                                             .removeBlockedExecutable(
@@ -253,7 +260,8 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'RECENT BLOCK LOGS (${state.logs.length})',
+                      fillTemplate(strings.logsTitle,
+                          <String, String>{'n': '${state.logs.length}'}),
                       style: AppTheme.mono(
                         context,
                         fontSize: 10,
@@ -277,7 +285,7 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                         ),
                         child: state.logs.isEmpty
                             ? Text(
-                                'No blocked spawn attempts recorded in this session.',
+                                strings.logsEmpty,
                                 style: AppTheme.mono(
                                   context,
                                   fontSize: 11,
@@ -293,7 +301,12 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: 4),
                                     child: Text(
-                                      '[$ts] ${log.executableName} — ${log.mechanism}',
+                                      fillTemplate(
+                                          strings.logLine, <String, String>{
+                                        'time': ts,
+                                        'app': log.executableName,
+                                        'mechanism': log.mechanism,
+                                      }),
                                       style: AppTheme.mono(
                                         context,
                                         fontSize: 11,
@@ -326,12 +339,12 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                     Row(
                       children: <Widget>[
                         Text(
-                          'Startup & Task Guard',
+                          strings.startupTitle,
                           style: AppTheme.display(context, fontSize: 16),
                         ),
                         const Spacer(),
                         IconButton(
-                          tooltip: 'Refresh Startup & Tasks',
+                          tooltip: strings.refreshStartup,
                           onPressed: () => context
                               .read<BlockerCubit>()
                               .refreshStartupItems(),
@@ -340,7 +353,7 @@ class _AppBlockerViewState extends State<AppBlockerView> {
                       ],
                     ),
                     Text(
-                      'Disable lingering background updaters in HKCU/HKLM Run and Windows Scheduled Tasks.',
+                      strings.startupGuardNote,
                       style: TextStyle(
                         fontSize: 12,
                         color: tokens.textSecondary,

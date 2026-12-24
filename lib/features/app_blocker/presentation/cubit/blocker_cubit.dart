@@ -6,13 +6,23 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/windows/win32_app_blocker_service.dart';
 import '../../../../core/windows/win32_privilege_service.dart';
 import 'blocker_state.dart';
+import '../../../../core/l10n/l10n_fill.dart';
+import '../l10n/blocker_strings.dart';
+import '../l10n/blocker_strings_en.dart';
 
 class BlockerCubit extends Cubit<BlockerState> {
-  BlockerCubit({required Win32AppBlockerService blockerService})
-      : _blockerService = blockerService,
+  BlockerCubit({
+    required Win32AppBlockerService blockerService,
+    this.strings = englishBlockerStrings,
+  })  : _blockerService = blockerService,
         super(const BlockerState());
 
   final Win32AppBlockerService _blockerService;
+
+  /// The words its messages are built from; the view sets the language.
+  BlockerStrings strings;
+
+  void setStrings(BlockerStrings next) => strings = next;
   Timer? _feedbackTimer;
 
   void _scheduleAutoDismiss() {
@@ -75,8 +85,9 @@ class BlockerCubit extends Cubit<BlockerState> {
         state.copyWith(
           rules: _blockerService.loadRules(),
           logs: _blockerService.logs,
-          statusMessage:
-              'Added "$executableName" to Freeze & Blacklist Watchdog.',
+          statusMessage: fillTemplate(strings.added, <String, String>{
+            'app': executableName,
+          }),
           errorMessage: null,
         ),
       );
@@ -98,7 +109,9 @@ class BlockerCubit extends Cubit<BlockerState> {
       state.copyWith(
         rules: _blockerService.loadRules(),
         logs: _blockerService.logs,
-        statusMessage: 'Unblocked "$executableName".',
+        statusMessage: fillTemplate(strings.unblocked, <String, String>{
+          'app': executableName,
+        }),
         errorMessage: null,
       ),
     );
@@ -110,8 +123,7 @@ class BlockerCubit extends Cubit<BlockerState> {
     if (!ok) {
       emit(
         state.copyWith(
-          errorMessage:
-              'IFEO Registry Lock requires Administrator privileges. Elevate SysPulse to lock HKLM Image File Execution Options.',
+          errorMessage: strings.ifeoNeedsAdmin,
           statusMessage: null,
         ),
       );
@@ -122,9 +134,10 @@ class BlockerCubit extends Cubit<BlockerState> {
       state.copyWith(
         rules: _blockerService.loadRules(),
         logs: _blockerService.logs,
-        statusMessage: lock
-            ? 'IFEO Kernel Lock enabled for $executableName.'
-            : 'IFEO Kernel Lock removed for $executableName.',
+        statusMessage: fillTemplate(
+          lock ? strings.ifeoOn : strings.ifeoOff,
+          <String, String>{'app': executableName},
+        ),
         errorMessage: null,
       ),
     );
@@ -136,9 +149,7 @@ class BlockerCubit extends Cubit<BlockerState> {
     emit(
       state.copyWith(
         isWatchdogEnabled: enabled,
-        statusMessage: enabled
-            ? 'Background Watchdog polling active (1.5s interval).'
-            : 'Background Watchdog paused.',
+        statusMessage: enabled ? strings.watchdogOn : strings.watchdogOff,
         errorMessage: null,
       ),
     );
@@ -157,11 +168,20 @@ class BlockerCubit extends Cubit<BlockerState> {
       state.copyWith(
         startupItems: updatedList,
         statusMessage: ok
-            ? '${enable ? "Enabled" : "Disabled"} ${item.name} (${item.sourceType}).'
+            ? fillTemplate(
+                strings.startupToggled,
+                <String, String>{
+                  'state': enable ? strings.enabled : strings.disabled,
+                  'name': item.name,
+                  'source': item.sourceType,
+                },
+              )
             : null,
         errorMessage: ok
             ? null
-            : 'Could not modify ${item.name}. Administrator rights may be required.',
+            : fillTemplate(strings.startupChangeFailed, <String, String>{
+                'name': item.name,
+              }),
       ),
     );
     _scheduleAutoDismiss();

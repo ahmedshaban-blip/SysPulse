@@ -74,8 +74,7 @@ void main() {
           final String literal = literalAt(content, quoteIndex);
           // A literal that is only a format around interpolated values is
           // data, not copy. Copy nested inside the interpolation still counts.
-          final String stripped =
-              literal.replaceAll(RegExp(r'\$\{[^}]*\}'), '');
+          final String stripped = stripInterpolations(literal);
           final bool nestedCopy = RegExp(r'''['"]([^'"]*[A-Za-z][^'"]*)['"]''')
               .allMatches(literal)
               .any((RegExpMatch inner) => looksLikeCopy(inner.group(1) ?? ''));
@@ -113,8 +112,7 @@ void main() {
       for (final RegExp pattern in <RegExp>[doubleQuoted, singleQuoted]) {
         for (final RegExpMatch match in pattern.allMatches(content)) {
           final String value = match.group(1) ?? '';
-          final String stripped =
-              value.replaceAll(RegExp(r'\$\{[^}]*\}'), '');
+          final String stripped = stripInterpolations(value);
           if (!looksLikeCopy(stripped)) continue;
           // Import URIs are not copy.
           if (value.startsWith('package:') || value.startsWith('dart:')) {
@@ -224,4 +222,34 @@ Map<String, String> _values(String path) {
     values[match.group(1)!] = match.group(2)!;
   }
   return values;
+}
+
+/// A literal with its interpolations removed, so what is left is the words the
+/// developer typed rather than the values that fill them.
+String stripInterpolations(String literal) {
+  final StringBuffer out = StringBuffer();
+  int i = 0;
+  while (i < literal.length) {
+    if (literal[i] == r'$' && i + 1 < literal.length) {
+      if (literal[i + 1] == '{') {
+        int depth = 1;
+        i += 2;
+        while (i < literal.length && depth > 0) {
+          if (literal[i] == '{') depth++;
+          if (literal[i] == '}') depth--;
+          i++;
+        }
+        continue;
+      }
+      i += 1;
+      while (i < literal.length &&
+          RegExp(r'[A-Za-z0-9_]').hasMatch(literal[i])) {
+        i++;
+      }
+      continue;
+    }
+    out.write(literal[i]);
+    i++;
+  }
+  return out.toString();
 }
