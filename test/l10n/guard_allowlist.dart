@@ -1,0 +1,26 @@
+/// The few literals the guard lets through, each with the reason it is not
+/// something a user reads as a sentence.
+///
+/// Nothing here is an excuse for English copy: a value belongs on this list
+/// only when translating it would be wrong, not when translating it is work.
+const Set<String> allowedLiterals = <String>{
+  // Units and symbols that are the same in both languages.
+  '%', 'ms', 'MB', 'GB', 'KB', 'TB', '°C', '°F', 'MHz', 'GHz', 'MHz ', 'x',
+  '·', '—', '–', '-', '/', ':', ' ', '',
+  // Keys, ids and formats: stored, never shown.
+  'yyyy-MM-dd', 'HH:mm', '0', '1',
+};
+
+/// Native literals that are not UI copy: brand, registry paths, window class
+/// names, command-line switches.
+const Set<String> allowedNativeLiterals = <String>{
+  'SysPulse',
+  'SYSPULSE_',
+  'software\\syspulse',
+  'Software\\SysPulse',
+  'SYSPULSE_OVERLAY',
+  // Font families, not copy.
+  'Segoe UI',
+  'Segoe UI Symbol',
+  'Segoe UI Semibold',
+};
