@@ -5,11 +5,15 @@ import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
 
 import '../../../../core/app/shutdown_coordinator.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/windows/syspulse_icon_builder.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
+import '../../../settings/domain/entities/app_language.dart';
+import '../../../settings/presentation/cubit/settings_cubit.dart';
+import '../../../settings/presentation/cubit/settings_state.dart';
 
 /// Native Windows System Tray controller (`tray_manager`).
 /// - Always keeps the SysPulse icon active in the Windows Notification Area.
@@ -58,33 +62,43 @@ class TrayService with TrayListener {
     await trayManager.setIcon(iconPath);
     await trayManager.setToolTip('SysPulse — Quvlox Core Telemetry');
 
+    await setContextMenu();
+    listenToLanguage();
+  }
+
+  /// The tray menu in the language the settings screen chose.
+  Future<void> setContextMenu() async {
+    final AppStrings strings = AppStrings.of(
+      sl<SettingsCubit>().state.general.language,
+    );
+    _menuLanguage = sl<SettingsCubit>().state.general.language;
     await trayManager.setContextMenu(
       Menu(
         items: <MenuItem>[
           MenuItem(
             key: 'open_dashboard',
-            label: 'Open SysPulse Dashboard',
+            label: strings.trayOpen,
           ),
           MenuItem(
             key: 'quick_popup',
-            label: 'Quick Action Popup',
+            label: strings.trayQuick,
           ),
           MenuItem(
             key: 'toggle_focus',
-            label: 'Toggle Focus & Game Mode',
+            label: strings.trayFocus,
           ),
           MenuItem(
             key: 'purge_ram',
-            label: 'Purge RAM Now',
+            label: strings.trayPurge,
           ),
           MenuItem(
             key: 'toggle_overlay',
-            label: 'Toggle Floating Screen Widget',
+            label: strings.trayWidget,
           ),
           MenuItem.separator(),
           MenuItem(
             key: 'exit_app',
-            label: 'Exit SysPulse (Resume Apps & Stop Watchdog)',
+            label: strings.trayExit,
           ),
         ],
       ),
@@ -140,7 +154,29 @@ class TrayService with TrayListener {
     }
   }
 
+  /// Rebuilds the tray menu in the new language as soon as the setting changes,
+  /// so the menu is never a screen behind the rest of the app.
+  void listenToLanguage() {
+    _languageSub ??= sl<SettingsCubit>().stream.listen((
+      SettingsState state,
+    ) {
+      final AppLanguage language = state.general.language;
+      if (language == _menuLanguage) return;
+      _menuLanguage = language;
+      unawaited(_refreshMenu());
+    });
+  }
+
+  AppLanguage _menuLanguage = AppLanguage.english;
+  StreamSubscription<SettingsState>? _languageSub;
+
+  Future<void> _refreshMenu() async {
+    if (!Platform.isWindows) return;
+    await setContextMenu();
+  }
+
   void dispose() {
+    _languageSub?.cancel();
     trayManager.removeListener(this);
   }
 }

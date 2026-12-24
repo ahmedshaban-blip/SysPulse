@@ -1,0 +1,74 @@
+import '../../features/settings/domain/entities/app_language.dart';
+import 'app_strings_ar.dart';
+import 'app_strings_en.dart';
+
+/// The app-wide chrome: the dashboard's rail and the window's own controls.
+///
+/// Feature views keep their own copy for now; this is the shell every screen
+/// shares, so a language change is visible everywhere the shell is.
+class AppStrings {
+  const AppStrings({
+    required this.sectionCore,
+    required this.sectionExecution,
+    required this.sectionCatalog,
+    required this.processMonitor,
+    required this.ramOptimizer,
+    required this.diskCleaner,
+    required this.focusMode,
+    required this.appBlocker,
+    required this.portMonitor,
+    required this.appsManager,
+    required this.servicesManager,
+    required this.settings,
+    required this.showWidget,
+    required this.hideWidget,
+    required this.switchToLight,
+    required this.switchToDark,
+    required this.minimizeToTray,
+    required this.minimize,
+    required this.maximize,
+    required this.backToDashboard,
+    required this.trayOpen,
+    required this.trayQuick,
+    required this.trayFocus,
+    required this.trayPurge,
+    required this.trayWidget,
+    required this.trayExit,
+  });
+
+  final String sectionCore;
+  final String sectionExecution;
+  final String sectionCatalog;
+  final String processMonitor;
+  final String ramOptimizer;
+  final String diskCleaner;
+  final String focusMode;
+  final String appBlocker;
+  final String portMonitor;
+  final String appsManager;
+  final String servicesManager;
+  final String settings;
+  final String showWidget;
+  final String hideWidget;
+  final String switchToLight;
+  final String switchToDark;
+  final String minimizeToTray;
+  final String minimize;
+  final String maximize;
+  final String backToDashboard;
+  final String trayOpen;
+  final String trayQuick;
+  final String trayFocus;
+  final String trayPurge;
+  final String trayWidget;
+  final String trayExit;
+
+  static AppStrings of(AppLanguage language) {
+    switch (language) {
+      case AppLanguage.arabic:
+        return arabicAppStrings;
+      case AppLanguage.english:
+        return englishAppStrings;
+    }
+  }
+}

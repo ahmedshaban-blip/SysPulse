@@ -12,7 +12,14 @@ import '../theme/app_theme.dart';
 /// The MaterialApp shell: theme and language come from the settings screen, and
 /// Arabic brings its own direction with Flutter's own localisations.
 class SysPulseMaterialApp extends StatelessWidget {
-  const SysPulseMaterialApp({super.key});
+  const SysPulseMaterialApp({
+    super.key,
+    this.home = const UpdateCheckHost(child: MainDashboardPage()),
+  });
+
+  /// The first screen. Overridable so a test can pump the real shell around a
+  /// lighter screen instead of the whole dashboard.
+  final Widget home;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +38,7 @@ class SysPulseMaterialApp extends StatelessWidget {
           locale: Locale(language.code),
           supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const UpdateCheckHost(child: MainDashboardPage()),
+          home: home,
         );
       },
     );

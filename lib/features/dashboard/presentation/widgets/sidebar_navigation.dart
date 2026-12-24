@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_state.dart';
@@ -17,6 +19,7 @@ class SidebarNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final AppStrings strings = context.appStrings;
 
     return Container(
       width: 228,
@@ -33,10 +36,10 @@ class SidebarNavigation extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const SidebarSectionLabel(label: 'CORE TELEMETRY'),
+              SidebarSectionLabel(label: strings.sectionCore),
               SidebarNavTile(
                 icon: Icons.account_tree_outlined,
-                label: 'Process Monitor',
+                label: strings.processMonitor,
                 isSelected:
                     state.activeTab == overlay.DashboardTab.processMonitor,
                 onTap: () => select(overlay.DashboardTab.processMonitor),
@@ -44,24 +47,24 @@ class SidebarNavigation extends StatelessWidget {
               const SizedBox(height: 4),
               SidebarNavTile(
                 icon: Icons.memory_rounded,
-                label: 'RAM & CPU Optimizer',
+                label: strings.ramOptimizer,
                 isSelected: state.activeTab == overlay.DashboardTab.ramOptimizer,
                 onTap: () => select(overlay.DashboardTab.ramOptimizer),
               ),
               const SizedBox(height: 4),
               SidebarNavTile(
                 icon: Icons.cleaning_services_outlined,
-                label: 'C: Drive & Hunter',
+                label: strings.diskCleaner,
                 isSelected: state.activeTab == overlay.DashboardTab.diskCleaner,
                 onTap: () => select(overlay.DashboardTab.diskCleaner),
               ),
               const SizedBox(height: 12),
-              const SidebarSectionLabel(label: 'EXECUTION & GUARD'),
+              SidebarSectionLabel(label: strings.sectionExecution),
               BlocBuilder<FocusModeCubit, FocusModeState>(
                 builder: (BuildContext context, FocusModeState focusState) {
                   return SidebarNavTile(
                     icon: Icons.bolt_rounded,
-                    label: 'Focus & Game Mode',
+                    label: strings.focusMode,
                     badgeText: focusState.isActive ? 'ON' : null,
                     isSelected: state.activeTab == overlay.DashboardTab.focusMode,
                     onTap: () => select(overlay.DashboardTab.focusMode),
@@ -71,29 +74,29 @@ class SidebarNavigation extends StatelessWidget {
               const SizedBox(height: 4),
               SidebarNavTile(
                 icon: Icons.block_flipped,
-                label: 'App Blocker & Freeze',
+                label: strings.appBlocker,
                 isSelected: state.activeTab == overlay.DashboardTab.appBlocker,
                 onTap: () => select(overlay.DashboardTab.appBlocker),
               ),
               const SizedBox(height: 4),
               SidebarNavTile(
                 icon: Icons.lan_outlined,
-                label: 'Port & Net Killer',
+                label: strings.portMonitor,
                 isSelected: state.activeTab == overlay.DashboardTab.portMonitor,
                 onTap: () => select(overlay.DashboardTab.portMonitor),
               ),
               const SizedBox(height: 12),
-              const SidebarSectionLabel(label: 'SYSTEM CATALOG'),
+              SidebarSectionLabel(label: strings.sectionCatalog),
               SidebarNavTile(
                 icon: Icons.apps_rounded,
-                label: 'Apps Manager',
+                label: strings.appsManager,
                 isSelected: state.activeTab == overlay.DashboardTab.appsManager,
                 onTap: () => select(overlay.DashboardTab.appsManager),
               ),
               const SizedBox(height: 4),
               SidebarNavTile(
                 icon: Icons.miscellaneous_services_outlined,
-                label: 'Services Manager',
+                label: strings.servicesManager,
                 isSelected:
                     state.activeTab == overlay.DashboardTab.servicesManager,
                 onTap: () => select(overlay.DashboardTab.servicesManager),

@@ -5,7 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import 'title_bar_theme_toggle.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_cubit.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_state.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
@@ -89,7 +91,7 @@ class CustomTitleBar extends StatelessWidget {
           ),
           // Settings (start with Windows)
           _TitleBarActionButton(
-            tooltip: 'Settings',
+            tooltip: context.appStrings.settings,
             icon: Icons.settings_outlined,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -103,8 +105,8 @@ class CustomTitleBar extends StatelessWidget {
               final isOpen = overlayState.isFloatingWidgetOpen;
               return _TitleBarActionButton(
                 tooltip: isOpen
-                    ? 'Hide Floating Screen Widget'
-                    : 'Launch Floating Screen Widget',
+                    ? context.appStrings.hideWidget
+                    : context.appStrings.showWidget,
                 icon: isOpen
                     ? Icons.picture_in_picture_alt
                     : Icons.picture_in_picture_alt_outlined,
@@ -114,30 +116,18 @@ class CustomTitleBar extends StatelessWidget {
               );
             },
           ),
-          // Theme Mode Toggle
-          BlocBuilder<OverlayCubit, overlay.OverlayState>(
-            builder: (context, overlayState) {
-              final isDark = overlayState.themeMode == ThemeMode.dark;
-              return _TitleBarActionButton(
-                tooltip:
-                    isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
-                icon: isDark
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
-                onTap: () => context.read<OverlayCubit>().toggleThemeMode(),
-              );
-            },
-          ),
+          // Theme Mode Toggle (the same setting the settings screen owns)
+          const TitleBarThemeToggle(),
           // Dedicated Minimize to System Tray
           _TitleBarActionButton(
-            tooltip: 'Minimize to System Tray',
+            tooltip: context.appStrings.minimizeToTray,
             icon: Icons.south_east_rounded,
             onTap: () => context.read<OverlayCubit>().hideToSystemTray(),
           ),
           const SizedBox(width: 4),
           // Minimize to Taskbar
           _TitleBarActionButton(
-            tooltip: 'Minimize',
+            tooltip: context.appStrings.minimize,
             icon: Icons.minimize_rounded,
             onTap: () async {
               if (Platform.isWindows) {
@@ -147,7 +137,7 @@ class CustomTitleBar extends StatelessWidget {
           ),
           // Maximize / Restore
           _TitleBarActionButton(
-            tooltip: 'Maximize / Restore',
+            tooltip: context.appStrings.maximize,
             icon: Icons.crop_square_rounded,
             onTap: () async {
               if (Platform.isWindows) {
