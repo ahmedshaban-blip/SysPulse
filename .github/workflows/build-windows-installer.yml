@@ -103,7 +103,7 @@ jobs:
           if ($code -ne 0) {
             # Name the failing tests in the run's annotations, so a failure is
             # readable without admin rights on the log.
-            Select-String -Path test-output.log -Pattern '\[E\]$' | ForEach-Object {
+            Select-String -Path test-output.log -Pattern '\[E\]$|VIOLATION ' | ForEach-Object {
               Write-Host "::error title=Test failed::$($_.Line.Trim())"
             }
             exit $code
