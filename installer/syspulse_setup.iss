@@ -154,7 +154,7 @@ begin
     ' $running | Stop-Process -Force -ErrorAction SilentlyContinue }' + #13#10 +
     'Start-Sleep -Milliseconds 600' + #13#10 +
     'if (Get-Process -Name syspulse -ErrorAction SilentlyContinue) { exit 1 }' +
-    Char(13) + Char(10) + 'exit 0' + Char(13) + Char(10);
+    Chr(13) + Chr(10) + 'exit 0' + Chr(13) + Chr(10);
 end;
 
 { Runs a PowerShell script file with the administrator token, which Windows
