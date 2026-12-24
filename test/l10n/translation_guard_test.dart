@@ -91,6 +91,43 @@ void main() {
     );
   });
 
+  test('no presentation file holds an English literal anywhere', () {
+    // The first check only sees literals in known UI positions, so a word
+    // chosen inside a conditional would slip past it. Everything a screen can
+    // reach is presentation code, so every literal there is checked.
+    final Set<String> violations = <String>{};
+    final RegExp doubleQuoted = RegExp(r'"((?:[^"\\]|\\.)*)"');
+    final RegExp singleQuoted = RegExp(r"'((?:[^'\\]|\\.)*)'");
+    for (final FileSystemEntity entity in lib.listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      if (!entity.path.contains('/presentation/')) continue;
+      if (isTranslationTable(entity.path)) continue;
+      final String content = entity.readAsStringSync();
+      for (final RegExp pattern in <RegExp>[doubleQuoted, singleQuoted]) {
+        for (final RegExpMatch match in pattern.allMatches(content)) {
+          final String value = match.group(1) ?? '';
+          final String stripped =
+              value.replaceAll(RegExp(r'\$\{[^}]*\}'), '');
+          if (!looksLikeCopy(stripped)) continue;
+          // Import URIs are not copy.
+          if (value.startsWith('package:') || value.startsWith('dart:')) {
+            continue;
+          }
+          if (value.contains('/')) continue;
+          violations.add(
+            '${entity.path}:${lineOf(content, match.start)}  "$value"',
+          );
+        }
+      }
+    }
+    expect(
+      violations.toList()..sort(),
+      isEmpty,
+      reason: 'English literals in presentation code:\n'
+          '${(violations.toList()..sort()).join('\n')}',
+    );
+  });
+
   test('no native file hardcodes a string a user reads', () {
     final Set<String> violations = <String>{};
     for (final FileSystemEntity entity in native.listSync(recursive: true)) {
