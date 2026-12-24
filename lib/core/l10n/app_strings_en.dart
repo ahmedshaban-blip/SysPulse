@@ -29,4 +29,12 @@ const AppStrings englishAppStrings = AppStrings(
   trayPurge: 'Purge RAM Now',
   trayWidget: 'Toggle Floating Screen Widget',
   trayExit: 'Exit SysPulse (Resume Apps & Stop Watchdog)',
+  cpu: 'CPU',
+  ram: 'RAM',
+  diskFree: '{letter}: FREE',
+  hideToTrayWatchdog: 'Hide to System Tray (Watchdog Active)',
+  systemHealthIndex: 'SYSTEM HEALTH INDEX • {score} / 100',
+  groupedAppsSummary:
+      '{apps} Grouped Apps • {background} Background / Tray Processes',
+  elevateUac: 'Elevate (UAC)',
 );

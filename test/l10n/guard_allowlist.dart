@@ -7,6 +7,8 @@ const Set<String> allowedLiterals = <String>{
   // Units and symbols that are the same in both languages.
   '%', 'ms', 'MB', 'GB', 'KB', 'TB', '°C', '°F', 'MHz', 'GHz', 'MHz ', 'x',
   '·', '—', '–', '-', '/', ':', ' ', '',
+  // Brand names: the same in both languages.
+  'SysPulse', 'QUVLOX TELEMETRY', 'QUVLOX',
   // Keys, ids and formats: stored, never shown.
   'yyyy-MM-dd', 'HH:mm', '0', '1',
 };

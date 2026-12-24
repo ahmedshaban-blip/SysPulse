@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/update_strings.dart';
 
 /// The release body as GitHub stores it, scrollable and selectable, so a long
 /// changelog never stretches the dialog off the screen.
 class UpdateReleaseNotesView extends StatelessWidget {
-  const UpdateReleaseNotesView({super.key, required this.notes});
+  const UpdateReleaseNotesView({
+    super.key,
+    required this.notes,
+    required this.strings,
+  });
 
   final String notes;
+  final UpdateStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +21,7 @@ class UpdateReleaseNotesView extends StatelessWidget {
     final String text = notes.trim();
     if (text.isEmpty) {
       return Text(
-        'No release notes were published for this version.',
+        strings.noNotes,
         style: TextStyle(
           fontSize: 12.5,
           fontStyle: FontStyle.italic,

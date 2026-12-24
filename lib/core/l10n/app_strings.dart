@@ -36,6 +36,13 @@ class AppStrings {
     required this.trayPurge,
     required this.trayWidget,
     required this.trayExit,
+    required this.cpu,
+    required this.ram,
+    required this.diskFree,
+    required this.hideToTrayWatchdog,
+    required this.systemHealthIndex,
+    required this.groupedAppsSummary,
+    required this.elevateUac,
   });
 
   final String sectionCore;
@@ -66,6 +73,19 @@ class AppStrings {
   final String trayPurge;
   final String trayWidget;
   final String trayExit;
+  final String cpu;
+  final String ram;
+
+  /// `{letter}` is the drive letter.
+  final String diskFree;
+  final String hideToTrayWatchdog;
+
+  /// `{score}` is the 0-100 health index.
+  final String systemHealthIndex;
+
+  /// `{apps}` and `{background}`.
+  final String groupedAppsSummary;
+  final String elevateUac;
 
   static AppStrings of(AppLanguage language) {
     switch (language) {

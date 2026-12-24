@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../app_blocker/presentation/cubit/blocker_cubit.dart';
@@ -58,7 +60,12 @@ class HeroSystemHealthCard extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(5),
                                   ),
                                   child: Text(
-                                    'SYSTEM HEALTH INDEX • $healthScore / 100',
+                                    fillTemplate(
+                                      context.appStrings.systemHealthIndex,
+                                      <String, String>{
+                                        'score': '$healthScore',
+                                      },
+                                    ),
                                     style: AppTheme.mono(
                                       context,
                                       fontSize: 10,
@@ -85,7 +92,14 @@ class HeroSystemHealthCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${procState.allApps.length} Grouped Apps • ${procState.backgroundAppCount} Background / Tray Processes',
+                              fillTemplate(
+                                context.appStrings.groupedAppsSummary,
+                                <String, String>{
+                                  'apps': '${procState.allApps.length}',
+                                  'background':
+                                      '${procState.backgroundAppCount}',
+                                },
+                              ),
                               style: AppTheme.display(
                                 context,
                                 fontSize: 18,
@@ -109,9 +123,8 @@ class HeroSystemHealthCard extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: optState.isPurging
                             ? null
-                            : () => context
-                                .read<OptimizerCubit>()
-                                .purgeRamNow(),
+                            : () =>
+                                context.read<OptimizerCubit>().purgeRamNow(),
                         style: FilledButton.styleFrom(
                           backgroundColor: tokens.surfaceSubtle,
                           foregroundColor: tokens.primary,

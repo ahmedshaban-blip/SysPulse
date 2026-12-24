@@ -28,5 +28,12 @@ const AppStrings arabicAppStrings = AppStrings(
   trayFocus: 'تشغيل وضع التركيز والألعاب',
   trayPurge: 'تفريغ الذاكرة الآن',
   trayWidget: 'إظهار أو إخفاء الويدجت العائم',
-  trayExit: 'إنهاء SysPulse (استئناف التطبيقات وإيقاف المراقبة)',
+  trayExit: 'إغلاق SysPulse (استئناف التطبيقات وإيقاف المراقب)',
+  cpu: 'المعالج',
+  ram: 'الذاكرة',
+  diskFree: '{letter}: متاح',
+  hideToTrayWatchdog: 'إخفاء إلى شريط النظام (المراقب يعمل)',
+  systemHealthIndex: 'مؤشر صحة النظام • {score} / 100',
+  groupedAppsSummary: '{apps} تطبيقات مجمَّعة • {background} عمليات خلفية',
+  elevateUac: 'رفع الصلاحية (UAC)',
 );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../app_blocker/presentation/cubit/blocker_cubit.dart';
 import '../../../app_blocker/presentation/cubit/blocker_state.dart';
@@ -67,8 +68,8 @@ class SidebarAdminCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    child: const Text(
-                      'Elevate (UAC)',
+                    child: Text(
+                      context.appStrings.elevateUac,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,

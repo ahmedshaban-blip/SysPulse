@@ -7,7 +7,8 @@ import '../../../apps_manager/presentation/pages/apps_manager_view.dart';
 import '../../../disk_cleaner/presentation/pages/disk_cleaner_view.dart';
 import '../../../focus_mode/presentation/pages/focus_mode_view.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
-import '../../../overlay_widget/presentation/cubit/overlay_state.dart' as overlay;
+import '../../../overlay_widget/presentation/cubit/overlay_state.dart'
+    as overlay;
 import '../../../port_monitor/presentation/pages/port_monitor_view.dart';
 import '../../../process_manager/presentation/pages/process_monitor_view.dart';
 import '../../../ram_optimizer/presentation/pages/ram_optimizer_view.dart';
@@ -42,7 +43,8 @@ class MainDashboardPage extends StatelessWidget {
                         const HeroSystemHealthCard(),
                         const SizedBox(height: 14),
                         Expanded(
-                          child: BlocBuilder<OverlayCubit, overlay.OverlayState>(
+                          child:
+                              BlocBuilder<OverlayCubit, overlay.OverlayState>(
                             builder: (BuildContext context,
                                 overlay.OverlayState state) {
                               return switch (state.activeTab) {

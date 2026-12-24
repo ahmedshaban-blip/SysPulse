@@ -48,8 +48,7 @@ class GithubReleaseRepository implements ReleaseRepository, ReleaseDiagnostics {
         return null;
       }
       if (response.statusCode != 200) {
-        lastFailureReason =
-            'GitHub answered with HTTP ${response.statusCode}.';
+        lastFailureReason = 'GitHub answered with HTTP ${response.statusCode}.';
         return null;
       }
       final ReleaseInfo? release = parseLatestRelease(response.body);

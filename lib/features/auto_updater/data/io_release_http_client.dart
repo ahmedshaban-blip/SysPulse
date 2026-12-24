@@ -21,7 +21,8 @@ class IoReleaseHttpClient implements ReleaseHttpClient {
       headers?.forEach((String name, String value) {
         request.headers.set(name, value);
       });
-      final HttpClientResponse response = await request.close().timeout(timeout);
+      final HttpClientResponse response =
+          await request.close().timeout(timeout);
       final String body =
           await response.transform(utf8.decoder).join().timeout(timeout);
       return ReleaseHttpResponse(statusCode: response.statusCode, body: body);

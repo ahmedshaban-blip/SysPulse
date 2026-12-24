@@ -8,7 +8,8 @@ import '../../../../core/theme/quvlox_tokens.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_state.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
-import '../../../overlay_widget/presentation/cubit/overlay_state.dart' as overlay;
+import '../../../overlay_widget/presentation/cubit/overlay_state.dart'
+    as overlay;
 import '../../../solo_mode/presentation/cubit/solo_mode_cubit.dart';
 import '../../../solo_mode/presentation/cubit/solo_mode_state.dart';
 import 'sidebar_admin_card.dart';
@@ -51,7 +52,8 @@ class SidebarNavigation extends StatelessWidget {
               SidebarNavTile(
                 icon: Icons.memory_rounded,
                 label: strings.ramOptimizer,
-                isSelected: state.activeTab == overlay.DashboardTab.ramOptimizer,
+                isSelected:
+                    state.activeTab == overlay.DashboardTab.ramOptimizer,
                 onTap: () => select(overlay.DashboardTab.ramOptimizer),
               ),
               const SizedBox(height: 4),
@@ -69,7 +71,8 @@ class SidebarNavigation extends StatelessWidget {
                     icon: Icons.bolt_rounded,
                     label: strings.focusMode,
                     badgeText: focusState.isActive ? 'ON' : null,
-                    isSelected: state.activeTab == overlay.DashboardTab.focusMode,
+                    isSelected:
+                        state.activeTab == overlay.DashboardTab.focusMode,
                     onTap: () => select(overlay.DashboardTab.focusMode),
                   );
                 },

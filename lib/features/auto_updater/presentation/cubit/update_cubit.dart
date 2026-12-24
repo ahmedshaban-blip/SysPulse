@@ -97,9 +97,8 @@ class UpdateCubit extends Cubit<UpdateState> {
     final ReleaseInfo? offered = _offerable(release, running, skipped);
     emit(
       UpdateState(
-        status: offered == null
-            ? UpdateStatus.idle
-            : UpdateStatus.updateAvailable,
+        status:
+            offered == null ? UpdateStatus.idle : UpdateStatus.updateAvailable,
         release: offered,
         snoozedUntil: state.snoozedUntil,
         outcome: _outcomeOf(release, offered),

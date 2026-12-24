@@ -31,12 +31,14 @@ class SharedPrefsUpdatePreferencesStore implements UpdatePreferencesStore {
 
   @override
   Future<Set<String>> skippedVersions() async {
-    return (_prefs.getStringList(skippedVersionsKey) ?? const <String>[]).toSet();
+    return (_prefs.getStringList(skippedVersionsKey) ?? const <String>[])
+        .toSet();
   }
 
   @override
   Future<void> skipVersion(String version) async {
-    final Set<String> skipped = await skippedVersions()..add(version);
+    final Set<String> skipped = await skippedVersions()
+      ..add(version);
     final List<String> ordered = skipped.toList()..sort();
     await _prefs.setStringList(skippedVersionsKey, ordered);
   }

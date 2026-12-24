@@ -6,6 +6,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import 'title_bar_theme_toggle.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_cubit.dart';
@@ -151,7 +152,7 @@ class CustomTitleBar extends StatelessWidget {
           ),
           // Hide to System Tray (keeps Watchdog & Floating Widget active)
           _TitleBarActionButton(
-            tooltip: 'Hide to System Tray (Watchdog Active)',
+            tooltip: context.appStrings.hideToTrayWatchdog,
             icon: Icons.close_rounded,
             isDestructive: true,
             onTap: () => context.read<OverlayCubit>().hideToSystemTray(),
@@ -179,7 +180,7 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 _HeaderMetricPill(
-                  label: 'CPU',
+                  label: context.appStrings.cpu,
                   value: '${optState.cpuPercent.toStringAsFixed(1)}%',
                   valueColor: optState.cpuPercent > 80
                       ? tokens.accent
@@ -187,7 +188,7 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _HeaderMetricPill(
-                  label: 'RAM',
+                  label: context.appStrings.ram,
                   value:
                       '${mem.usedPercent.toStringAsFixed(0)}% (${mem.usedGb.toStringAsFixed(1)}/${mem.totalGb.toStringAsFixed(1)} GB)',
                   valueColor:
@@ -195,8 +196,12 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _HeaderMetricPill(
-                  label: 'C: FREE',
-                  value: '${cleanState.driveStats.freeGb.toStringAsFixed(1)} GB',
+                  label: fillTemplate(
+                      context.appStrings.diskFree, <String, String>{
+                    'letter': 'C',
+                  }),
+                  value:
+                      '${cleanState.driveStats.freeGb.toStringAsFixed(1)} GB',
                   valueColor: tokens.textPrimary,
                 ),
                 const SizedBox(width: 12),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/update_strings.dart';
 import '../../domain/entities/release_info.dart';
 import '../cubit/update_cubit.dart';
 import '../cubit/update_state.dart';
@@ -70,6 +72,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final UpdateStrings strings = UpdateStrings.of(languageOf(context));
     final String newVersion =
         widget.release.version?.toString() ?? widget.release.tag;
     return AlertDialog(
@@ -77,11 +80,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
         children: <Widget>[
           Icon(Icons.system_update_alt, size: 20, color: tokens.primary),
           const SizedBox(width: 8),
-          const Expanded(child: Text('A new SysPulse is available')),
+          Expanded(child: Text(strings.availableTitle)),
           IconButton(
             onPressed: _busy ? null : _close,
             icon: const Icon(Icons.close, size: 18),
-            tooltip: 'Not now',
+            tooltip: strings.notNow,
           ),
         ],
       ),
@@ -97,7 +100,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
             ),
             const SizedBox(height: 14),
             Text(
-              "What's new",
+              strings.whatsNew,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -106,12 +109,14 @@ class _UpdateDialogState extends State<UpdateDialog> {
               ),
             ),
             const SizedBox(height: 6),
-            UpdateReleaseNotesView(notes: widget.release.notes),
+            UpdateReleaseNotesView(
+              notes: widget.release.notes,
+              strings: strings,
+            ),
             if (!widget.release.hasDownload) ...<Widget>[
               const SizedBox(height: 10),
               Text(
-                'This release has no installer attached, so there is nothing '
-                'for SysPulse to open. Use the release page on GitHub.',
+                strings.noInstaller,
                 style: TextStyle(fontSize: 12, color: tokens.textSecondary),
               ),
             ],

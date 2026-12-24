@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../l10n/update_strings.dart';
 
 /// The three answers to the update dialog. Purely presentation: the dialog
 /// owns what each one does.
@@ -21,17 +23,18 @@ class UpdateDialogActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
+    final UpdateStrings strings = UpdateStrings.of(languageOf(context));
     return OverflowBar(
       alignment: MainAxisAlignment.end,
       overflowSpacing: 4,
       children: <Widget>[
         TextButton(
           onPressed: isBusy ? null : onLater,
-          child: const Text('Later'),
+          child: Text(strings.later),
         ),
         TextButton(
           onPressed: isBusy ? null : onSkip,
-          child: const Text('Skip this version'),
+          child: Text(strings.skipVersion),
         ),
         FilledButton.icon(
           onPressed: isBusy ? null : onDownload,
@@ -45,7 +48,7 @@ class UpdateDialogActions extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.download, size: 16),
-          label: const Text('Download'),
+          label: Text(strings.download),
         ),
       ],
     );
