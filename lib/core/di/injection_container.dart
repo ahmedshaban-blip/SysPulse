@@ -11,6 +11,7 @@ import '../../features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../ipc/multi_window_ipc_service.dart';
 import 'catalog_dependencies.dart';
 import 'settings_dependencies.dart';
+import '../app/shutdown_coordinator.dart';
 import 'updater_dependencies.dart';
 import '../windows/win32_app_blocker_service.dart';
 import '../windows/win32_disk_cleaner_service.dart';
@@ -19,6 +20,7 @@ import '../windows/win32_port_monitor_service.dart';
 import '../windows/win32_power_plan_service.dart';
 import '../windows/win32_privilege_service.dart';
 import '../windows/win32_process_control_service.dart';
+import '../windows/windows_shutdown_effects.dart';
 import '../windows/win32_process_service.dart';
 import '../windows/win32_ram_service.dart';
 
@@ -64,6 +66,11 @@ Future<void> configureDependencies() async {
   );
   sl.registerLazySingleton<MultiWindowIpcService>(
     () => MultiWindowIpcService(),
+  );
+  sl.registerLazySingleton<ShutdownCoordinator>(
+    () => ShutdownCoordinator(
+      effects: WindowsShutdownEffects(processes: sl<ProcessCubit>()),
+    ),
   );
   registerCatalogDependencies(sl);
   await registerUpdaterDependencies(sl);

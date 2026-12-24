@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/app/shutdown_coordinator.dart';
 import 'core/app/syspulse_material_app.dart';
 import 'core/di/injection_container.dart';
 import 'core/ipc/multi_window_ipc_service.dart';
+import 'core/windows/running_instance_quit.dart';
+import 'core/windows/single_instance_mutex.dart';
 import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
 import 'features/disk_cleaner/presentation/cubit/cleaner_cubit.dart';
@@ -21,8 +24,24 @@ import 'features/auto_updater/presentation/cubit/update_cubit.dart';
 import 'features/settings/presentation/cubit/settings_cubit.dart';
 import 'features/services_manager/presentation/cubit/services_manager_cubit.dart';
 
+/// The argument an installer passes to ask the running app to close.
+const String quitArgument = '--quit';
+
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // An installer (or anything else) can ask a running SysPulse to step aside
+  // with `--quit`, and this process only sends the request and leaves.
+  if (args.contains(quitArgument)) {
+    await RunningInstanceQuit.requestShutdown();
+    exit(0);
+  }
+
+  // The named mutex the installer watches. Held for the life of the process.
+  final SingleInstanceMutex instanceMutex = SingleInstanceMutex.acquire();
+  if (!instanceMutex.isHeld) {
+    // Nothing to watch for on this platform; the app still starts.
+  }
 
   final launchedFromStartup =
       StartupRegistrationService.launchedFromStartup(args);
@@ -152,7 +171,16 @@ class _SysPulseMainAppState extends State<SysPulseMainApp>
 
   @override
   void onWindowClose() async {
-    await widget.overlayCubit.hideToSystemTray();
+    // The title bar's X hides to the tray on its own; a close request that
+    // reaches the window is Windows or an installer asking us to stop, and a
+    // second one while the window is already in the tray always means quit.
+    final bool visible =
+        Platform.isWindows ? await windowManager.isVisible() : false;
+    final CloseOutcome outcome = await sl<ShutdownCoordinator>()
+        .handleWindowClose(windowVisible: visible);
+    if (outcome == CloseOutcome.hidToTray) {
+      await widget.overlayCubit.hideToSystemTray();
+    }
   }
 
   @override

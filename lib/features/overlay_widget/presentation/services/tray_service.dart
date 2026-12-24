@@ -1,14 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
 
+import '../../../../core/app/shutdown_coordinator.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/windows/syspulse_icon_builder.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
-import '../../../process_manager/presentation/cubit/process_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 
 /// Native Windows System Tray controller (`tray_manager`).
@@ -121,24 +121,22 @@ class TrayService with TrayListener {
   }
 
   @override
-  void onTrayMenuItemClick(MenuItem menuItem) {
+  void onTrayMenuItemClick(MenuItem menuItem) async {
     switch (menuItem.key) {
       case 'open_dashboard':
-        _overlayCubit.restoreMainDashboard();
+        unawaited(_overlayCubit.restoreMainDashboard());
       case 'quick_popup':
-        _overlayCubit.toggleTrayPopup();
+        unawaited(_overlayCubit.toggleTrayPopup());
       case 'toggle_focus':
-        sl<FocusModeCubit>().toggleFocusMode();
+        unawaited(sl<FocusModeCubit>().toggleFocusMode());
       case 'purge_ram':
-        _optimizerCubit.purgeRamNow();
+        unawaited(_optimizerCubit.purgeRamNow());
       case 'toggle_overlay':
-        _overlayCubit.toggleFloatingWidget();
+        unawaited(_overlayCubit.toggleFloatingWidget());
       case 'exit_app':
-        // Safety: always resume any suspended apps before terminating SysPulse
-        sl<ProcessCubit>().resumeAllSuspended();
-        windowManager.setPreventClose(false);
-        windowManager.destroy();
-        exit(0);
+        // The same shutdown a close request uses: suspended apps are resumed
+        // before the process ends, and nothing else can run a second copy.
+        await sl<ShutdownCoordinator>().requestExit();
     }
   }
 
