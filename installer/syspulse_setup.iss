@@ -249,36 +249,68 @@ begin
 end;
 
 var
-  { Set when Windows would not take the logon task, so Setup says so at the end
-    instead of finishing quietly with a broken autostart. }
+  { Set when the task Windows ends up with is not the one SysPulse needs, so
+    Setup says so at the end instead of finishing quietly with a broken
+    autostart. }
   AutostartFailed: Boolean;
 
+{ Whether the task Windows has right now is the one SysPulse needs: registered,
+  with the administrator token, and not skipped on battery power. Setup does not
+  take anyone's word for it; it reads the task back. }
+function TaskLooksRight(): Boolean;
+var
+  Code: Integer;
+  Path: String;
+  Content: AnsiString;
+begin
+  Result := False;
+  Path := ExpandConstant('{tmp}\syspulse-task.xml');
+  DeleteFile(Path);
+  Exec(ExpandConstant('{sys}\cmd.exe'),
+    '/c schtasks /query /tn SysPulse /xml > "' + Path + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not FileExists(Path) then Exit;
+  if not LoadStringFromFile(Path, Content) then Exit;
+  Result := (Pos('<RunLevel>HighestAvailable</RunLevel>', Content) > 0) and
+    (Pos('<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>',
+      Content) > 0);
+end;
+
 { Start with Windows is a logon task with the highest run level, the same entry
-  the app's own Settings toggle writes. A Run key would wait behind a UAC
+  the app's own Settings switch writes. A Run key would wait behind a UAC
   prompt at every sign-in, because the app requires an administrator token.
 
-  The app owns the definition, so Setup asks it to register: the entry is then
-  identical to the one the Settings switch writes, without the scheduler's
-  "only on AC power" default, and its exit code is checked rather than
-  swallowed. }
+  A per-user Setup runs unelevated, and Windows then refuses both the task that
+  starts elevated and an app whose own manifest requires it. That is why the
+  registration goes through the same elevation helper that stops a running
+  SysPulse, and why the result is read back instead of assumed. }
 procedure CreateLogonTask();
 var
   ResultCode: Integer;
-  TaskCommand: String;
+  ScriptPath: String;
+  Script: String;
 begin
   AutostartFailed := False;
-  if Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--register-startup', '',
-      SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+  if TaskLooksRight() then
     Exit;
 
-  { Fallback for a build that cannot run yet: the plain schtasks entry. }
-  TaskCommand := '\"' + ExpandConstant('{app}\{#MyAppExeName}') +
-    '\" --startup';
-  if (not Exec(ExpandConstant('{sys}\schtasks.exe'),
-      '/Create /TN SysPulse /TR "' + TaskCommand + '"' +
-      ' /SC ONLOGON /RL HIGHEST /F',
-      '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
-    AutostartFailed := True;
+  if IsAdmin then
+  begin
+    if Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--register-startup', '',
+        SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+      Exit;
+  end;
+
+  ScriptPath := ExpandConstant('{tmp}\syspulse-register.ps1');
+  Script :=
+    '$exe = ''' + ExpandConstant('{app}\{#MyAppExeName}') + '''' + #13#10 +
+    'Start-Process -FilePath $exe -ArgumentList ''--register-startup''' +
+    ' -Wait -WindowStyle Hidden' + #13#10 +
+    'exit 0' + #13#10;
+  if SaveStringToFile(ScriptPath, Script, False) then
+    RunElevatedScript(ScriptPath);
+
+  AutostartFailed := not TaskLooksRight();
 end;
 
 { Older builds registered a Run key. It is dead weight now and would start an
@@ -300,8 +332,8 @@ begin
       if AutostartFailed then
         MsgBox('Windows would not accept the start-with-Windows task, so SysPulse'
           + ' will not start on its own yet.' + #13#10 + #13#10
-          + 'You can turn it on in Settings under General: the app shows what'
-          + ' Windows reports and offers a Register button.',
+          + 'Open SysPulse, then Settings > General: it shows exactly what'
+          + ' Windows reports and a Register button that fixes it.',
           mbInformation, MB_OK);
     end;
   end;

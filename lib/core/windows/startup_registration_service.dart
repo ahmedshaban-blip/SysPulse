@@ -63,16 +63,31 @@ class StartupRegistrationService {
   static bool matchesExecutable(String commandLine, String executable) =>
       StartupTaskCommand.matchesExecutable(commandLine, executable);
 
-  static Future<ProcessResult> _runSchtasks(List<String> arguments) =>
-      Process.run('schtasks', arguments, runInShell: false);
+  static const String powerShell = 'powershell';
+
+  /// An argument list that starts with a program name runs that program;
+  /// anything else is `schtasks`, which most calls here are.
+  static Future<ProcessResult> _runSchtasks(List<String> arguments) {
+    if (arguments.isNotEmpty && !arguments.first.startsWith('/')) {
+      return Process.run(
+        arguments.first,
+        arguments.sublist(1),
+        runInShell: false,
+      );
+    }
+    return Process.run('schtasks', arguments, runInShell: false);
+  }
+
+  /// What Windows said when the last write failed, in its own words.
+  String? _lastFailure;
+  String? get lastFailure => _lastFailure;
 
   /// The task's command line, or null when no task is registered.
   Future<String?> registeredCommand() async {
     if (!_onWindows) return null;
-    final ProcessResult result = await _runTask(_command.queryArguments());
-    if (result.exitCode != 0) return null;
-    final String? command =
-        StartupTaskCommand.commandFromQuery('${result.stdout}');
+    final String? xml = await _taskDefinition();
+    if (xml == null) return null;
+    final String? command = StartupTaskCommand.commandFromXml(xml);
     if (command == null) return null;
     return StartupTaskCommand.matchesExecutable(command, executablePath)
         ? command
@@ -86,12 +101,14 @@ class StartupRegistrationService {
   /// "on, but pointing at a copy that no longer exists".
   Future<StartupStatus> status() async {
     if (!_onWindows) return const StartupStatus.missing();
-    final ProcessResult result = await _runTask(_command.queryArguments());
-    if (result.exitCode != 0) return const StartupStatus.missing();
-    final String output = '${result.stdout}';
-    final String? command = StartupTaskCommand.commandFromQuery(output);
-    if (command == null) return const StartupStatus.missing();
     final String? xml = await _taskDefinition();
+    if (xml == null) return const StartupStatus.missing();
+    final String? command = StartupTaskCommand.commandFromXml(xml);
+    if (command == null) return const StartupStatus.missing();
+    // The listing is only used for the last run, and its labels are in the
+    // language of the machine, so nothing load-bearing is read from it.
+    final ProcessResult result = await _runTask(_command.queryArguments());
+    final String output = '${result.stdout}';
     return StartupStatus(
       health: StartupTaskCommand.matchesExecutable(command, executablePath)
           ? StartupHealth.healthy
@@ -99,10 +116,8 @@ class StartupRegistrationService {
       commandLine: command,
       lastRunAt: StartupTaskCommand.fieldFromQuery(output, 'last run time'),
       lastResult: StartupTaskCommand.fieldFromQuery(output, 'last result'),
-      highestPrivilege:
-          xml == null ? null : StartupTaskCommand.runsElevated(xml),
-      startsOnBattery:
-          xml == null ? null : StartupTaskCommand.startsOnBattery(xml),
+      highestPrivilege: StartupTaskCommand.runsElevated(xml),
+      startsOnBattery: StartupTaskCommand.startsOnBattery(xml),
     );
   }
 
@@ -122,23 +137,84 @@ class StartupRegistrationService {
   /// unelevated launch.
   Future<bool> setEnabled(bool enabled) async {
     if (!_onWindows) return false;
+    _lastFailure = null;
     final bool removedLegacy = _removeLegacyRunValue();
     if (!enabled) {
       final ProcessResult result = await _runTask(_command.deleteArguments());
       // 0 = deleted, 1 = no such task, which is the state we want anyway.
       return removedLegacy && result.exitCode <= 1;
     }
-    // The XML form is the one that leaves the scheduler's "only on AC power"
-    // default behind. When Windows will not take it, the plain command still
-    // leaves a working entry, and the caller re-reads the task either way.
-    if (await _createFromXml()) return removedLegacy;
-    final ProcessResult result = await _runTask(_command.createArguments());
-    return removedLegacy && result.exitCode == 0;
+    // 1. The definition we want, in one call.
+    bool created = await _createFromXml();
+    if (!created) {
+      // 2. The plain command Windows has always accepted, and then the
+      //    scheduler settings it leaves at their defaults: a logon task that
+      //    only runs on AC power is a task that never starts on a laptop.
+      final ProcessResult plain = await _runTask(_command.createArguments());
+      created = plain.exitCode == 0;
+      if (!created) {
+        _note('schtasks /Create', plain);
+        return false;
+      }
+      await _clearBatteryConditions();
+    }
+    // 3. What Windows reports back decides, not what we asked for. This is the
+    //    step that would have caught the entry that was registered and skipped.
+    final StartupStatus after = await status();
+    if (!after.needsRepair) return removedLegacy;
+    _lastFailure ??= _describe(after);
+    return false;
+  }
+
+  /// Sets the flags the plain command leaves behind, where Windows stores them.
+  Future<void> _clearBatteryConditions() async {
+    const String script =
+        r"$s = Get-ScheduledTask -TaskName 'SysPulse' -ErrorAction Stop; "
+        r"$s.Settings.DisallowStartIfOnBatteries = $false; "
+        r"$s.Settings.StopIfGoingOnBatteries = $false; "
+        r"$s.Settings.StartWhenAvailable = $true; "
+        r"Set-ScheduledTask -TaskName 'SysPulse' -Settings $s.Settings "
+        r'| Out-Null';
+    final ProcessResult result = await _runTask(<String>[
+      powerShell,
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      script,
+    ]);
+    if (result.exitCode != 0) _note('powershell Set-ScheduledTask', result);
+  }
+
+  /// The reason, in words that point at what to change.
+  String _describe(StartupStatus status) {
+    if (!status.isRegistered) {
+      return 'Windows has no SysPulse task after the change.';
+    }
+    final List<String> problems = <String>[
+      if (!status.pointsAtThisBuild)
+        'The task runs ${status.commandLine ?? 'another command'}.',
+      if (status.highestPrivilege == false)
+        'It does not run with administrator rights.',
+      if (status.startsOnBattery == false) 'Windows skips it on battery power.',
+    ];
+    return problems.isEmpty ? 'Windows did not accept the change.' : problems.join(' ');
+  }
+
+  /// Keeps Windows' own words about a failed step, trimmed to something a
+  /// person can read and send on.
+  void _note(String step, ProcessResult result) {
+    final String output = '${result.stdout}${result.stderr}'.trim();
+    final String cut = output.length > 400 ? output.substring(0, 400) : output;
+    final String line =
+        '$step exited ${result.exitCode}${cut.isEmpty ? '' : ': $cut'}';
+    _lastFailure = _lastFailure == null ? line : '$_lastFailure $line';
   }
 
   /// Writes the task definition and asks Windows to create the task from it.
   Future<bool> _createFromXml() async {
-    final String user = _currentUser();
+    final String user = await _currentUser();
     if (user.isEmpty) return false;
     Directory? temporary;
     try {
@@ -163,14 +239,34 @@ class StartupRegistrationService {
     }
   }
 
-  /// `DOMAIN\User` for the account whose sign-in starts the app.
-  String _currentUser() {
+  /// The account whose sign-in starts the app: its SID when Windows will give
+  /// it, because the scheduler matches an identity, and a name can resolve and
+  /// still not be the one that logs on (a Microsoft account, an Azure AD
+  /// account, a renamed profile). `DOMAIN\User` is the fallback.
+  Future<String> _currentUser() async {
     final String? given = _userName;
     if (given != null && given.isNotEmpty) return given;
+    final String? sid = await _currentUserSid();
+    if (sid != null) return sid;
     final String name = Platform.environment['USERNAME'] ?? '';
     if (name.isEmpty) return '';
     final String domain = Platform.environment['USERDOMAIN'] ?? '';
     return domain.isEmpty ? name : '$domain\\$name';
+  }
+
+  /// `S-1-5-21-...` for the account running this process.
+  Future<String?> _currentUserSid() async {
+    final ProcessResult result = await _runTask(<String>[
+      'whoami',
+      '/user',
+      '/fo',
+      'csv',
+      '/nh',
+    ]);
+    if (result.exitCode != 0) return null;
+    final RegExpMatch? match =
+        RegExp(r'"(S-1-[0-9-]+)"').firstMatch('${result.stdout}');
+    return match?.group(1);
   }
 
   bool _removeLegacyRunValue() {

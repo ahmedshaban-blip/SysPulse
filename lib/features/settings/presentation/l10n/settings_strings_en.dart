@@ -68,7 +68,7 @@ const SettingsStrings englishStrings = SettingsStrings(
   apply: 'Apply',
   installVersion: 'Install',
   checkingForUpdates: 'Checking GitHub for a newer version...',
-  checkForUpdatesHint: 'SysPulse checks once a day at launch. This checks now.',
+  checkForUpdatesHint: 'SysPulse checks every launch and once an hour after that. This checks now.',
   upToDate: 'You are on the latest version',
   updateAvailable: 'A newer version is available',
   updateCheckFailed: 'The check failed:',

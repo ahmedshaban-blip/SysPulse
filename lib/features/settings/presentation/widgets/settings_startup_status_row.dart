@@ -50,9 +50,11 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      // Windows' own sentence when there is one: a generic line tells him
+      // nothing and gives him nothing to pass on.
       _note = ok
           ? widget.strings.startupRepaired
-          : widget.strings.startupRepairFailed;
+          : (cubit.lastStartupFailure ?? widget.strings.startupRepairFailed);
     });
     await _read();
   }
@@ -100,11 +102,26 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
                 ),
               ),
               if (!healthy)
-                TextButton(
+                FilledButton.icon(
                   onPressed: _busy ? null : _repair,
-                  child: Text(
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.build_outlined, size: 14),
+                  label: Text(
                     widget.strings.startupRepair,
                     style: const TextStyle(fontSize: 11.5),
+                  ),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
             ],

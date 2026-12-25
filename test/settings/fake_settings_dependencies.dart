@@ -31,6 +31,9 @@ class FakeStartupRegistration implements StartupRegistration {
   bool elevated = true;
 
   @override
+  String? lastFailure;
+
+  @override
   Future<bool> isEnabled() async => enabled;
 
   @override

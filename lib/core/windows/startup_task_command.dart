@@ -150,6 +150,15 @@ class StartupTaskCommand {
     return match?.group(1)?.trim();
   }
 
+  /// The command line out of a task definition: the command plus its
+  /// arguments, which is locale-proof where the listing is not.
+  static String? commandFromXml(String xml) {
+    final String? exe = elementFromXml(xml, 'Command');
+    if (exe == null || exe.isEmpty) return null;
+    final String? arguments = elementFromXml(xml, 'Arguments');
+    return arguments == null || arguments.isEmpty ? exe : '$exe $arguments';
+  }
+
   /// True when Windows starts the task with the administrator token and no
   /// prompt. `schtasks /Query /V` never shows this; the XML does.
   static bool runsElevated(String xml) =>

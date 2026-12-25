@@ -66,6 +66,9 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// What Windows will really do at sign-in, read from the task itself.
   Future<StartupStatus> startupStatus() => startup.status();
 
+  /// Windows' own words about a failed write, or null when the last one worked.
+  String? get lastStartupFailure => startup.lastFailure;
+
   /// Recreates the entry pointing at this build. Returns true when Windows took
   /// it and the entry now runs this executable.
   Future<bool> repairStartup() async {

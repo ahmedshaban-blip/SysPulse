@@ -69,7 +69,7 @@ const SettingsStrings arabicStrings = SettingsStrings(
   apply: 'تطبيق',
   installVersion: 'تثبيت',
   checkingForUpdates: 'جارٍ التحقق من إصدار أحدث على GitHub...',
-  checkForUpdatesHint: 'يتحقق SysPulse مرة يوميًا عند التشغيل. هذا يتحقق الآن.',
+  checkForUpdatesHint: 'يتحقق SysPulse عند كل تشغيل وكل ساعة بعد ذلك. هذا يتحقق الآن.',
   upToDate: 'أنت على أحدث إصدار',
   updateAvailable: 'يوجد إصدار أحدث',
   updateCheckFailed: 'فشل التحقق:',

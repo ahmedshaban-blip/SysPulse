@@ -10,4 +10,8 @@ abstract class StartupRegistration {
   /// Returns false when Windows refused the write, so the screen can say so
   /// instead of showing a switch that lies.
   Future<bool> setEnabled(bool enabled);
+
+  /// What Windows said when the last write failed, in its own words, so the
+  /// screen can show a sentence the user can pass on instead of a shrug.
+  String? get lastFailure;
 }

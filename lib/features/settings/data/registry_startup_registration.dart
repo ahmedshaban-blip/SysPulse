@@ -18,4 +18,7 @@ class RegistryStartupRegistration implements StartupRegistration {
 
   @override
   Future<StartupStatus> status() => _service.status();
+
+  @override
+  String? get lastFailure => _service.lastFailure;
 }
