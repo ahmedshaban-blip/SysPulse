@@ -134,6 +134,34 @@ class StartupTaskCommand {
         '/F',
       ];
 
+  /// `schtasks /Query /XML`: the task's own definition, which is the only place
+  /// its run level and power conditions are written down.
+  List<String> xmlQueryArguments() => <String>[
+        '/Query',
+        '/TN',
+        taskName,
+        '/XML',
+      ];
+
+  /// The text of one element in a task definition.
+  static String? elementFromXml(String xml, String element) {
+    final RegExpMatch? match =
+        RegExp('<$element>([^<]*)</$element>').firstMatch(xml);
+    return match?.group(1)?.trim();
+  }
+
+  /// True when Windows starts the task with the administrator token and no
+  /// prompt. `schtasks /Query /V` never shows this; the XML does.
+  static bool runsElevated(String xml) =>
+      (elementFromXml(xml, 'RunLevel') ?? '').toLowerCase() ==
+      'highestavailable';
+
+  /// The scheduler's default is to skip a task on battery power, and only an
+  /// explicit false means Windows will start it.
+  static bool startsOnBattery(String xml) =>
+      (elementFromXml(xml, 'DisallowStartIfOnBatteries') ?? '').toLowerCase() ==
+      'false';
+
   /// True when [commandLine] launches [exe] with the startup argument.
   ///
   /// Windows shows the task's command line quoted when the path has spaces and

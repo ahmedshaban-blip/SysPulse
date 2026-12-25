@@ -120,6 +120,30 @@ void main() {
       expect(calls.last, contains('/TR'));
     });
 
+    test('the task definition is read back from its own XML', () {
+      const String xml = '<Task version="1.2"><Settings>'
+          '<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>'
+          '</Settings><Principals><Principal id="Author">'
+          '<RunLevel>HighestAvailable</RunLevel>'
+          '</Principal></Principals></Task>';
+      expect(StartupTaskCommand.runsElevated(xml), isTrue);
+      expect(StartupTaskCommand.startsOnBattery(xml), isTrue);
+      expect(
+        StartupTaskCommand.runsElevated('<RunLevel>LeastPrivilege</RunLevel>'),
+        isFalse,
+      );
+      expect(StartupTaskCommand.startsOnBattery('<Settings/>'), isFalse);
+      expect(StartupTaskCommand.elementFromXml('<a> b </a>', 'a'), 'b');
+    });
+
+    test('the XML query names the task', () {
+      final List<String> args =
+          StartupTaskCommand(executable: _exe).xmlQueryArguments();
+      expect(args.first, '/Query');
+      expect(args[args.indexOf('/TN') + 1], StartupTaskCommand.taskName);
+      expect(args, contains('/XML'));
+    });
+
     test('an unquoted command line counts as this build too', () {
       expect(
         StartupTaskCommand.matchesExecutable('$_exe --startup', _exe),

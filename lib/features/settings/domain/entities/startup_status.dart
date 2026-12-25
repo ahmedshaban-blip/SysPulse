@@ -19,6 +19,8 @@ class StartupStatus extends Equatable {
     this.commandLine,
     this.lastRunAt,
     this.lastResult,
+    this.highestPrivilege,
+    this.startsOnBattery,
   });
 
   const StartupStatus.missing() : this(health: StartupHealth.missing);
@@ -33,12 +35,31 @@ class StartupStatus extends Equatable {
   final String? lastRunAt;
   final String? lastResult;
 
+  /// Whether Windows starts the task with the administrator token, and whether
+  /// it starts it on battery power. Null when the task definition could not be
+  /// read, which is not the same as a problem.
+  final bool? highestPrivilege;
+  final bool? startsOnBattery;
+
   bool get isRegistered => health != StartupHealth.missing;
 
   /// True only when the task runs this build's executable.
   bool get pointsAtThisBuild => health == StartupHealth.healthy;
 
+  /// True when Windows would start a different copy, start it without the
+  /// administrator token its own tools need, or skip it on battery power.
+  bool get needsRepair =>
+      health != StartupHealth.healthy ||
+      highestPrivilege == false ||
+      startsOnBattery == false;
+
   @override
-  List<Object?> get props =>
-      <Object?>[health, commandLine, lastRunAt, lastResult];
+  List<Object?> get props => <Object?>[
+        health,
+        commandLine,
+        lastRunAt,
+        lastResult,
+        highestPrivilege,
+        startsOnBattery,
+      ];
 }

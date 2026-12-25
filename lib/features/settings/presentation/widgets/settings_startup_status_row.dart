@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../../domain/entities/startup_status.dart';
 import '../cubit/settings_cubit.dart';
 import '../l10n/settings_strings.dart';
+import 'settings_startup_status_details.dart';
 
 /// What Windows will really do at sign-in, read from the task itself: whether
-/// it exists, which copy of SysPulse it runs, and how its last run went. A
-/// checkbox cannot show a task that points at a copy that is no longer there,
-/// and that is the failure that looks like silence.
+/// it exists, which copy of SysPulse it runs, whether it runs elevated, whether
+/// it survives battery power, and how its last run went. A checkbox cannot show
+/// a task that points at a copy that is no longer there, and that is the
+/// failure that looks like silence.
 class SettingsStartupStatusRow extends StatefulWidget {
   const SettingsStartupStatusRow({super.key, required this.strings});
 
@@ -49,10 +50,18 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _note =
-          ok ? widget.strings.startupRepaired : widget.strings.startupRepairFailed;
+      _note = ok
+          ? widget.strings.startupRepaired
+          : widget.strings.startupRepairFailed;
     });
     await _read();
+  }
+
+  String _label(StartupStatus status) {
+    if (!status.needsRepair) return widget.strings.startupRegistered;
+    if (!status.isRegistered) return widget.strings.startupMissing;
+    if (!status.pointsAtThisBuild) return widget.strings.startupStale;
+    return widget.strings.startupNotReady;
   }
 
   @override
@@ -69,7 +78,7 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
         ),
       );
     }
-    final bool healthy = status.pointsAtThisBuild;
+    final bool healthy = !status.needsRepair;
     final Color color = healthy ? tokens.success : tokens.warning;
     return Padding(
       padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
@@ -86,11 +95,7 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  healthy
-                      ? widget.strings.startupRegistered
-                      : (status.isRegistered
-                          ? widget.strings.startupStale
-                          : widget.strings.startupMissing),
+                  _label(status),
                   style: TextStyle(fontSize: 11.5, color: color),
                 ),
               ),
@@ -104,42 +109,11 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
                 ),
             ],
           ),
-          if (!healthy && status.commandLine != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '${widget.strings.startupCommand} ${status.commandLine}',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontFamily: 'monospace',
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ),
-          if (healthy)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                status.lastRunAt == null
-                    ? widget.strings.startupNeverRun
-                    : fillTemplate(
-                        widget.strings.startupLastRun,
-                        <String, String>{
-                          'when': status.lastRunAt!,
-                          'result': status.lastResult ?? '—',
-                        },
-                      ),
-                style: TextStyle(fontSize: 10.5, color: tokens.textSecondary),
-              ),
-            ),
-          if (_note != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _note!,
-                style: TextStyle(fontSize: 11, color: tokens.textSecondary),
-              ),
-            ),
+          SettingsStartupStatusDetails(
+            status: status,
+            strings: widget.strings,
+            note: _note,
+          ),
         ],
       ),
     );

@@ -27,6 +27,9 @@ class FakeStartupRegistration implements StartupRegistration {
   /// starts, which is the failure that looks like silence.
   bool stalePath = false;
 
+  /// Whether the entry runs with the administrator token it needs.
+  bool elevated = true;
+
   @override
   Future<bool> isEnabled() async => enabled;
 
@@ -40,6 +43,8 @@ class FakeStartupRegistration implements StartupRegistration {
             : null,
         lastRunAt: enabled && !stalePath ? '12/25/2026 06:00:00' : null,
         lastResult: enabled && !stalePath ? '0' : null,
+        highestPrivilege: enabled ? elevated : null,
+        startsOnBattery: enabled ? true : null,
       );
 
   @override

@@ -55,6 +55,22 @@ void main() {
     expect(find.text('Register now'), findsOneWidget);
   });
 
+  testWidgets('an entry that starts without administrator rights is flagged',
+      (WidgetTester tester) async {
+    final FakeStartupRegistration startup = FakeStartupRegistration()
+      ..enabled = true
+      ..elevated = false;
+    final SettingsCubit cubit = await openSettings(startup: startup);
+    await pumpSettings(tester, cubit: cubit);
+    await openSection(tester, 'General');
+
+    expect(
+      find.textContaining('without administrator rights'),
+      findsOneWidget,
+    );
+    expect(find.text('Register now'), findsOneWidget);
+  });
+
   test('repairStartup reports whether Windows now starts this build', () async {
     final FakeStartupRegistration startup = FakeStartupRegistration()
       ..stalePath = true;

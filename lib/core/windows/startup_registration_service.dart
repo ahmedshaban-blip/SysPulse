@@ -91,6 +91,7 @@ class StartupRegistrationService {
     final String output = '${result.stdout}';
     final String? command = StartupTaskCommand.commandFromQuery(output);
     if (command == null) return const StartupStatus.missing();
+    final String? xml = await _taskDefinition();
     return StartupStatus(
       health: StartupTaskCommand.matchesExecutable(command, executablePath)
           ? StartupHealth.healthy
@@ -98,7 +99,21 @@ class StartupRegistrationService {
       commandLine: command,
       lastRunAt: StartupTaskCommand.fieldFromQuery(output, 'last run time'),
       lastResult: StartupTaskCommand.fieldFromQuery(output, 'last result'),
+      highestPrivilege:
+          xml == null ? null : StartupTaskCommand.runsElevated(xml),
+      startsOnBattery:
+          xml == null ? null : StartupTaskCommand.startsOnBattery(xml),
     );
+  }
+
+  /// The task's own definition. The run level and the power conditions are
+  /// written down there and nowhere else: `schtasks /Query /V` shows neither,
+  /// which is how an entry that Windows would skip on battery looked healthy.
+  Future<String?> _taskDefinition() async {
+    final ProcessResult result = await _runTask(_command.xmlQueryArguments());
+    if (result.exitCode != 0) return null;
+    final String xml = '${result.stdout}';
+    return xml.contains('<Task') ? xml : null;
   }
 
   /// Creates or removes the logon task. Returns true only when `schtasks`

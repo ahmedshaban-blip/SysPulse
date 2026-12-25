@@ -69,6 +69,32 @@ Future<bool> _stage(
   }
 }
 
+/// A stage that may need the desktop to finish coming up, tried until it
+/// works or the attempts run out. Returns true once [body] went through.
+Future<bool> _retryStage(
+  LaunchLog log,
+  String name,
+  Future<void> Function() body, {
+  int attempts = 10,
+  Duration delay = const Duration(seconds: 1),
+}) async {
+  for (int attempt = 1; attempt <= attempts; attempt++) {
+    if (await _stage(log, '$name attempt $attempt', body)) return true;
+    if (attempt < attempts) await Future<void>.delayed(delay);
+  }
+  return false;
+}
+
+/// Puts the dashboard on screen, so a launch whose widget or icon did not come
+/// up still leaves something the user can see and use.
+Future<void> _showDashboard(LaunchLog log) async {
+  if (!Platform.isWindows) return;
+  await _stage(log, 'show dashboard', () async {
+    await windowManager.show();
+    await windowManager.focus();
+  });
+}
+
 Future<void> _start(List<String> args, LaunchLog log) async {
   // An installer (or anything else) can ask a running SysPulse to step aside
   // with `--quit`, and this process only sends the request and leaves.
@@ -163,14 +189,22 @@ Future<void> _start(List<String> args, LaunchLog log) async {
   final updateCubit = sl<UpdateCubit>();
   final servicesManagerCubit = sl<ServicesManagerCubit>();
   final overlayCubit = sl<OverlayCubit>()..initializeIpcCallbacks();
-  if (startHidden) {
-    // The whole service runs here, with the dashboard never shown.
-    final bool widgetShown = await _stage(
+  // A start with Windows shows the widget every time, whatever the setting
+  // says: the widget is the app when the dashboard is closed, and a start with
+  // neither is a process nobody can see or reach. The desktop can still be
+  // busy at logon, so it retries the way the tray icon does.
+  bool widgetShown = false;
+  if (launchedFromStartup) {
+    widgetShown = await _retryStage(
       log,
       'floating widget',
       overlayCubit.showFloatingWidget,
     );
-    if (!widgetShown) startHidden = false;
+    await log.note('widget', widgetShown ? 'visible' : 'could not be created');
+    if (!widgetShown) {
+      startHidden = false;
+      await _showDashboard(log);
+    }
   }
   final optimizerCubit = sl<OptimizerCubit>()..startTelemetryStream();
 
@@ -188,19 +222,18 @@ Future<void> _start(List<String> args, LaunchLog log) async {
     trayReady = await trayService.initialize(log: log);
   });
 
+  await log.note('tray', trayReady ? 'icon present' : 'no icon');
   if (!trayReady) {
     // The icon is the way back to an app whose dashboard is closed, so if it
     // did not come up, show the dashboard rather than leave a process that
     // nobody can reach.
-    await log.note('tray icon missing', 'showing the dashboard instead');
     startHidden = false;
-    await _stage(log, 'show dashboard', () async {
-      if (!Platform.isWindows) return;
-      await windowManager.show();
-      await windowManager.focus();
-    });
+    await _showDashboard(log);
   }
-  await log.note('ready', 'hidden=$startHidden tray=$trayReady');
+  await log.note(
+    'ready',
+    'dashboard hidden=$startHidden widget=$widgetShown tray=$trayReady',
+  );
 
   optimizerCubit.stream.listen((optState) {
     trayService.updateTooltipStats(

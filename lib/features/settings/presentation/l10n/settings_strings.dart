@@ -26,6 +26,9 @@ class SettingsStrings {
     required this.startupRepaired,
     required this.startupRepairFailed,
     required this.startupCommand,
+    required this.startupNotReady,
+    required this.startupNotElevated,
+    required this.startupOnBattery,
     required this.startMinimized,
     required this.singleInstance,
     required this.checkForUpdates,
@@ -131,6 +134,11 @@ class SettingsStrings {
   final String startupRepaired;
   final String startupRepairFailed;
   final String startupCommand;
+
+  /// The entry exists but Windows will not start it the way SysPulse needs.
+  final String startupNotReady;
+  final String startupNotElevated;
+  final String startupOnBattery;
   final String startMinimized;
   final String singleInstance;
   final String checkForUpdates;
