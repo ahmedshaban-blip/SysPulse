@@ -18,6 +18,15 @@ class UpdateStrings {
     required this.openReleasePage,
     required this.browserBlocked,
     required this.downloadFailed,
+    required this.downloading,
+    required this.downloadingDetail,
+    required this.cancelDownload,
+    required this.checkingFile,
+    required this.installing,
+    required this.failedDigest,
+    required this.failedSize,
+    required this.failedLaunch,
+    required this.downloadCancelled,
   });
 
   final String availableTitle;
@@ -39,6 +48,17 @@ class UpdateStrings {
   /// `{error}` is what went wrong.
   final String browserBlocked;
   final String downloadFailed;
+
+  /// The download, in words a person reads while it runs.
+  final String downloading;
+  final String downloadingDetail;
+  final String cancelDownload;
+  final String checkingFile;
+  final String installing;
+  final String failedDigest;
+  final String failedSize;
+  final String failedLaunch;
+  final String downloadCancelled;
 
   static UpdateStrings of(AppLanguage language) {
     switch (language) {

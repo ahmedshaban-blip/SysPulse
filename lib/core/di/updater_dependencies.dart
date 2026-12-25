@@ -3,11 +3,13 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auto_updater/data/github_release_repository.dart';
+import '../../features/auto_updater/data/http_update_downloader.dart';
 import '../../features/auto_updater/data/io_release_http_client.dart';
 import '../../features/auto_updater/data/release_http_client.dart';
 import '../../features/auto_updater/data/shared_prefs_update_preferences_store.dart';
 import '../../features/auto_updater/data/url_launcher_update_launcher.dart';
 import '../../features/auto_updater/domain/repositories/release_repository.dart';
+import '../../features/auto_updater/domain/repositories/update_downloader.dart';
 import '../../features/auto_updater/domain/repositories/update_launcher.dart';
 import '../../features/auto_updater/domain/repositories/update_preferences_store.dart';
 import '../../features/auto_updater/presentation/cubit/update_cubit.dart';
@@ -28,11 +30,13 @@ Future<void> registerUpdaterDependencies(GetIt sl) async {
   sl.registerLazySingleton<UpdateLauncher>(
     () => const UrlLauncherUpdateLauncher(),
   );
+  sl.registerLazySingleton<UpdateDownloader>(() => HttpUpdateDownloader());
   sl.registerLazySingleton<UpdateCubit>(
     () => UpdateCubit(
       releases: sl<ReleaseRepository>(),
       preferences: sl<UpdatePreferencesStore>(),
       launcher: sl<UpdateLauncher>(),
+      downloader: sl<UpdateDownloader>(),
       currentVersion: runningVersion,
       now: DateTime.now,
     ),

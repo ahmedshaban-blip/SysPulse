@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/l10n/app_strings_context.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../l10n/update_strings.dart';
 import '../../domain/entities/release_info.dart';
 import '../cubit/update_cubit.dart';
 import '../cubit/update_state.dart';
 import 'update_dialog_actions.dart';
+import 'update_download_progress_view.dart';
 import 'update_release_notes_view.dart';
 import 'update_version_headline.dart';
 
@@ -45,18 +47,50 @@ class _UpdateDialogState extends State<UpdateDialog> {
       _busy = true;
       _error = null;
     });
-    await _cubit.openDownload();
+    await _cubit.downloadAndInstall();
     if (!mounted) return;
-    final bool opened = _cubit.state.status == UpdateStatus.dismissed;
-    if (opened) {
+    final UpdateState result = _cubit.state;
+    if (result.phase == DownloadPhase.installing ||
+        result.status == UpdateStatus.dismissed) {
       Navigator.of(context).pop();
       return;
     }
     setState(() {
       _busy = false;
-      _error = UpdateStrings.of(languageOf(context)).browserBlocked;
+      _error = _messageFor(result, UpdateStrings.of(languageOf(context)));
     });
   }
+
+  /// Every failure as one plain sentence, chosen here rather than built in the
+  /// cubit, so the words follow the language on screen.
+  String _messageFor(UpdateState state, UpdateStrings strings) {
+    switch (state.phase) {
+      case DownloadPhase.cancelled:
+        return strings.downloadCancelled;
+      case DownloadPhase.failed:
+        switch (state.downloadFailure) {
+          case DownloadFailure.digest:
+            return strings.failedDigest;
+          case DownloadFailure.size:
+            return strings.failedSize;
+          case DownloadFailure.launch:
+            return strings.failedLaunch;
+          case DownloadFailure.download:
+          case DownloadFailure.none:
+            return _plain(fillTemplate(
+              strings.downloadFailed,
+              <String, String>{'error': ''},
+            ));
+        }
+      case DownloadPhase.none:
+      case DownloadPhase.downloading:
+      case DownloadPhase.verifying:
+      case DownloadPhase.installing:
+        return strings.browserBlocked;
+    }
+  }
+
+  String _plain(String text) => text.replaceAll(RegExp(r'[:\s]+$'), '.');
 
   Future<void> _later() async {
     await _cubit.snooze();
@@ -111,6 +145,18 @@ class _UpdateDialogState extends State<UpdateDialog> {
             UpdateReleaseNotesView(
               notes: widget.release.notes,
               strings: strings,
+            ),
+            BlocBuilder<UpdateCubit, UpdateState>(
+              builder: (BuildContext context, UpdateState state) {
+                if (state.phase == DownloadPhase.none) {
+                  return const SizedBox.shrink();
+                }
+                return UpdateDownloadProgressView(
+                  state: state,
+                  strings: strings,
+                  onCancel: _cubit.cancelDownload,
+                );
+              },
             ),
             if (!widget.release.hasDownload) ...<Widget>[
               const SizedBox(height: 10),
