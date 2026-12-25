@@ -50,46 +50,14 @@ UninstallDisplayIcon={app}\{#MyAppIconName}
 AppMutex=SysPulseSingleInstance
 ; Let Setup ask a running SysPulse to close through Restart Manager...
 CloseApplications=yes
-; ...but never wait on it: [Code] below stops the app with a grace period.
-CloseApplicationsFilter=*.exe
-RestartApplications=no
-
-[Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-
-[Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
-Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"; Flags: unchecked
-
-[Files]
-Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\assets\icons\app_icon.ico"; DestDir: "{app}"; DestName: "{#MyAppIconName}"; Flags: ignoreversion
-
-[Icons]
-; The AppUserModelID is what lets Windows show a toast from an unpackaged app:
-; it must match the id the updater hands flutter_local_notifications.
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; AppUserModelID: "Quvlox.SysPulse"
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; Tasks: desktopicon
-
-[Registry]
-; No Run key on purpose: SysPulse requires an administrator token, so a Run
-; entry would sit behind a UAC prompt at every sign-in. [Code] creates a logon
-; scheduled task with /RL HIGHEST instead, and deletes any old Run value.
-
-[Run]
-Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: shellexec postinstall skipifsilent
-
-[UninstallRun]
-Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN SysPulse /F"; Flags: runhidden; RunOnceId: "RemoveSysPulseLogonTask"
-
-[Code]
+; ...but never wait on it: [Code]
 const
   { How long the app gets to close itself before Setup ends it. }
   GraceMilliseconds = 2000;
   { Passed to SysPulse.exe: the app sends WM_CLOSE to the running instance. }
   QuitArgument = '--quit';
+  { The uninstall entry Setup itself writes, per user and for all users. }
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E3C7D92-4B51-4F90-9A1D-71C4B8E902F4}_is1';
 
 function PowerShellPath(): String;
 begin
@@ -117,16 +85,48 @@ begin
     'if (Get-Process -Name syspulse -ErrorAction SilentlyContinue) { exit 1 }') = 1;
 end;
 
+{ Where the previous install went, straight from its uninstall entry. This is
+  the only way to name the exe before the wizard exists: InitializeSetup runs
+  before Setup knows {app}, and expanding {app} there is a runtime error, not a
+  value. }
+function InstalledDirFromRegistry(): String;
+var
+  Location: String;
+begin
+  Result := '';
+  Location := '';
+  if RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Location) then
+  begin
+    if Location <> '' then
+    begin
+      Result := Location;
+      Exit;
+    end;
+  end;
+  if RegQueryStringValue(HKLM, UninstallKey, 'InstallLocation', Location) then
+  begin
+    if Location <> '' then
+    begin
+      Result := Location;
+      Exit;
+    end;
+  end;
+end;
+
 function SysPulseExePath(): String;
 var
   Candidate: String;
 begin
   Result := '';
-  Candidate := ExpandConstant('{app}\syspulse.exe');
-  if FileExists(Candidate) then
+  Candidate := InstalledDirFromRegistry();
+  if Candidate <> '' then
   begin
-    Result := Candidate;
-    Exit;
+    Candidate := AddBackslash(Candidate) + 'syspulse.exe';
+    if FileExists(Candidate) then
+    begin
+      Result := Candidate;
+      Exit;
+    end;
   end;
   { A per-user install from an earlier version may sit under LocalAppData. }
   Candidate := ExpandConstant('{localappdata}\Programs\SysPulse\syspulse.exe');
@@ -144,12 +144,18 @@ end;
   Setup cannot start it: CreateProcess fails with error 740. This script runs
   with that token: it asks the app to quit, waits, and only then ends it. }
 function BuildStopScript(const ExePath: String): String;
+var
+  Ask: String;
 begin
+  Ask := '';
+  if ExePath <> '' then
+    Ask :=
+      '$exe = ''' + ExePath + '''' + #13#10 +
+      'if (Test-Path -LiteralPath $exe) {' +
+      ' Start-Process -FilePath $exe -ArgumentList ''--quit''' +
+      ' -WindowStyle Hidden -ErrorAction SilentlyContinue }' + #13#10;
   Result :=
-    '$exe = ''' + ExePath + '''' + #13#10 +
-    'if (Test-Path -LiteralPath $exe) {' +
-    ' Start-Process -FilePath $exe -ArgumentList ''--quit''' +
-    ' -WindowStyle Hidden -ErrorAction SilentlyContinue }' + #13#10 +
+    Ask +
     'Start-Sleep -Milliseconds ' + IntToStr(GraceMilliseconds) + #13#10 +
     '$running = Get-Process -Name syspulse -ErrorAction SilentlyContinue' + #13#10 +
     'if ($running) {' +
@@ -166,7 +172,7 @@ begin
   Result := RunPowerShell(
     'Start-Process -FilePath "' + PowerShellPath() + '" -Verb RunAs -Wait' +
     ' -ArgumentList ''-NoProfile -NonInteractive -ExecutionPolicy Bypass' +
-    ' -File "' + ScriptPath + '"''') = 0;
+    ' -File "' + ScriptPath + '''') = 0;
 end;
 
 { Asks the running app to quit, waits the grace period, and only then ends it.
@@ -196,12 +202,8 @@ begin
   end;
 
   { 2. 1.5.1 and later hold an administrator token, so only an elevated helper
-        can ask one to quit, and only it can end one that will not. }
-  if ExePath = '' then
-  begin
-    Result := False;
-    Exit;
-  end;
+        can ask one to quit, and only it can end one that will not. A copy
+        whose path is unknown is still ended by name. }
   ScriptPath := ExpandConstant('{tmp}\syspulse-stop.ps1');
   if not SaveStringToFile(ScriptPath, BuildStopScript(ExePath), False) then
   begin
@@ -255,14 +257,26 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  { Before Setup touches a single file. }
+  { Before Setup touches a single file. Nothing here may expand {app}: the
+    install directory does not exist yet at this point. }
   StopRunningSysPulse();
   Result := True;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Stopped: Boolean;
 begin
   { In case the app was started again while the wizard was open. }
-  StopRunningSysPulse();
+  Stopped := StopRunningSysPulse();
+  if not Stopped then
+  begin
+    { Setup would otherwise fail on locked files with a message about the
+      mutex, which says nothing about what to do. }
+    Result := 'SysPulse is still running and did not close, so its files cannot ' +
+      'be replaced. Close SysPulse from the tray (right click, Exit), then run ' +
+      'this installer again.';
+    Exit;
+  end;
   Result := '';
 end;
