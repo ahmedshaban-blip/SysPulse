@@ -53,6 +53,7 @@ class AppStrings {
     required this.standardCardNote,
     required this.onBadge,
     required this.backToDashboardTooltip,
+    required this.backToDashboardHint,
     required this.diskFreeValue,
     required this.driveLetter,
     required this.trayTooltip,
@@ -128,6 +129,7 @@ class AppStrings {
   final String standardCardNote;
   final String onBadge;
   final String backToDashboardTooltip;
+  final String backToDashboardHint;
   final String diskFreeValue;
   final String driveLetter;
   final String trayTooltip;

@@ -127,6 +127,7 @@ UpdateCubit buildUpdateCubit({
   required DateTime Function() now,
   String currentVersion = '1.2.0+6',
   Duration startupDelay = Duration.zero,
+  Duration? checkInterval,
 }) {
   return UpdateCubit(
     releases: releases,
@@ -135,5 +136,6 @@ UpdateCubit buildUpdateCubit({
     currentVersion: currentVersion,
     now: now,
     startupDelay: startupDelay,
+    checkInterval: checkInterval ?? const Duration(hours: 1),
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_version.dart';
@@ -20,7 +22,7 @@ class UpdateCubit extends Cubit<UpdateState> {
     required this.currentVersion,
     required this.now,
     this.startupDelay = const Duration(seconds: 3),
-    this.checkInterval = const Duration(hours: 24),
+    this.checkInterval = const Duration(hours: 1),
     this.snoozeLength = const Duration(days: 7),
   }) : super(const UpdateState());
 
@@ -37,17 +39,25 @@ class UpdateCubit extends Cubit<UpdateState> {
   /// The window is shown first and asked second.
   final Duration startupDelay;
 
-  /// GitHub allows 60 anonymous requests an hour for a whole building, so one
-  /// check a day is plenty for a desktop utility.
+  /// The shortest gap between two automatic checks. GitHub allows 60 anonymous
+  /// requests an hour for a whole building, so one check an hour is the floor:
+  /// a release is noticed within the hour, and the limit is never in reach.
   final Duration checkInterval;
 
   /// How long "Later" keeps the dialog away.
   final Duration snoozeLength;
 
-  /// The launch check: waits out [startupDelay], then honours the 24-hour gate
-  /// and any snooze before touching the network.
+  /// The launch check: every launch waits out [startupDelay] and then asks,
+  /// unless a check already ran inside [checkInterval].
   Future<void> checkOnStartup() async {
     await Future<void>.delayed(startupDelay);
+    if (isClosed) return;
+    await checkIfDue();
+  }
+
+  /// A check the timer asked for. The gate, not the launch, decides here, so a
+  /// long-running app notices a release within the hour.
+  Future<void> checkIfDue() async {
     if (isClosed) return;
     final DateTime at = now();
     final DateTime? lastCheck = await preferences.lastCheckAt();
@@ -58,11 +68,28 @@ class UpdateCubit extends Cubit<UpdateState> {
     await check();
   }
 
+  /// Starts the hourly check. Called once by the host; a second call keeps the
+  /// first timer, so two checks can never run side by side.
+  void startPeriodicChecks() {
+    if (_periodic != null) return;
+    _periodic = Timer.periodic(checkInterval, (_) => unawaited(checkIfDue()));
+  }
+
+  Timer? _periodic;
+
+  @override
+  Future<void> close() {
+    _periodic?.cancel();
+    _periodic = null;
+    return super.close();
+  }
+
   /// A check the user asked for. Same path as the startup check, minus the
   /// gates, and it always leaves a result behind for the screen to report.
   Future<void> checkNow() => check();
 
-  /// One check, no gate: this is what a manual "check now" would call.
+  /// One check, no gate: what "Check for updates" calls, and what the gate
+  /// above lets through. A check already in flight is never stacked on.
   Future<void> check() async {
     if (state.status == UpdateStatus.checking) return;
     final AppVersion? running = AppVersion.tryParse(currentVersion);

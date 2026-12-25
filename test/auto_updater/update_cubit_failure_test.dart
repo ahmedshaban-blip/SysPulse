@@ -53,7 +53,7 @@ void main() {
     expect(cubit.state.release, isNull);
   });
 
-  test('a failed attempt still counts against the 24-hour gate', () async {
+  test('a failed attempt still counts against the one-hour gate', () async {
     releases.release = null;
     final UpdateCubit first = launch();
     await first.checkOnStartup();
@@ -67,19 +67,19 @@ void main() {
     expect(releases.calls, 1);
   });
 
-  test('a failure does not stop the next day\'s check from finding the update',
+  test('a failure does not stop the next hour\'s check from finding the update',
       () async {
     releases.release = null;
     await launch().checkOnStartup();
     expect(releases.calls, 1);
 
-    clock.advance(const Duration(hours: 24));
+    clock.advance(const Duration(hours: 1));
     releases.release = sampleRelease(tag: 'v1.3.0');
-    final UpdateCubit nextDay = launch();
-    await nextDay.checkOnStartup();
+    final UpdateCubit nextHour = launch();
+    await nextHour.checkOnStartup();
 
     expect(releases.calls, 2);
-    expect(nextDay.state.status, UpdateStatus.updateAvailable);
+    expect(nextHour.state.status, UpdateStatus.updateAvailable);
   });
 
   test('a malformed release is silent, not a broken dialog', () async {

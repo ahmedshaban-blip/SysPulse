@@ -49,6 +49,7 @@ const AppStrings arabicAppStrings = AppStrings(
   standardCardNote: "ارفع الصلاحية عبر UAC للتحكم في الخدمات وتغييرات النظام.",
   onBadge: "مفعّل",
   backToDashboardTooltip: "العودة إلى اللوحة",
+  backToDashboardHint: "العودة إلى اللوحة (Esc)",
   diskFreeValue: "{gb} غيغابايت",
   driveLetter: "C",
   trayTooltip: "SysPulse • المعالج: {cpu}% | الذاكرة: {ram}%",

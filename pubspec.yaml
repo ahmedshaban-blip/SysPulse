@@ -4,7 +4,7 @@ description: >
   IFEO app blocker, memory optimizer, CPU EcoQoS/Suspend controller, Focus Mode,
   Port Monitor, Large File Hunter, and Safe Services Guard.
 publish_to: "none"
-version: 1.5.2+11
+version: 1.5.3+12
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -30,7 +30,9 @@ dependencies:
   path_provider: ^2.1.5
   shared_preferences: ^2.3.3
 
-  # Auto-updater: version of the running build, and opening the release page
+  # Auto-updater: version of the running build, opening the release page, and
+  # the Windows toast that says a release is waiting.
+  flutter_local_notifications: ^23.2.0
   package_info_plus: ^8.1.1
   url_launcher: ^6.3.1
   google_fonts: ^6.2.1

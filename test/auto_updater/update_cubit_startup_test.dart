@@ -59,7 +59,7 @@ void main() {
     expect(cubit.state.status, UpdateStatus.updateAvailable);
   });
 
-  test('the first launch of the day asks GitHub once', () async {
+  test('the first launch asks GitHub once', () async {
     final UpdateCubit cubit = launch();
 
     await cubit.checkOnStartup();
@@ -68,10 +68,10 @@ void main() {
     expect(preferences.lastCheck, clock.value);
   });
 
-  test('a relaunch inside 24 hours never asks GitHub again', () async {
+  test('a relaunch inside the hour never asks GitHub again', () async {
     await launch().checkOnStartup();
 
-    clock.advance(const Duration(hours: 23, minutes: 59));
+    clock.advance(const Duration(minutes: 59));
     final UpdateCubit relaunched = launch();
     await relaunched.checkOnStartup();
 
@@ -79,8 +79,8 @@ void main() {
     expect(relaunched.state.status, UpdateStatus.idle);
   });
 
-  test('the gate opens again exactly 24 hours after the last check', () async {
-    preferences.lastCheck = clock.value.subtract(const Duration(hours: 24));
+  test('the gate opens again exactly one hour after the last check', () async {
+    preferences.lastCheck = clock.value.subtract(const Duration(hours: 1));
 
     final UpdateCubit cubit = launch();
     await cubit.checkOnStartup();

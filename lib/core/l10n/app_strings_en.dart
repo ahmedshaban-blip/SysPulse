@@ -50,6 +50,7 @@ const AppStrings englishAppStrings = AppStrings(
   standardCardNote: "Elevate via UAC for service control and system changes.",
   onBadge: "ON",
   backToDashboardTooltip: "Back to the dashboard",
+  backToDashboardHint: "Back to the dashboard (Esc)",
   diskFreeValue: "{gb} GB",
   driveLetter: "C",
   trayTooltip: "SysPulse • CPU: {cpu}% | RAM: {ram}%",
