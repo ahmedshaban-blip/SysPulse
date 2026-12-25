@@ -50,7 +50,41 @@ UninstallDisplayIcon={app}\{#MyAppIconName}
 AppMutex=SysPulseSingleInstance
 ; Let Setup ask a running SysPulse to close through Restart Manager...
 CloseApplications=yes
-; ...but never wait on it: [Code]
+; ...but never wait on it: [Code] below stops the app with a grace period.
+CloseApplicationsFilter=*.exe
+RestartApplications=no
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
+Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"; Flags: unchecked
+
+[Files]
+Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\assets\icons\app_icon.ico"; DestDir: "{app}"; DestName: "{#MyAppIconName}"; Flags: ignoreversion
+
+[Icons]
+; The AppUserModelID is what lets Windows show a toast from an unpackaged app:
+; it must match the id the updater hands flutter_local_notifications.
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; AppUserModelID: "Quvlox.SysPulse"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; Tasks: desktopicon
+
+[Registry]
+; No Run key on purpose: SysPulse requires an administrator token, so a Run
+; entry would sit behind a UAC prompt at every sign-in. [Code] creates a logon
+; scheduled task with /RL HIGHEST instead, and deletes any old Run value.
+
+[Run]
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: shellexec postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN SysPulse /F"; Flags: runhidden; RunOnceId: "RemoveSysPulseLogonTask"
+
+[Code]
 const
   { How long the app gets to close itself before Setup ends it. }
   GraceMilliseconds = 2000;
