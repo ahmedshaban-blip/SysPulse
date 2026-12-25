@@ -6,7 +6,7 @@ const OptimizerStrings arabicOptimizerStrings = OptimizerStrings(
   memSubtitle: "المتاح الاحتياطي + الحر: {gb} غيغابايت",
   cpuTitle: "إجمالي حمل المعالج",
   cpuSubtitle: "قياس لحظي لفرق النواة والمستخدم",
-  purgeTitle: "تحرير مجموعات العمل في Win32",
+  purgeTitle: "حرّر الذاكرة دلوقتي",
   purgeSubtitle:
       "يستدعي EmptyWorkingSet من psapi.dll على عمليات المستخدم غير المستثناة لتحرير الصفحات الاحتياطية المتراكمة بأمان.",
   reclaimed: "تم تحرير {mb} ميغابايت ({before}% ← {after}%)",

@@ -5,7 +5,7 @@ const BlockerStrings arabicBlockerStrings = BlockerStrings(
   engineTitle: "محرّك التجميد والقائمة السوداء",
   watchdogTitle: "المراقب (كل 1.5 ثانية)",
   exeHint: "مثل brave.exe أو ChatGPT.exe",
-  ifeoLock: "قفل IFEO",
+  ifeoLock: "لكل الحسابات",
   freezeApp: "جمّد التطبيق",
   frozenTitle: "البرامج المجمَّدة ({n})",
   frozenEmpty:

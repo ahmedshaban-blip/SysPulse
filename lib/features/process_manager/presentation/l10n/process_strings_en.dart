@@ -1,7 +1,7 @@
 import 'process_strings.dart';
 
 const ProcessStrings englishProcessStrings = ProcessStrings(
-  searchHint: "Search app, .exe, or PID...",
+  searchHint: "Search for an app or a process",
   allTab: "All ({n})",
   backgroundTab: "Background ({n})",
   heavyTab: "Heavy RAM (>150 MB)",
@@ -40,10 +40,10 @@ const ProcessStrings englishProcessStrings = ProcessStrings(
   killConfirm: "Kill Process Tree",
   restoredPriority: "Restored Normal priority for {app}.",
   accessDenied:
-      "Access denied for {app}. Elevate SysPulse (UAC) to throttle elevated processes.",
+      "Windows would not let SysPulse change {app}. It needs full access for this one.",
   suspendedLine: "Suspended {app} -> 0.0% CPU ({n} procs frozen in RAM).",
   resumedLine: "Resumed {app} ({n} procs active).",
-  couldNotToggle: "Could not {action} {app}. Try elevating SysPulse (UAC).",
+  couldNotToggle: "Windows would not let SysPulse {action} {app}. It may need full access.",
   actionSuspend: "suspend",
   actionResume: "resume",
   restoredAllPriority: "Restored Normal priority for all throttled apps.",

@@ -4,7 +4,7 @@ const BlockerStrings englishBlockerStrings = BlockerStrings(
   engineTitle: "Freeze & Blacklist Engine",
   watchdogTitle: "Watchdog (1.5s)",
   exeHint: "e.g. brave.exe or ChatGPT.exe",
-  ifeoLock: "IFEO Lock",
+  ifeoLock: "For every account",
   freezeApp: "Freeze App",
   frozenTitle: "FROZEN EXECUTABLES ({n})",
   frozenEmpty:

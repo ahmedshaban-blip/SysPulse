@@ -2,7 +2,7 @@ import 'process_strings.dart';
 
 /// Arabic for the Process Monitor.
 const ProcessStrings arabicProcessStrings = ProcessStrings(
-  searchHint: "ابحث عن تطبيق أو ملف .exe أو رقم عملية...",
+  searchHint: "ابحث عن تطبيق أو عملية",
   allTab: "الكل ({n})",
   backgroundTab: "الخلفية ({n})",
   heavyTab: "ذاكرة ثقيلة (>150 ميغابايت)",
@@ -41,11 +41,11 @@ const ProcessStrings arabicProcessStrings = ProcessStrings(
   killConfirm: "إنهاء شجرة العمليات",
   restoredPriority: "تمت استعادة الأولوية العادية لـ{app}.",
   accessDenied:
-      "تم رفض الوصول إلى {app}. ارفع صلاحية SysPulse (UAC) لتقييد العمليات المرتفعة.",
+      "ويندوز مش سامح لـSysPulse يغيّر {app}. محتاج صلاحية كاملة للحالة دي.",
   suspendedLine:
       "تم تعليق {app} -> 0.0% من المعالج ({n} عمليات مجمَّدة في الذاكرة).",
   resumedLine: "تم استئناف {app} ({n} عمليات نشطة).",
-  couldNotToggle: "تعذّر {action} {app}. جرّب رفع صلاحية SysPulse (UAC).",
+  couldNotToggle: "ويندوز مش سامح لـSysPulse إنه {action} {app}. ممكن يحتاج صلاحية كاملة.",
   actionSuspend: "تعليق",
   actionResume: "استئناف",
   restoredAllPriority: "تمت استعادة الأولوية العادية لكل التطبيقات المقيَّدة.",

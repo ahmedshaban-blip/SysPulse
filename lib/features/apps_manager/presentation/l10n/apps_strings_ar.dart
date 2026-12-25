@@ -45,7 +45,7 @@ const AppsStrings arabicAppsStrings = AppsStrings(
   installFolder: 'مجلد التثبيت',
   uninstallEntry: 'سجل إلغاء التثبيت',
   readFailed: "تعذّرت قراءة التطبيقات المثبَّتة. {error}",
-  elevationCancelled: "أُلغي طلب رفع الصلاحية، فتبقى تغييرات النظام مقفلة.",
+  elevationCancelled: "مافيش حاجة اتغيرت.",
   removingTitle: "SysPulse: إزالة {app}",
   removed: "تمت إزالة \"{app}\".",
   removedNeedsRestart:
@@ -54,7 +54,7 @@ const AppsStrings arabicAppsStrings = AppsStrings(
       "أُلغي برنامج إلغاء التثبيت، فما زال \"{app}\" مثبَّتًا.",
   alreadyGone: "\"{app}\" لم يكن موجودًا. تم تنظيف السجل.",
   accessDenied:
-      "رفض ويندوز الإزالة. ارفع صلاحية SysPulse عبر UAC ثم أعد المحاولة.",
+      "ويندوز رفض الإزالة. اسمح لـSysPulse بصلاحية كاملة وجرّب تاني.",
   uninstallerMissing: "لم يُعثر على برنامج إلغاء التثبيت الخاص بـ\"{app}\".",
   cannotRemove: "لا يستطيع SysPulse إزالة \"{app}\".",
   uninstallerFailed: "فشل برنامج إلغاء التثبيت (الرمز {code}).",
@@ -65,7 +65,7 @@ const AppsStrings arabicAppsStrings = AppsStrings(
   restoreUnconfirmed:
       "لم يستطع SysPulse التأكد من وجود نقطة استعادة، فلم تُزل أي بيانات. راجع حماية النظام في ويندوز ثم أعد المحاولة.",
   restoreNeedsAdmin:
-      "إنشاء نقطة استعادة يحتاج صلاحية مدير النظام. ارفع صلاحية SysPulse ثم أعد المحاولة.",
+      "نقطة الاستعادة محتاجة صلاحية كاملة. اسمح لـSysPulse بالتغييرات وجرّب تاني.",
   restoreUnavailable:
       "نقاط الاستعادة غير متاحة على هذا الجهاز، فلم تُزل أي بيانات.",
   protectedApp: "\"{app}\" محمي. {reason}",
@@ -107,9 +107,9 @@ const AppsStrings arabicAppsStrings = AppsStrings(
   vendorRemovalNote:
       "يشغّل هذا برنامج إلغاء التثبيت من الناشر. ويمكن مراجعة أي شيء يتركه بعد ذلك.",
   scopeThisAccount: "حساب ويندوز هذا فقط",
-  scopeThisAccountDetail: "لا يحتاج رفع صلاحية.",
+  scopeThisAccountDetail: "مش محتاج صلاحية زيادة.",
   scopeAllUsers: "كل مستخدمي هذا الجهاز",
   scopeAllUsersDetail:
-      "يحتاج صلاحية مدير النظام. وسيفقد الآخرون التطبيق أيضًا.",
+      "محتاج صلاحية كاملة. والحسابات التانية هتفقد التطبيق كمان.",
   quietRun: "شغّله بصمت حيث يسمح المثبّت",
 );

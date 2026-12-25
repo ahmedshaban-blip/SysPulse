@@ -6,7 +6,7 @@ const CleanerStrings arabicCleanerStrings = CleanerStrings(
   junkSystemTemp: "مجلد ويندوز المؤقت",
   junkPrefetch: "ذاكرة الجلب المسبق في ويندوز",
   junkBrowserCaches: "ذاكرة المتصفحات (Brave وChrome وEdge)",
-  junkBrowserCachesNote: "ذاكرة HTTP وV8 (تحفظ تسجيلات الدخول والعلامات)",
+  junkBrowserCachesNote: "ذاكرة المتصفح (بتحافظ على تسجيلات الدخول والعلامات)",
   junkUpdateCache: "ذاكرة تنزيل تحديثات ويندوز",
   junkRecycleBin: "سلة المحذوفات في ويندوز",
   junkRecycleBinNote: "يفرّغ الملفات المحذوفة في القرص C:",

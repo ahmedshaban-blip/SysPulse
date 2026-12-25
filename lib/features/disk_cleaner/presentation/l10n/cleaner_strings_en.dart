@@ -6,7 +6,7 @@ const CleanerStrings englishCleanerStrings = CleanerStrings(
   junkPrefetch: "Windows Prefetch Cache",
   junkBrowserCaches: "Browser Caches (Brave, Chrome, Edge)",
   junkBrowserCachesNote:
-      "HTTP & V8 bytecode caches (preserves logins & bookmarks)",
+      "Browser caches (keeps your logins and bookmarks)",
   junkUpdateCache: "Windows Update Download Cache",
   junkRecycleBin: "Windows Recycle Bin",
   junkRecycleBinNote: "Empties deleted files across C: drive",

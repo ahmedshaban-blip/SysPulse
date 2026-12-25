@@ -5,7 +5,7 @@ const OptimizerStrings englishOptimizerStrings = OptimizerStrings(
   memSubtitle: "Available Standby + Free: {gb} GB",
   cpuTitle: "Total CPU Load",
   cpuSubtitle: "Real-time kernel + user delta telemetry",
-  purgeTitle: "Win32 Working-Set Memory Purge",
+  purgeTitle: "Free memory now",
   purgeSubtitle:
       "Invokes psapi.dll EmptyWorkingSet across non-whitelisted user processes to release bloated standby pages safely.",
   reclaimed: "Reclaimed {mb} MB ({before}% -> {after}%)",

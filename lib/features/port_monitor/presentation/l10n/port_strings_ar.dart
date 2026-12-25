@@ -1,7 +1,7 @@
 import 'port_strings.dart';
 
 const PortStrings arabicPortStrings = PortStrings(
-  searchHint: 'ابحث عن منفذ (مثل 3000 أو 5173) أو تطبيق أو رقم عملية...',
+  searchHint: 'ابحث عن منفذ أو تطبيق',
   listeningTab: 'الاستماع والتطوير ({n})',
   activeTab: 'اتصالات نشطة ({n})',
   allTab: 'الكل ({n})',
@@ -15,6 +15,6 @@ const PortStrings arabicPortStrings = PortStrings(
   devPort: 'منفذ التطوير',
   appAndPid: '{app} • العملية {pid}',
   protected: 'محمي',
-  killPid: 'إنهاء العملية',
-  freedPort: 'تم تحرير المنفذ {port} بإنهاء {app} (العملية {pid}).',
+  killPid: 'أوقفه',
+  freedPort: 'المنفذ {port} بقى فاضي. تم إيقاف {app}.',
 );

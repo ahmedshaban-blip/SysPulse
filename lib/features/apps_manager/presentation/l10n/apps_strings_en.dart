@@ -44,7 +44,7 @@ const AppsStrings englishAppsStrings = AppsStrings(
   uninstallEntry: 'Uninstall entry',
   readFailed: "Could not read the installed apps. {error}",
   elevationCancelled:
-      "UAC elevation was cancelled, so system changes stay locked.",
+      "Nothing was changed.",
   removingTitle: "SysPulse: removing {app}",
   removed: "Removed \"{app}\".",
   removedNeedsRestart:
@@ -53,7 +53,7 @@ const AppsStrings englishAppsStrings = AppsStrings(
       "The uninstaller was cancelled, so \"{app}\" is still installed.",
   alreadyGone: "\"{app}\" was already gone. The entry has been cleaned up.",
   accessDenied:
-      "Windows denied the removal. Elevate SysPulse with UAC and try again.",
+      "Windows refused the removal. Allow SysPulse full access and try again.",
   uninstallerMissing: "The uninstaller for \"{app}\" could not be found.",
   cannotRemove: "SysPulse cannot remove \"{app}\".",
   uninstallerFailed: "The uninstaller failed (code {code}).",
@@ -64,7 +64,7 @@ const AppsStrings englishAppsStrings = AppsStrings(
   restoreUnconfirmed:
       "SysPulse could not confirm that a restore point exists, so nothing was removed. Check System Protection in Windows and try again.",
   restoreNeedsAdmin:
-      "Creating a restore point needs administrator rights. Elevate SysPulse and try again.",
+      "A restore point needs full access. Allow SysPulse to make changes and try again.",
   restoreUnavailable:
       "Restore points are not available on this machine, so nothing was removed.",
   protectedApp: "\"{app}\" is protected. {reason}",
@@ -111,6 +111,6 @@ const AppsStrings englishAppsStrings = AppsStrings(
   scopeThisAccountDetail: "No extra access needed.",
   scopeAllUsers: "All users on this PC",
   scopeAllUsersDetail:
-      "Needs administrator rights. Other people lose the app too.",
+      "Needs full access. Other accounts lose the app too.",
   quietRun: "Run it quietly where the installer allows it",
 );
