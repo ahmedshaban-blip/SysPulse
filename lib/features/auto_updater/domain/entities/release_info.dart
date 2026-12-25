@@ -9,6 +9,8 @@ class ReleaseInfo extends Equatable {
     required this.version,
     required this.notes,
     this.downloadUrl,
+    this.assetSize,
+    this.assetDigest,
     this.pageUrl,
     this.isPrerelease = false,
   });
@@ -23,6 +25,11 @@ class ReleaseInfo extends Equatable {
   /// The installer asset, or null when the release published none.
   final String? downloadUrl;
 
+  /// What the release says the asset weighs, and its published digest. Both
+  /// are how a download proves itself before anything runs.
+  final int? assetSize;
+  final String? assetDigest;
+
   /// The release page, for a "what changed" link that is not the installer.
   final String? pageUrl;
 
@@ -32,5 +39,14 @@ class ReleaseInfo extends Equatable {
 
   @override
   List<Object?> get props =>
-      <Object?>[tag, version, notes, downloadUrl, pageUrl, isPrerelease];
+      <Object?>[
+        tag,
+        version,
+        notes,
+        downloadUrl,
+        assetSize,
+        assetDigest,
+        pageUrl,
+        isPrerelease,
+      ];
 }

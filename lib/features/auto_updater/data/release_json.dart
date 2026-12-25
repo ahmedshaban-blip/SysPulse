@@ -28,32 +28,46 @@ ReleaseInfo? parseLatestRelease(String body) {
     tag: tag.trim(),
     version: AppVersion.tryParse(tag),
     notes: notes is String ? notes.trim() : '',
-    downloadUrl: _downloadUrl(payload),
+    downloadUrl: _asset(payload)?.url,
+    assetSize: _asset(payload)?.size,
+    assetDigest: _asset(payload)?.digest,
     pageUrl: page is String && page.trim().isNotEmpty ? page.trim() : null,
     isPrerelease: payload['prerelease'] == true,
   );
 }
 
+/// One asset, with the size and digest the release published for it.
+typedef _Asset = ({String url, int? size, String? digest});
+
 /// The installer first (`-setup.exe`), then any other `.exe`, then whatever
 /// the first asset is, so a differently named asset still reaches the user.
-String? _downloadUrl(Map<String, Object?> payload) {
+_Asset? _asset(Map<String, Object?> payload) {
   final Object? assets = payload['assets'];
   if (assets is! List<Object?>) return null;
 
-  final List<String> urls = <String>[];
+  final List<_Asset> found = <_Asset>[];
   for (final Object? asset in assets) {
     if (asset is! Map<String, Object?>) continue;
     final Object? url = asset['browser_download_url'];
-    if (url is String && url.trim().isNotEmpty) urls.add(url.trim());
+    if (url is! String || url.trim().isEmpty) continue;
+    final Object? size = asset['size'];
+    final Object? digest = asset['digest'];
+    found.add((
+      url: url.trim(),
+      size: size is int && size > 0 ? size : null,
+      digest: digest is String && digest.trim().isNotEmpty
+          ? digest.trim()
+          : null,
+    ));
   }
-  if (urls.isEmpty) return null;
+  if (found.isEmpty) return null;
 
-  for (final String url in urls) {
-    final String lower = url.toLowerCase();
-    if (lower.endsWith('.exe') && lower.contains('setup')) return url;
+  for (final _Asset asset in found) {
+    final String lower = asset.url.toLowerCase();
+    if (lower.endsWith('.exe') && lower.contains('setup')) return asset;
   }
-  for (final String url in urls) {
-    if (url.toLowerCase().endsWith('.exe')) return url;
+  for (final _Asset asset in found) {
+    if (asset.url.toLowerCase().endsWith('.exe')) return asset;
   }
-  return urls.first;
+  return found.first;
 }

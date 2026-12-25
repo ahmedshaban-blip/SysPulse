@@ -77,11 +77,18 @@ class FakeUpdatePreferencesStore implements UpdatePreferencesStore {
 /// when the user picks Download.
 class FakeUpdateLauncher implements UpdateLauncher {
   final List<String> opened = <String>[];
+  final List<String> installed = <String>[];
   bool result = true;
 
   @override
   Future<bool> open(String url) async {
     opened.add(url);
+    return result;
+  }
+
+  @override
+  Future<bool> runInstaller(String path) async {
+    installed.add(path);
     return result;
   }
 }

@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_version.dart';
+import '../../domain/entities/download_progress.dart';
 import '../../domain/entities/release_info.dart';
 import '../../domain/repositories/release_diagnostics.dart';
 import '../../domain/repositories/release_repository.dart';
+import '../../domain/repositories/update_downloader.dart';
 import '../../domain/repositories/update_launcher.dart';
 import '../../domain/repositories/update_preferences_store.dart';
+import '../../domain/services/asset_digest.dart';
 import 'update_state.dart';
 
 /// Runs the update check and owns the three answers to the dialog.
@@ -20,6 +24,7 @@ class UpdateCubit extends Cubit<UpdateState> {
     required this.preferences,
     required this.launcher,
     required this.currentVersion,
+    this.downloader,
     required this.now,
     this.startupDelay = const Duration(seconds: 3),
     this.checkInterval = const Duration(hours: 1),
@@ -29,6 +34,10 @@ class UpdateCubit extends Cubit<UpdateState> {
   final ReleaseRepository releases;
   final UpdatePreferencesStore preferences;
   final UpdateLauncher launcher;
+
+  /// Null when this build cannot download for itself, in which case the
+  /// browser stays the way the update reaches the user.
+  final UpdateDownloader? downloader;
 
   /// The version this build was stamped with, `+build` included.
   final String currentVersion;
@@ -133,6 +142,87 @@ class UpdateCubit extends Cubit<UpdateState> {
         runningVersion: running.toString(),
       ),
     );
+  }
+
+  bool _cancelled = false;
+
+  /// "Download": fetches the installer here, checks it, then starts it.
+  ///
+  /// Anything this build cannot do for itself falls back to the browser, so a
+  /// missing downloader or address never leaves the dialog dead.
+  Future<void> downloadAndInstall() async {
+    final ReleaseInfo? release = state.release;
+    final UpdateDownloader? source = downloader;
+    if (release == null || !release.hasDownload || source == null) {
+      await openDownload();
+      return;
+    }
+    _cancelled = false;
+    _emit(state.copyWith(
+      phase: DownloadPhase.downloading,
+      downloadFailure: DownloadFailure.none,
+      clearProgress: true,
+    ));
+
+    try {
+      final File file = await source.download(
+        release.downloadUrl!,
+        onProgress: (DownloadProgress progress) {
+          if (!isClosed) _emit(state.copyWith(progress: progress));
+        },
+        isCancelled: () => _cancelled,
+      );
+      if (isClosed) return;
+
+      _emit(state.copyWith(phase: DownloadPhase.verifying));
+      final int size = await file.length();
+      final bool sizeOk =
+          release.assetSize == null || size == release.assetSize;
+      final bool digestOk =
+          AssetDigest.matches(release.assetDigest, await source.sha256Of(file));
+      if (!sizeOk || !digestOk) {
+        await _discard(file);
+        _emit(state.copyWith(
+          phase: DownloadPhase.failed,
+          downloadFailure:
+              sizeOk ? DownloadFailure.digest : DownloadFailure.size,
+        ));
+        return;
+      }
+
+      _emit(state.copyWith(phase: DownloadPhase.installing));
+      final bool started = await launcher.runInstaller(file.path);
+      if (!started) {
+        _emit(state.copyWith(
+          phase: DownloadPhase.failed,
+          downloadFailure: DownloadFailure.launch,
+        ));
+      }
+    } on DownloadCancelled {
+      if (!isClosed) _emit(state.copyWith(phase: DownloadPhase.cancelled));
+    } on Object {
+      if (!isClosed) {
+        _emit(state.copyWith(
+          phase: DownloadPhase.failed,
+          downloadFailure: DownloadFailure.download,
+        ));
+      }
+    }
+  }
+
+  /// Stops a download in flight; the partial file goes with it.
+  void cancelDownload() => _cancelled = true;
+
+  Future<void> _discard(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } on Object {
+      // A leftover temp file is not worth failing the update over.
+    }
+  }
+
+  void _emit(UpdateState next) {
+    if (!isClosed) emit(next);
   }
 
   /// "Download": hands the installer asset to the browser, then closes.
