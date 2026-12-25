@@ -20,14 +20,14 @@ void main() {
     await pumpSettings(tester, cubit: cubit);
     await openSection(tester, 'General');
 
-    expect(find.textContaining('Not registered'), findsOneWidget);
+    expect(find.textContaining('Not set up'), findsOneWidget);
 
-    await tester.tap(find.text('Register now'));
+    await tester.tap(find.text('Set it up'));
     await tester.pumpAndSettle();
 
     expect(startup.writes, 1);
-    expect(find.textContaining('Registered:'), findsOneWidget);
-    expect(find.text('Register now'), findsNothing);
+    expect(find.textContaining('starts with Windows'), findsOneWidget);
+    expect(find.text('Set it up'), findsNothing);
   });
 
   testWidgets('a healthy entry shows when it last ran and how it went',
@@ -38,8 +38,8 @@ void main() {
     await pumpSettings(tester, cubit: cubit);
     await openSection(tester, 'General');
 
-    expect(find.textContaining('Registered:'), findsOneWidget);
-    expect(find.textContaining('Last run:'), findsOneWidget);
+    expect(find.textContaining('starts with Windows'), findsOneWidget);
+    expect(find.textContaining('Last start:'), findsOneWidget);
   });
 
   testWidgets('a task pointing at another copy says so and shows the command',
@@ -50,9 +50,12 @@ void main() {
     await pumpSettings(tester, cubit: cubit);
     await openSection(tester, 'General');
 
-    expect(find.textContaining('starts a different copy'), findsOneWidget);
+    expect(find.textContaining('another copy'), findsOneWidget);
+    expect(find.text('Set it up'), findsOneWidget);
+
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('It runs:'), findsOneWidget);
-    expect(find.text('Register now'), findsOneWidget);
   });
 
   testWidgets('an entry that starts without administrator rights is flagged',
@@ -64,11 +67,8 @@ void main() {
     await pumpSettings(tester, cubit: cubit);
     await openSection(tester, 'General');
 
-    expect(
-      find.textContaining('without administrator rights'),
-      findsOneWidget,
-    );
-    expect(find.text('Register now'), findsOneWidget);
+    expect(find.textContaining('administrator rights'), findsOneWidget);
+    expect(find.text('Set it up'), findsOneWidget);
   });
 
   test('repairStartup reports whether Windows now starts this build', () async {

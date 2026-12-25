@@ -29,6 +29,12 @@ class SettingsStrings {
     required this.startupNotReady,
     required this.startupNotElevated,
     required this.startupOnBattery,
+    required this.startupDetails,
+    required this.startupRunsElevated,
+    required this.startupStartsOnBattery,
+    required this.startupLastResult,
+    required this.startupYes,
+    required this.startupNo,
     required this.startMinimized,
     required this.singleInstance,
     required this.checkForUpdates,
@@ -139,6 +145,14 @@ class SettingsStrings {
   final String startupNotReady;
   final String startupNotElevated;
   final String startupOnBattery;
+
+  /// The technical facts, behind a disclosure instead of on the main line.
+  final String startupDetails;
+  final String startupRunsElevated;
+  final String startupStartsOnBattery;
+  final String startupLastResult;
+  final String startupYes;
+  final String startupNo;
   final String startMinimized;
   final String singleInstance;
   final String checkForUpdates;

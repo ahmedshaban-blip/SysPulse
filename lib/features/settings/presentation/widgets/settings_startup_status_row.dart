@@ -25,6 +25,7 @@ class SettingsStartupStatusRow extends StatefulWidget {
 class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
   StartupStatus? _status;
   bool _busy = false;
+  bool _showDetails = false;
   String? _note;
 
   @override
@@ -129,6 +130,8 @@ class _SettingsStartupStatusRowState extends State<SettingsStartupStatusRow> {
           SettingsStartupStatusDetails(
             status: status,
             strings: widget.strings,
+            expanded: _showDetails,
+            onToggle: () => setState(() => _showDetails = !_showDetails),
             note: _note,
           ),
         ],
