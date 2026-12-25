@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/widgets/directional_arrow.dart';
 
 /// The way back to the dashboard, spelled out: an arrow alone was too easy to
 /// miss on a screen that covers the window. It pops the settings route and
@@ -15,14 +16,14 @@ class SettingsBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QuvloxTokens tokens = context.quvlox;
-    final bool isRtl = Directionality.of(context) == TextDirection.rtl;
     return Tooltip(
       message: context.appStrings.backToDashboardHint,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: Icon(
-          isRtl ? Icons.arrow_forward : Icons.arrow_back,
+        icon: DirectionalArrow(
+          color: tokens.textPrimary,
           size: 16,
+          pointsForward: false,
         ),
         label: Text(context.appStrings.backToDashboard),
         style: OutlinedButton.styleFrom(

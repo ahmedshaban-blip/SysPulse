@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/widgets/directional_arrow.dart';
 
 /// `running → available`, in the monospace face the metrics use.
 class UpdateVersionHeadline extends StatelessWidget {
@@ -28,8 +29,7 @@ class UpdateVersionHeadline extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Icon(
-            Icons.arrow_forward,
+          child: DirectionalArrow(
             size: 14,
             color: tokens.textSecondary,
           ),

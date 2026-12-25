@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/quvlox_tokens.dart';
+import '../../../../core/widgets/directional_arrow.dart';
 import '../cubit/settings_cubit.dart';
 import '../cubit/settings_state.dart';
 import '../l10n/settings_strings.dart';
@@ -45,8 +46,10 @@ class SettingsQuietHoursRow extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Icon(Icons.arrow_forward,
-                size: 14, color: tokens.textSecondary),
+            child: DirectionalArrow(
+              size: 14,
+              color: tokens.textSecondary,
+            ),
           ),
           _ClockButton(
             label: clock(state.notifications.quietHoursEndMinutes),
