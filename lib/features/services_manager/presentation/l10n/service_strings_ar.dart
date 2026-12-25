@@ -5,18 +5,18 @@ import 'service_strings.dart';
 const ServiceStrings arabicServiceStrings = ServiceStrings(
   breadcrumb: 'كتالوج النظام · الخدمات',
   title: 'إدارة الخدمات',
-  elevatedHint: 'يعمل SysPulse بصلاحية مرتفعة.',
-  standardHint: 'يمنع ويندوز تغيير الخدمات بدون رفع الصلاحية.',
-  adminElevated: 'مدير النظام',
-  standardUser: 'مستخدم عادي',
-  elevateUac: 'رفع الصلاحية (UAC)',
+  elevatedHint: 'SysPulse قادر على تغيير الخدمات دلوقتي.',
+  standardHint: 'ويندوز هيرفض معظم تغييرات الخدمات لحد ما تسمح لـSysPulse بيها.',
+  adminElevated: 'صلاحية كاملة',
+  standardUser: 'صلاحية محدودة',
+  elevateUac: 'اسمح بالتغييرات',
   loading: 'جارٍ التحميل…',
   refresh: 'تحديث',
-  elevatedBanner: 'الصلاحية مرفوعة: التشغيل والإيقاف وإعادة التشغيل ونوع بدء '
-      'التشغيل متاحة. الخدمات المحمية تبقى مقفلة حتى تشغيل الوضع المتقدم.',
-  standardBanner: 'مستخدم عادي: سيرفض ويندوز معظم تغييرات الخدمات. ارفع صلاحية '
-      'SysPulse للتحكم في الخدمات.',
-  elevateNow: 'ارفع الصلاحية الآن',
+  elevatedBanner: 'SysPulse قادر على تغيير الخدمات. الخدمات المحمية تبقى '
+      'مقفلة لحد ما تشغّل الوضع المتقدم.',
+  standardBanner: 'ويندوز هيرفض معظم تغييرات الخدمات. اسمح لـSysPulse بيها '
+      'علشان تتحكم في الخدمات من هنا.',
+  elevateNow: 'اسمح بالتغييرات',
   advancedOn: 'الوضع المتقدم: مفعّل',
   advancedOff: 'الوضع المتقدم: متوقف',
   searchHint: 'ابحث عن خدمة أو اسمها الظاهر أو حساب الدخول',

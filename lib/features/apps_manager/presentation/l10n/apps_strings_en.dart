@@ -5,11 +5,11 @@ const AppsStrings englishAppsStrings = AppsStrings(
   title: "Apps Manager",
   summary:
       "{entries} entries · {size} on disk · {system} system components · {protected} protected",
-  elevatedHint: "SysPulse is running with an elevated token.",
-  standardHint: "Removing machine-wide apps needs elevation.",
-  adminElevated: "ADMIN ELEVATED",
-  standardUser: "STANDARD USER",
-  elevateUac: "Elevate (UAC)",
+  elevatedHint: "SysPulse can remove apps right now.",
+  standardHint: "Removing apps other accounts use needs full access.",
+  adminElevated: "FULL ACCESS",
+  standardUser: "LIMITED ACCESS",
+  elevateUac: "Allow changes",
   rescan: "Rescan",
   scanning: "Scanning…",
   searchHint: "Search app, publisher or install path",
@@ -91,7 +91,7 @@ const AppsStrings englishAppsStrings = AppsStrings(
   sizeLabel: "SIZE",
   restorePointNote:
       "A restore point is created and confirmed to exist before anything is removed. If Windows does not create one, nothing happens.",
-  reviewLeftovers: "Review leftover files and registry keys afterwards",
+  reviewLeftovers: "Check for leftover files afterwards",
   understandCheckbox:
       "I understand this component belongs to Windows and removing it can break it.",
   typeToConfirm: "Type the name to confirm: {app}",
@@ -108,7 +108,7 @@ const AppsStrings englishAppsStrings = AppsStrings(
   vendorRemovalNote:
       "This runs the vendor uninstaller. Anything it leaves behind can be reviewed afterwards.",
   scopeThisAccount: "This Windows account only",
-  scopeThisAccountDetail: "No elevation needed.",
+  scopeThisAccountDetail: "No extra access needed.",
   scopeAllUsers: "All users on this PC",
   scopeAllUsersDetail:
       "Needs administrator rights. Other people lose the app too.",

@@ -11,9 +11,9 @@ const BlockerStrings arabicBlockerStrings = BlockerStrings(
   frozenEmpty:
       "لا توجد تطبيقات مجمَّدة بعد. أضف ملف .exe في الأعلى أو اضغط تجميد في مراقب العمليات.",
   blockedCount: "حُجب {n} مرة",
-  ifeoLocked: "قفل IFEO في النواة",
+  ifeoLocked: "محجوب لكل الحسابات",
   watchdogActive: "المراقب يعمل",
-  toggleIfeo: "تبديل قفل IFEO في HKLM (مدير النظام)",
+  toggleIfeo: "احجبه لكل الحسابات",
   unblockApp: "ألغِ حجب التطبيق",
   logsTitle: "سجل الحجب الأخير ({n})",
   logsEmpty: "لم تُسجَّل محاولات تشغيل محجوبة في هذه الجلسة.",
@@ -23,15 +23,15 @@ const BlockerStrings arabicBlockerStrings = BlockerStrings(
   added: "تمت إضافة \"{app}\" إلى مراقب التجميد والقائمة السوداء.",
   unblocked: "تم إلغاء حجب \"{app}\".",
   ifeoNeedsAdmin:
-      "قفل IFEO في التسجيل يحتاج صلاحية مدير النظام. ارفع صلاحية SysPulse لقفل HKLM Image File Execution Options.",
-  ifeoOn: "تم تشغيل قفل IFEO لـ{app}.",
-  ifeoOff: "تمت إزالة قفل IFEO عن {app}.",
-  watchdogOn: "المراقب الخلفي يعمل (كل 1.5 ثانية).",
+      "حجب تطبيق لكل الحسابات محتاج صلاحية كاملة. اسمح لـSysPulse بالتغييرات وجرّب تاني.",
+  ifeoOn: "{app} بقى محجوب لكل الحسابات.",
+  ifeoOff: "{app} مش محجوب لكل الحسابات خلاص.",
+  watchdogOn: "بيراقب التطبيقات المحجوبة في الخلفية.",
   watchdogOff: "المراقب الخلفي متوقف.",
   enabled: "مفعَّل",
   disabled: "متوقف",
   startupToggled: '{state}: {name} ({source}).',
   startupGuardNote:
-      'أوقف برامج التحديث الخلفية العالقة في HKCU/HKLM Run وفي مهام ويندوز المجدولة.',
-  startupChangeFailed: "تعذّر تعديل {name}. قد تحتاج إلى صلاحية مدير النظام.",
+      'اقفل برامج التحديث اللي بتفضل ترجع تشتغل لوحدها.',
+  startupChangeFailed: "ويندوز رفض تعديل {name}. ممكن يحتاج صلاحية كاملة.",
 );

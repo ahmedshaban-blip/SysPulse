@@ -3,18 +3,18 @@ import 'service_strings.dart';
 const ServiceStrings englishServiceStrings = ServiceStrings(
   breadcrumb: 'SYSTEM CATALOG · SERVICES',
   title: 'Services Manager',
-  elevatedHint: 'SysPulse is running with an elevated token.',
-  standardHint: 'Windows blocks service changes without elevation.',
-  adminElevated: 'ADMIN ELEVATED',
-  standardUser: 'STANDARD USER',
-  elevateUac: 'Elevate (UAC)',
+  elevatedHint: 'SysPulse can change services right now.',
+  standardHint: 'Windows will refuse most service changes until SysPulse is allowed to make them.',
+  adminElevated: 'FULL ACCESS',
+  standardUser: 'LIMITED ACCESS',
+  elevateUac: 'Allow changes',
   loading: 'Loading…',
   refresh: 'Refresh',
-  elevatedBanner: 'Elevated: start, stop, restart and startup type are live. '
+  elevatedBanner: 'SysPulse can change services. '
       'Protected Windows services stay locked until Advanced mode is on.',
-  standardBanner: 'Standard user: Windows will refuse most service changes. '
-      'Elevate SysPulse to control services.',
-  elevateNow: 'Elevate now',
+  standardBanner: 'Windows will refuse most service changes. Allow SysPulse to '
+      'make them to control services here.',
+  elevateNow: 'Allow changes',
   advancedOn: 'Advanced mode: on',
   advancedOff: 'Advanced mode: off',
   searchHint: 'Search service, display name or logon',

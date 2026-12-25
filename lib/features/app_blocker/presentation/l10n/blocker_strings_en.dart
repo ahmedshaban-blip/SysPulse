@@ -10,9 +10,9 @@ const BlockerStrings englishBlockerStrings = BlockerStrings(
   frozenEmpty:
       "No frozen apps yet. Add an .exe above or click Freeze in Process Monitor.",
   blockedCount: "Blocked {n}x",
-  ifeoLocked: "IFEO Kernel Locked",
+  ifeoLocked: "Blocked for every account",
   watchdogActive: "Watchdog Active",
-  toggleIfeo: "Toggle HKLM IFEO Debugger Lock (Admin)",
+  toggleIfeo: "Block it for every account",
   unblockApp: "Unblock App",
   logsTitle: "RECENT BLOCK LOGS ({n})",
   logsEmpty: "No blocked spawn attempts recorded in this session.",
@@ -22,16 +22,16 @@ const BlockerStrings englishBlockerStrings = BlockerStrings(
   added: "Added \"{app}\" to Freeze & Blacklist Watchdog.",
   unblocked: "Unblocked \"{app}\".",
   ifeoNeedsAdmin:
-      "IFEO Registry Lock requires Administrator privileges. Elevate SysPulse to lock HKLM Image File Execution Options.",
-  ifeoOn: "IFEO Kernel Lock enabled for {app}.",
-  ifeoOff: "IFEO Kernel Lock removed for {app}.",
-  watchdogOn: "Background Watchdog polling active (1.5s interval).",
+      "Blocking an app for every account needs full access. Allow SysPulse to make changes and try again.",
+  ifeoOn: "{app} is now blocked for every account.",
+  ifeoOff: "{app} is no longer blocked for every account.",
+  watchdogOn: "Watching for blocked apps in the background.",
   watchdogOff: "Background Watchdog paused.",
   enabled: "Enabled",
   disabled: "Disabled",
   startupToggled: '{state} {name} ({source}).',
   startupGuardNote:
-      'Disable lingering background updaters in HKCU/HKLM Run and Windows Scheduled Tasks.',
+      'Turn off background updaters that keep starting themselves.',
   startupChangeFailed:
-      "Could not modify {name}. Administrator rights may be required.",
+      "Windows would not change {name}. It may need full access.",
 );
