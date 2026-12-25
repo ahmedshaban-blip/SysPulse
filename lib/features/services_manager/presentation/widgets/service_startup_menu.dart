@@ -69,21 +69,38 @@ class ServiceStartupMenu extends StatelessWidget {
             ),
           ),
       ],
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Flexible(
-            child: Text(
-              known ? service.startupLabel : strings.elevationNeeded,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.mono(context, fontSize: 10.5, color: color),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  known ? service.startupLabel : strings.elevationNeeded,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.mono(context, fontSize: 10.5, color: color),
+                ),
+              ),
+              if (enabled) ...<Widget>[
+                const SizedBox(width: 4),
+                Icon(Icons.expand_more_rounded,
+                    size: 13, color: tokens.textSecondary),
+              ],
+            ],
           ),
-          if (enabled) ...<Widget>[
-            const SizedBox(width: 4),
-            Icon(Icons.expand_more_rounded,
-                size: 13, color: tokens.textSecondary),
-          ],
+          // A service can be Disabled and still running: the start type only
+          // decides what happens next time. Saying so stops the row looking
+          // like a bug.
+          if (known &&
+              service.startType == ServiceStartType.disabled &&
+              service.runState == ServiceRunState.running)
+            Text(
+              strings.disabledUntilStop,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, color: tokens.warning),
+            ),
         ],
       ),
     );

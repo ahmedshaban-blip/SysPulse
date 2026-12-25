@@ -8,6 +8,20 @@ extension SoloModeCubitSession on SoloModeCubit {
   Future<void> start({bool confirmed = false}) async {
     if (state.isBusy) return;
     emitState(state.copyWith(isBusy: true, clearStatus: true));
+    try {
+      await _startNow(confirmed: confirmed);
+    } catch (_) {
+      // A machine that refuses to be read must not leave Start disabled with
+      // nothing on screen saying why.
+      if (!isClosed) {
+        emitState(
+          state.copyWith(isBusy: false, statusMessage: strings.startFailed),
+        );
+      }
+    }
+  }
+
+  Future<void> _startNow({required bool confirmed}) async {
     final List<SoloProcess> running = await controller.runningProcesses();
     final SoloSession session = state.session.copyWith(isActive: true);
 
@@ -78,10 +92,26 @@ extension SoloModeCubitSession on SoloModeCubit {
         statusMessage: startLine(next, skipped, strings),
       ),
     );
+    // On disk, so a restart can still put back what this session froze.
+    await store.saveSession(next);
   }
 
   /// One control puts everything back.
   Future<void> restoreAll() async {
+    if (state.isBusy) return;
+    emitState(state.copyWith(isBusy: true, clearStatus: true));
+    try {
+      await _restoreNow();
+    } catch (_) {
+      if (!isClosed) {
+        emitState(
+          state.copyWith(isBusy: false, statusMessage: strings.startFailed),
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreNow() async {
     final Set<String> frozen = <String>{...state.session.frozen};
     for (final String name in frozen) {
       await controller.unfreeze(name);
@@ -96,12 +126,14 @@ extension SoloModeCubitSession on SoloModeCubit {
     );
     emitState(
       state.copyWith(
+        isBusy: false,
         session: next,
         statusMessage: fillTemplate(strings.restoredLine, <String, String>{
           'n': '$restored',
         }),
       ),
     );
+    await store.saveSession(next);
     await refresh();
   }
 

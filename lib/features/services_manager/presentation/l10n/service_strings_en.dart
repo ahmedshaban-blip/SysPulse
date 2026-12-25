@@ -52,6 +52,10 @@ const ServiceStrings englishServiceStrings = ServiceStrings(
   failureAlreadyRunning: '"{name}" is already running.',
   failureNotFound: 'Windows could not find "{name}".',
   failureNoControl: 'SysPulse cannot control "{name}".',
+  failureProtectedByApp: '"{name}" refused the request (code {code}). Programs such as '
+      'security suites and driver helpers protect their own services: turn that '
+      'protection off inside that program, or leave the service alone.',
+  disabledUntilStop: 'applies after it stops',
   failureRefused: 'Windows refused the change (code {code}).',
   refusalDriver: '"{name}" is a driver. Drivers stay read-only in SysPulse.',
   refusalProtected: '"{name}" is protected by Windows. '

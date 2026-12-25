@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/core/theme/quvlox_tokens.dart';
 import 'package:syspulse/core/widgets/directional_arrow.dart';
-import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:syspulse/features/settings/presentation/pages/settings_page.dart';
+import 'package:syspulse/features/auto_updater/presentation/widgets/update_version_headline.dart';
 
-import '../settings/fake_settings_dependencies.dart';
 
 /// A left arrow means "back" only in a left-to-right language. Arabic reads the
 /// other way, so every directional icon has to follow the text direction.
@@ -64,32 +60,29 @@ void main() {
     expect(back.pointsForward, isFalse);
   });
 
-  testWidgets('the settings back button points right in Arabic',
+  testWidgets('the version arrow in the update dialog points the other way too',
       (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final SettingsCubit cubit = await openSettings();
-    addTearDown(cubit.close);
     await tester.pumpWidget(
-      BlocProvider<SettingsCubit>.value(
-        value: cubit,
-        child: MaterialApp(
-          theme: ThemeData(
-            extensions: const <ThemeExtension<dynamic>>[QuvloxTokens.dark],
+      MaterialApp(
+        theme: ThemeData(
+          extensions: const <ThemeExtension<dynamic>>[QuvloxTokens.dark],
+        ),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+        home: const Scaffold(
+          body: UpdateVersionHeadline(
+            runningVersion: '1.5.4',
+            newVersion: '1.5.5',
           ),
-          locale: const Locale('ar'),
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
-          home: const SettingsPage(),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     final Iterable<Icon> icons = tester.widgetList<Icon>(find.byType(Icon));
-    final bool hasForward = icons.any((Icon i) => i.icon == Icons.arrow_forward);
-    final bool hasBack = icons.any((Icon i) => i.icon == Icons.arrow_back);
-    expect(hasForward, isTrue,
-        reason: 'the way back must read right in Arabic');
-    expect(hasBack, isFalse);
+    expect(icons.any((Icon i) => i.icon == Icons.arrow_back), isTrue,
+        reason: 'in Arabic the arrow to the new version points left');
+    expect(icons.any((Icon i) => i.icon == Icons.arrow_forward), isFalse);
   });
 }

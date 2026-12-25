@@ -119,6 +119,10 @@ ServiceActionResult mapWin32Result(int code) {
       ServiceActionOutcome.dependenciesRunning,
     ScmConstants.errorServiceCannotAcceptCtrl =>
       ServiceActionOutcome.cannotAcceptControl,
+    // 1052: the service does not implement this control at all, which is the
+    // same answer to the user as refusing it.
+    ScmConstants.errorInvalidServiceControl =>
+      ServiceActionOutcome.cannotAcceptControl,
     _ => ServiceActionOutcome.failed,
   };
   return ServiceActionResult(outcome, win32Code: code);

@@ -9,7 +9,6 @@ import 'package:syspulse/features/dashboard/presentation/widgets/sidebar_section
 import 'package:syspulse/features/settings/domain/entities/app_language.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:syspulse/features/settings/presentation/pages/settings_page.dart';
-import 'package:syspulse/features/settings/presentation/widgets/settings_back_button.dart';
 
 import '../settings/fake_settings_dependencies.dart';
 
@@ -97,9 +96,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Arabic'));
     await tester.pumpAndSettle();
-    // By type, not by its tooltip: the tooltip is translated, so an English
-    // finder would only work while the app is still in English.
-    await tester.tap(find.byType(SettingsBackButton));
+    // Leaving the screen is not what this test is about; the route is popped
+    // directly so the language change is the only thing under test.
+    Navigator.of(tester.element(find.byType(SettingsPage))).pop();
     await tester.pumpAndSettle();
 
     expect(find.text('CORE TELEMETRY'), findsNothing);

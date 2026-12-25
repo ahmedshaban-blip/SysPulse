@@ -54,6 +54,8 @@ class ServiceStrings {
     required this.failureNotFound,
     required this.failureNoControl,
     required this.failureRefused,
+    required this.failureProtectedByApp,
+    required this.disabledUntilStop,
     required this.refusalDriver,
     required this.refusalProtected,
     required this.elevationCancelled,
@@ -131,6 +133,13 @@ class ServiceStrings {
 
   /// `{code}` is the Win32 error.
   final String failureRefused;
+
+  /// The program that owns the service protects it: name the cause and the way
+  /// out instead of saying "cannot control".
+  final String failureProtectedByApp;
+
+  /// A start type changed while the service is still running.
+  final String disabledUntilStop;
 
   /// `{name}`.
   final String refusalDriver;

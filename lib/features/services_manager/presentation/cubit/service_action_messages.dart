@@ -55,8 +55,9 @@ class ServiceActionMessages {
         ServiceActionOutcome.notActive => strings.failureNotActive,
         ServiceActionOutcome.alreadyRunning => strings.failureAlreadyRunning,
         ServiceActionOutcome.notFound => strings.failureNotFound,
-        ServiceActionOutcome.cannotAcceptControl => strings.failureNoControl,
-        ServiceActionOutcome.unsupported => strings.failureNoControl,
+        ServiceActionOutcome.cannotAcceptControl =>
+          strings.failureProtectedByApp,
+        ServiceActionOutcome.unsupported => strings.failureProtectedByApp,
         ServiceActionOutcome.success => '',
         ServiceActionOutcome.failed => strings.failureRefused,
       },

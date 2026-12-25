@@ -44,12 +44,19 @@ class SoloModeCubit extends Cubit<SoloModeState> {
 
   Future<void> load() async {
     final SoloSelection saved = await store.load();
+    final SoloSession? running = await store.loadSession();
     emit(
       state.copyWith(
         session: SoloSession(
           mode: saved.mode,
           selected: saved.selected,
           allowList: saved.allowList,
+          // A session that was running when SysPulse last closed comes back
+          // with its frozen list, so Restore is still there to be pressed.
+          frozen: running?.frozen ?? const <String>{},
+          closed: running?.closed ?? const <String>{},
+          isActive: running?.isActive ?? false,
+          startedAt: running?.startedAt,
         ),
       ),
     );

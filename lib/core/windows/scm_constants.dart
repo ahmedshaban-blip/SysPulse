@@ -60,5 +60,9 @@ class ScmConstants {
   static const int errorServiceDisabled = 1058;
   static const int errorServiceDoesNotExist = 1060;
   static const int errorServiceCannotAcceptCtrl = 1061;
+
+  /// The service does not implement this control at all: the same answer to the
+  /// user as a refusal.
+  static const int errorInvalidServiceControl = 1052;
   static const int errorServiceNotActive = 1062;
 }

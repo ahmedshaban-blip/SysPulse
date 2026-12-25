@@ -12,18 +12,24 @@ enum DashboardTab {
   appsManager,
   servicesManager,
   windowsUpdate,
+  settings,
 }
 
 class OverlayState extends Equatable {
   const OverlayState({
     this.themeMode = ThemeMode.dark,
     this.activeTab = DashboardTab.processMonitor,
+    this.previousTab = DashboardTab.processMonitor,
     this.floatingWidgetWindowId,
     this.trayPopupWindowId,
   });
 
   final ThemeMode themeMode;
   final DashboardTab activeTab;
+
+  /// The tab to come back to when Settings closes. Settings is a surface of the
+  /// shell, so leaving it is a tab change, not a pop.
+  final DashboardTab previousTab;
   final int? floatingWidgetWindowId;
   final int? trayPopupWindowId;
 
@@ -32,6 +38,7 @@ class OverlayState extends Equatable {
   OverlayState copyWith({
     ThemeMode? themeMode,
     DashboardTab? activeTab,
+    DashboardTab? previousTab,
     int? floatingWidgetWindowId,
     bool clearFloatingWidget = false,
     int? trayPopupWindowId,
@@ -40,6 +47,7 @@ class OverlayState extends Equatable {
     return OverlayState(
       themeMode: themeMode ?? this.themeMode,
       activeTab: activeTab ?? this.activeTab,
+      previousTab: previousTab ?? this.previousTab,
       floatingWidgetWindowId: clearFloatingWidget
           ? null
           : (floatingWidgetWindowId ?? this.floatingWidgetWindowId),
@@ -52,6 +60,7 @@ class OverlayState extends Equatable {
   List<Object?> get props => <Object?>[
         themeMode,
         activeTab,
+        previousTab,
         floatingWidgetWindowId,
         trayPopupWindowId,
       ];

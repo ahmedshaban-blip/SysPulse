@@ -86,7 +86,32 @@ class OverlayCubit extends Cubit<OverlayState> {
   }
 
   void selectTab(DashboardTab tab) {
-    emit(state.copyWith(activeTab: tab));
+    if (tab == state.activeTab) return;
+    // Picking a tab while Settings is open leaves Settings; picking one from
+    // anywhere else remembers where the user was, for Esc to come back to.
+    if (state.activeTab == DashboardTab.settings) {
+      emit(state.copyWith(activeTab: tab));
+      return;
+    }
+    emit(state.copyWith(previousTab: state.activeTab, activeTab: tab));
+  }
+
+  /// Settings is a surface of this shell, not a screen pushed on top of it:
+  /// the sidebar and the title bar stay where they are.
+  void openSettings() {
+    if (state.activeTab == DashboardTab.settings) return;
+    emit(
+      state.copyWith(
+        previousTab: state.activeTab,
+        activeTab: DashboardTab.settings,
+      ),
+    );
+  }
+
+  /// Esc, or picking another tab: back to the surface he came from.
+  void closeSettings() {
+    if (state.activeTab != DashboardTab.settings) return;
+    emit(state.copyWith(activeTab: state.previousTab));
   }
 
   /// Hides the main dashboard directly via Win32 `SW_HIDE` (never stalls on

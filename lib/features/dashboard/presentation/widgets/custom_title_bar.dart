@@ -15,7 +15,7 @@ import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_state.dart'
     as overlay;
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
-import '../../../settings/presentation/pages/settings_page.dart';
+import '../../../solo_mode/presentation/widgets/solo_active_pill.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_state.dart';
 
 class CustomTitleBar extends StatelessWidget {
@@ -90,15 +90,22 @@ class CustomTitleBar extends StatelessWidget {
               ),
             ),
           ),
-          // Settings (start with Windows)
-          _TitleBarActionButton(
-            tooltip: context.appStrings.settings,
-            icon: Icons.settings_outlined,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (BuildContext routeContext) => const SettingsPage(),
-              ),
-            ),
+          // Solo Mode, while it runs: visible on every surface, one click to stop.
+          const SoloActivePill(),
+          // Settings: a surface of this shell, next to the other tabs.
+          BlocBuilder<OverlayCubit, overlay.OverlayState>(
+            builder: (context, overlayState) {
+              final bool isOpen =
+                  overlayState.activeTab == overlay.DashboardTab.settings;
+              return _TitleBarActionButton(
+                tooltip: context.appStrings.settings,
+                icon: isOpen ? Icons.settings : Icons.settings_outlined,
+                isActive: isOpen,
+                onTap: () => isOpen
+                    ? context.read<OverlayCubit>().closeSettings()
+                    : context.read<OverlayCubit>().openSettings(),
+              );
+            },
           ),
           // Floating Screen Widget Toggle
           BlocBuilder<OverlayCubit, overlay.OverlayState>(

@@ -11,6 +11,13 @@ class SoloModeStrings {
     required this.start,
     required this.refresh,
     required this.restoreFrozen,
+    required this.activePillTitle,
+    required this.activePillCounts,
+    required this.stopSolo,
+    required this.searchHint,
+    required this.noMatches,
+    required this.startFailed,
+    required this.planLine,
     required this.countsLine,
     required this.closeDialogTitle,
     required this.closeDialogBody,
@@ -37,6 +44,22 @@ class SoloModeStrings {
 
   /// `{n}` is how many processes are frozen.
   final String restoreFrozen;
+
+  /// The always-visible indicator: a title and the counts behind it.
+  final String activePillTitle;
+  final String activePillCounts;
+  final String stopSolo;
+
+  /// Finding an app in the list without scrolling it.
+  final String searchHint;
+  final String noMatches;
+
+  /// Said when the machine could not be read: the buttons come back and the
+  /// reason is on screen.
+  final String startFailed;
+
+  /// What Start would do, before it is pressed. {n} apps, {action} the mode.
+  final String planLine;
 
   /// `{kept}`, `{frozen}`, `{closed}`.
   final String countsLine;

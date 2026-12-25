@@ -54,6 +54,10 @@ const ServiceStrings arabicServiceStrings = ServiceStrings(
   failureAlreadyRunning: '"{name}" قيد التشغيل بالفعل.',
   failureNotFound: 'لم يعثر ويندوز على "{name}".',
   failureNoControl: 'لا يستطيع SysPulse التحكم في "{name}".',
+  failureProtectedByApp: 'الخدمة "{name}" رفضت الطلب (الرمز {code}). برامج زي برامج '
+      'الحماية ومساعدات الدرايفر بتحمي خدماتها: اقفل الحماية دي من جوه البرنامج '
+      'نفسه، أو سيب الخدمة في حالها.',
+  disabledUntilStop: 'يسري بعد توقفها',
   failureRefused: 'رفض ويندوز التغيير (الرمز {code}).',
   refusalDriver:
       '"{name}" برنامج تشغيل. برامج التشغيل للقراءة فقط في SysPulse.',

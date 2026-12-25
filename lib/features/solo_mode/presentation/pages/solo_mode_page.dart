@@ -4,12 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
 import '../l10n/solo_mode_strings.dart';
-import '../../domain/entities/solo_group.dart';
 import '../../domain/entities/solo_mode.dart';
 import '../cubit/solo_mode_cubit.dart';
 import '../cubit/solo_mode_state.dart';
 import '../widgets/solo_close_confirm_dialog.dart';
-import '../widgets/solo_group_row.dart';
+import '../widgets/solo_mode_list.dart';
 import '../widgets/solo_mode_actions.dart';
 import '../widgets/solo_mode_selector.dart';
 import '../widgets/solo_mode_status_line.dart';
@@ -78,16 +77,10 @@ class SoloModePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Expanded(
-                  child: ListView(
-                    children: <Widget>[
-                      for (final SoloGroup group in state.groups)
-                        SoloGroupRow(
-                          group: group,
-                          onTap: () => cubit.toggleSelection(
-                            group.executableName,
-                          ),
-                        ),
-                    ],
+                  child: SoloModeList(
+                    groups: state.groups,
+                    strings: strings,
+                    onToggle: cubit.toggleSelection,
                   ),
                 ),
               ],
