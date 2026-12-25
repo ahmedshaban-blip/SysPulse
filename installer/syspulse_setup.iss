@@ -121,8 +121,8 @@ end;
 
 { Where the previous install went, straight from its uninstall entry. This is
   the only way to name the exe before the wizard exists: InitializeSetup runs
-  before Setup knows {app}, and expanding {app} there is a runtime error, not a
-  value. }
+  before Setup knows the install directory, and asking for that constant there
+  is a runtime error, not a value. }
 function InstalledDirFromRegistry(): String;
 var
   Location: String;
@@ -291,8 +291,8 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  { Before Setup touches a single file. Nothing here may expand {app}: the
-    install directory does not exist yet at this point. }
+  { Before Setup touches a single file. Nothing here may ask for the install
+    directory: it does not exist yet at this point. }
   StopRunningSysPulse();
   Result := True;
 end;
