@@ -34,6 +34,7 @@ dependencies:
   # the Windows toast that says a release is waiting.
   flutter_local_notifications: ^23.2.0
   package_info_plus: ^8.1.1
+  crypto: ^3.0.6
   url_launcher: ^6.3.1
   google_fonts: ^6.2.1
   intl: ^0.20.3
