@@ -17,6 +17,15 @@ class SettingsStrings {
     required this.data,
     required this.advanced,
     required this.startWithWindows,
+    required this.startupRegistered,
+    required this.startupMissing,
+    required this.startupStale,
+    required this.startupLastRun,
+    required this.startupNeverRun,
+    required this.startupRepair,
+    required this.startupRepaired,
+    required this.startupRepairFailed,
+    required this.startupCommand,
     required this.startMinimized,
     required this.singleInstance,
     required this.checkForUpdates,
@@ -111,6 +120,17 @@ class SettingsStrings {
   final String data;
   final String advanced;
   final String startWithWindows;
+
+  /// The real state of the start-with-Windows entry, read from Windows.
+  final String startupRegistered;
+  final String startupMissing;
+  final String startupStale;
+  final String startupLastRun;
+  final String startupNeverRun;
+  final String startupRepair;
+  final String startupRepaired;
+  final String startupRepairFailed;
+  final String startupCommand;
   final String startMinimized;
   final String singleInstance;
   final String checkForUpdates;

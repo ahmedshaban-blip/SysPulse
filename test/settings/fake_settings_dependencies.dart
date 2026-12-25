@@ -9,6 +9,7 @@ import 'package:syspulse/features/settings/domain/entities/settings_snapshot.dar
 import 'package:syspulse/features/settings/domain/repositories/log_archive.dart';
 import 'package:syspulse/features/settings/data/shared_prefs_settings_store.dart';
 import 'package:syspulse/features/settings/domain/repositories/settings_store.dart';
+import 'package:syspulse/features/settings/domain/entities/startup_status.dart';
 import 'package:syspulse/features/settings/domain/repositories/startup_registration.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:syspulse/features/settings/presentation/pages/settings_page.dart';
@@ -22,14 +23,31 @@ class FakeStartupRegistration implements StartupRegistration {
 
   int writes = 0;
 
+  /// A task that exists but runs another copy: the switch is on and nothing
+  /// starts, which is the failure that looks like silence.
+  bool stalePath = false;
+
   @override
   Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<StartupStatus> status() async => StartupStatus(
+        health: stalePath
+            ? StartupHealth.stalePath
+            : (enabled ? StartupHealth.healthy : StartupHealth.missing),
+        commandLine: stalePath || enabled
+            ? '"C:\\Apps\\SysPulse\\syspulse.exe" --startup'
+            : null,
+        lastRunAt: enabled && !stalePath ? '12/25/2026 06:00:00' : null,
+        lastResult: enabled && !stalePath ? '0' : null,
+      );
 
   @override
   Future<bool> setEnabled(bool value) async {
     writes++;
     if (!acceptsWrites) return false;
     enabled = value;
+    if (value) stalePath = false;
     return true;
   }
 }

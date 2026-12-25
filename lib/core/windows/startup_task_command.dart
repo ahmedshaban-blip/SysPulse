@@ -47,14 +47,108 @@ class StartupTaskCommand {
         '/V',
       ];
 
+  /// The file the task is created from.
+  static const String xmlFileName = 'syspulse_task.xml';
+
+  /// The task as Task Scheduler XML.
+  ///
+  /// `schtasks /Create` applies the scheduler's defaults, and the one that
+  /// matters here is "start the task only if the computer is on AC power": a
+  /// laptop on battery at sign-in then skips the task without a word, and its
+  /// Last Result goes on saying it never ran. XML is the only way to turn that
+  /// off.
+  String taskXml({required String userId}) {
+    final String exe = escapeXml(executable.trim());
+    final String user = escapeXml(userId);
+    return '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.2" '
+        'xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        '  <RegistrationInfo>\n'
+        '    <Description>Starts SysPulse at sign-in, elevated, with no UAC '
+        'prompt.</Description>\n'
+        '  </RegistrationInfo>\n'
+        '  <Triggers>\n'
+        '    <LogonTrigger>\n'
+        '      <Enabled>true</Enabled>\n'
+        '      <UserId>$user</UserId>\n'
+        '    </LogonTrigger>\n'
+        '  </Triggers>\n'
+        '  <Principals>\n'
+        '    <Principal id="Author">\n'
+        '      <UserId>$user</UserId>\n'
+        '      <LogonType>InteractiveToken</LogonType>\n'
+        '      <RunLevel>HighestAvailable</RunLevel>\n'
+        '    </Principal>\n'
+        '  </Principals>\n'
+        '  <Settings>\n'
+        '    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n'
+        '    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n'
+        '    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n'
+        '    <AllowHardTerminate>true</AllowHardTerminate>\n'
+        '    <StartWhenAvailable>true</StartWhenAvailable>\n'
+        '    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\n'
+        '    <IdleSettings>\n'
+        '      <StopOnIdleEnd>false</StopOnIdleEnd>\n'
+        '      <RestartOnIdle>false</RestartOnIdle>\n'
+        '    </IdleSettings>\n'
+        '    <AllowStartOnDemand>true</AllowStartOnDemand>\n'
+        '    <Enabled>true</Enabled>\n'
+        '    <Hidden>false</Hidden>\n'
+        '    <RunOnlyIfIdle>false</RunOnlyIfIdle>\n'
+        '    <WakeToRun>false</WakeToRun>\n'
+        '    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n'
+        '    <Priority>7</Priority>\n'
+        '  </Settings>\n'
+        '  <Actions Context="Author">\n'
+        '    <Exec>\n'
+        '      <Command>$exe</Command>\n'
+        '      <Arguments>$startupArgument</Arguments>\n'
+        '    </Exec>\n'
+        '  </Actions>\n'
+        '</Task>\n';
+  }
+
+  /// Task Scheduler reads the XML as UTF-16 with a byte order mark, and rejects
+  /// anything else as malformed.
+  static List<int> utf16le(String value) {
+    final List<int> bytes = <int>[0xFF, 0xFE];
+    for (final int unit in value.codeUnits) {
+      bytes.add(unit & 0xFF);
+      bytes.add((unit >> 8) & 0xFF);
+    }
+    return bytes;
+  }
+
+  static String escapeXml(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;');
+
+  List<String> createFromXmlArguments(String xmlPath) => <String>[
+        '/Create',
+        '/TN',
+        taskName,
+        '/XML',
+        xmlPath,
+        '/F',
+      ];
+
   /// True when [commandLine] launches [exe] with the startup argument.
+  ///
+  /// Windows shows the task's command line quoted when the path has spaces and
+  /// unquoted when it does not, so both shapes count as this build.
   static bool matchesExecutable(String commandLine, String exe) {
-    final quoted = '"${exe.trim()}"';
-    final normalized = commandLine.trim();
-    if (!normalized.toLowerCase().startsWith(quoted.toLowerCase())) {
+    final String path = exe.trim().toLowerCase();
+    String rest = commandLine.trim().toLowerCase();
+    if (rest.startsWith('"$path"')) {
+      rest = rest.substring(path.length + 2);
+    } else if (rest.startsWith(path)) {
+      rest = rest.substring(path.length);
+    } else {
       return false;
     }
-    return normalized.toLowerCase().contains(startupArgument);
+    return rest.trim().startsWith(startupArgument);
   }
 
   /// Pulls `Task To Run:` out of `schtasks /Query /FO LIST /V` output.
@@ -64,6 +158,19 @@ class StartupTaskCommand {
       if (colon < 0) continue;
       final String label = line.substring(0, colon).trim().toLowerCase();
       if (label != 'task to run') continue;
+      final String value = line.substring(colon + 1).trim();
+      return value.isEmpty ? null : value;
+    }
+    return null;
+  }
+
+  /// Any `Label: value` line out of the same `schtasks` output.
+  static String? fieldFromQuery(String output, String label) {
+    final String wanted = label.toLowerCase();
+    for (final String line in output.split(RegExp(r'\r?\n'))) {
+      final int colon = line.indexOf(':');
+      if (colon < 0) continue;
+      if (line.substring(0, colon).trim().toLowerCase() != wanted) continue;
       final String value = line.substring(colon + 1).trim();
       return value.isEmpty ? null : value;
     }

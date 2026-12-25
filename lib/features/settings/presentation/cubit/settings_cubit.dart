@@ -6,6 +6,7 @@ import '../../domain/entities/settings_snapshot.dart';
 import '../../domain/entities/widget_metric.dart';
 import '../../domain/repositories/log_archive.dart';
 import '../../domain/repositories/settings_store.dart';
+import '../../domain/entities/startup_status.dart';
 import '../../domain/repositories/startup_registration.dart';
 import '../../domain/services/settings_document_decoder.dart';
 import '../../domain/services/settings_document_encoder.dart';
@@ -62,8 +63,22 @@ class SettingsCubit extends Cubit<SettingsState> {
     );
   }
 
-  /// Start with Windows goes through the registry, and the switch follows what
-  /// Windows actually did rather than what was asked for.
+  /// What Windows will really do at sign-in, read from the task itself.
+  Future<StartupStatus> startupStatus() => startup.status();
+
+  /// Recreates the entry pointing at this build. Returns true when Windows took
+  /// it and the entry now runs this executable.
+  Future<bool> repairStartup() async {
+    final bool accepted = await startup.setEnabled(true);
+    if (isClosed) return false;
+    if (!accepted) return false;
+    final StartupStatus after = await startup.status();
+    if (isClosed) return false;
+    return after.pointsAtThisBuild;
+  }
+
+  /// Start with Windows goes through the logon task, and the switch follows
+  /// what Windows actually did rather than what was asked for.
   Future<void> setLaunchWithWindows(bool value) async {
     final bool accepted = await startup.setEnabled(value);
     if (isClosed) return;

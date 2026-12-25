@@ -2,8 +2,10 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
 
+import '../../features/settings/domain/entities/startup_status.dart';
 import 'startup_task_command.dart';
 
 /// Runs a command line and reports its exit code and output.
@@ -18,8 +20,12 @@ typedef TaskRunner = Future<ProcessResult> Function(List<String> arguments);
 /// [startupArgument], which tells `main()` to come up with the floating widget
 /// on screen and the dashboard closed.
 class StartupRegistrationService {
-  StartupRegistrationService({String? executablePath, TaskRunner? runTask})
-      : _executablePath = executablePath,
+  StartupRegistrationService({
+    String? executablePath,
+    TaskRunner? runTask,
+    String? userName,
+  })  : _executablePath = executablePath,
+        _userName = userName,
         _runTask = runTask ?? _runSchtasks,
         _injectedRunner = runTask != null;
 
@@ -28,10 +34,14 @@ class StartupRegistrationService {
   static const String runKeyPath =
       r'Software\Microsoft\Windows\CurrentVersion\Run';
   static const String startupArgument = StartupTaskCommand.startupArgument;
+
+  /// The argument the installer passes to have the app register the task.
+  static const String registerArgument = '--register-startup';
   static const String highestPrivilegeFlag =
       StartupTaskCommand.highestPrivilegeFlag;
 
   final String? _executablePath;
+  final String? _userName;
   final TaskRunner _runTask;
 
   /// A test that supplies its own runner stands in for Windows, so the task
@@ -71,6 +81,26 @@ class StartupRegistrationService {
 
   Future<bool> isEnabled() async => (await registeredCommand()) != null;
 
+  /// The task as Windows has it: registered or not, which exe it runs, and how
+  /// its last run went. A checkbox cannot tell the difference between "on" and
+  /// "on, but pointing at a copy that no longer exists".
+  Future<StartupStatus> status() async {
+    if (!_onWindows) return const StartupStatus.missing();
+    final ProcessResult result = await _runTask(_command.queryArguments());
+    if (result.exitCode != 0) return const StartupStatus.missing();
+    final String output = '${result.stdout}';
+    final String? command = StartupTaskCommand.commandFromQuery(output);
+    if (command == null) return const StartupStatus.missing();
+    return StartupStatus(
+      health: StartupTaskCommand.matchesExecutable(command, executablePath)
+          ? StartupHealth.healthy
+          : StartupHealth.stalePath,
+      commandLine: command,
+      lastRunAt: StartupTaskCommand.fieldFromQuery(output, 'last run time'),
+      lastResult: StartupTaskCommand.fieldFromQuery(output, 'last result'),
+    );
+  }
+
   /// Creates or removes the logon task. Returns true only when `schtasks`
   /// reported success, so callers re-read instead of assuming. A Run value left
   /// by an older build is removed either way: it would only add a second,
@@ -83,8 +113,49 @@ class StartupRegistrationService {
       // 0 = deleted, 1 = no such task, which is the state we want anyway.
       return removedLegacy && result.exitCode <= 1;
     }
+    // The XML form is the one that leaves the scheduler's "only on AC power"
+    // default behind. When Windows will not take it, the plain command still
+    // leaves a working entry, and the caller re-reads the task either way.
+    if (await _createFromXml()) return removedLegacy;
     final ProcessResult result = await _runTask(_command.createArguments());
     return removedLegacy && result.exitCode == 0;
+  }
+
+  /// Writes the task definition and asks Windows to create the task from it.
+  Future<bool> _createFromXml() async {
+    final String user = _currentUser();
+    if (user.isEmpty) return false;
+    Directory? temporary;
+    try {
+      temporary = Directory.systemTemp.createTempSync('syspulse_task');
+      final File file =
+          File(p.join(temporary.path, StartupTaskCommand.xmlFileName));
+      file.writeAsBytesSync(
+        StartupTaskCommand.utf16le(_command.taskXml(userId: user)),
+        flush: true,
+      );
+      final ProcessResult result =
+          await _runTask(_command.createFromXmlArguments(file.path));
+      return result.exitCode == 0;
+    } on Object {
+      return false;
+    } finally {
+      try {
+        temporary?.deleteSync(recursive: true);
+      } on Object {
+        // A leftover temp folder is not worth failing a registration over.
+      }
+    }
+  }
+
+  /// `DOMAIN\User` for the account whose sign-in starts the app.
+  String _currentUser() {
+    final String? given = _userName;
+    if (given != null && given.isNotEmpty) return given;
+    final String name = Platform.environment['USERNAME'] ?? '';
+    if (name.isEmpty) return '';
+    final String domain = Platform.environment['USERDOMAIN'] ?? '';
+    return domain.isEmpty ? name : '$domain\\$name';
   }
 
   bool _removeLegacyRunValue() {

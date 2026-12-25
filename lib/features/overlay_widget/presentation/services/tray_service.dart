@@ -9,6 +9,7 @@ import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/app/shutdown_coordinator.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/diagnostics/launch_log.dart';
 import '../../../../core/windows/syspulse_icon_builder.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
@@ -57,10 +58,37 @@ class TrayService with TrayListener {
     return SysPulseIconBuilder.ensureIcoFile(fallbackPath);
   }
 
-  Future<void> initialize() async {
-    if (!Platform.isWindows) return;
+  /// Brings the tray icon up, retrying while the shell is not ready.
+  ///
+  /// A logon task can beat Explorer to the desktop: the first Shell_NotifyIcon
+  /// call fails, and that exception used to end the whole process, which is a
+  /// launch with no window, no widget and no icon. Returns true once the icon
+  /// is up.
+  Future<bool> initialize({
+    LaunchLog log = const LaunchLog.silent(),
+    int attempts = 10,
+    Duration retryDelay = const Duration(seconds: 1),
+  }) async {
+    if (!Platform.isWindows) return false;
     trayManager.addListener(this);
+    for (int attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        await _installTray();
+        await log.note(
+          LaunchStage.trayIcon,
+          LaunchStage.trayIconReady(attempt),
+        );
+        return true;
+      } on Object catch (error, stack) {
+        await log.failure(LaunchStage.trayIconAttempt(attempt), error, stack);
+        if (attempt >= attempts) break;
+        await Future<void>.delayed(retryDelay);
+      }
+    }
+    return false;
+  }
 
+  Future<void> _installTray() async {
     final iconPath = await _resolveTrayIconPath();
     await trayManager.setIcon(iconPath);
     await trayManager.setToolTip(

@@ -7,6 +7,7 @@ import '../cubit/settings_state.dart';
 import '../l10n/settings_strings.dart';
 import 'settings_choice_tile.dart';
 import 'settings_toggle_tile.dart';
+import 'settings_startup_status_row.dart';
 import 'settings_update_check_row.dart';
 
 /// General: how SysPulse starts, and the two choices that change the app's
@@ -32,6 +33,7 @@ class SettingsGeneralSection extends StatelessWidget {
           value: state.general.launchWithWindows,
           onChanged: cubit.setLaunchWithWindows,
         ),
+        SettingsStartupStatusRow(strings: strings),
         SettingsToggleTile(
           label: strings.startMinimized,
           value: state.general.startMinimized,

@@ -59,7 +59,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
-Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"; Flags: unchecked
+Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"; Flags: checkedonce
 
 [Files]
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -248,20 +248,37 @@ begin
   Result := not IsSysPulseRunning();
 end;
 
+var
+  { Set when Windows would not take the logon task, so Setup says so at the end
+    instead of finishing quietly with a broken autostart. }
+  AutostartFailed: Boolean;
+
 { Start with Windows is a logon task with the highest run level, the same entry
   the app's own Settings toggle writes. A Run key would wait behind a UAC
-  prompt at every sign-in, because the app requires an administrator token. }
+  prompt at every sign-in, because the app requires an administrator token.
+
+  The app owns the definition, so Setup asks it to register: the entry is then
+  identical to the one the Settings switch writes, without the scheduler's
+  "only on AC power" default, and its exit code is checked rather than
+  swallowed. }
 procedure CreateLogonTask();
 var
   ResultCode: Integer;
   TaskCommand: String;
 begin
+  AutostartFailed := False;
+  if Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--register-startup', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Exit;
+
+  { Fallback for a build that cannot run yet: the plain schtasks entry. }
   TaskCommand := '\"' + ExpandConstant('{app}\{#MyAppExeName}') +
     '\" --startup';
-  Exec(ExpandConstant('{sys}\schtasks.exe'),
-    '/Create /TN SysPulse /TR "' + TaskCommand + '"' +
-    ' /SC ONLOGON /RL HIGHEST /F',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if (not Exec(ExpandConstant('{sys}\schtasks.exe'),
+      '/Create /TN SysPulse /TR "' + TaskCommand + '"' +
+      ' /SC ONLOGON /RL HIGHEST /F',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
+    AutostartFailed := True;
 end;
 
 { Older builds registered a Run key. It is dead weight now and would start an
@@ -278,7 +295,15 @@ begin
   begin
     RemoveLegacyRunValue();
     if WizardIsTaskSelected('autostart') then
+    begin
       CreateLogonTask();
+      if AutostartFailed then
+        MsgBox('Windows would not accept the start-with-Windows task, so SysPulse'
+          + ' will not start on its own yet.' + #13#10 + #13#10
+          + 'You can turn it on in Settings under General: the app shows what'
+          + ' Windows reports and offers a Register button.',
+          mbInformation, MB_OK);
+    end;
   end;
 end;
 
