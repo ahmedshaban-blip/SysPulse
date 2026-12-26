@@ -9,6 +9,7 @@ import 'core/app/launch_policy.dart';
 import 'core/app/shutdown_coordinator.dart';
 import 'core/app/syspulse_material_app.dart';
 import 'core/diagnostics/launch_log.dart';
+import 'core/diagnostics/legacy_data_migration.dart';
 import 'core/diagnostics/startup_recovery.dart';
 import 'core/di/injection_container.dart';
 import 'core/ipc/multi_window_ipc_service.dart';
@@ -31,6 +32,7 @@ import 'features/apps_manager/presentation/cubit/apps_manager_cubit.dart';
 import 'features/auto_updater/presentation/cubit/update_cubit.dart';
 import 'features/settings/presentation/cubit/settings_cubit.dart';
 import 'features/services_manager/presentation/cubit/services_manager_cubit.dart';
+import 'features/solo_mode/presentation/cubit/solo_mode_cubit.dart';
 
 /// The argument an installer passes to ask the running app to close.
 const String quitArgument = '--quit';
@@ -40,6 +42,10 @@ Future<void> main(List<String> args) async {
 
   // The launch writes itself down before anything else can fail. A start that
   // dies before there is a window used to leave nothing at all to read.
+  // Before anything reads settings or opens the log: a build that carried the
+  // template identity left its data in another folder.
+  await LegacyDataMigration.run();
+
   final LaunchLog log = await LaunchLog.open();
   await log.note('launch', args.isEmpty ? '(no arguments)' : args.join(' '));
 
@@ -199,10 +205,20 @@ Future<void> _start(List<String> args, LaunchLog log) async {
         break;
       }
     }
+    // The frozen list rides on the same line: if a machine still lags, the log
+    // says exactly what was suspended while it did.
+    String frozen = '';
+    try {
+      final Set<String> names = sl<SoloModeCubit>().state.session.frozen;
+      if (names.isNotEmpty) frozen = ' | frozen ${names.join(",")}';
+    } catch (_) {
+      // Solo Mode not built yet: nothing to report.
+    }
     unawaited(log.note(
       'perf',
       'own cpu ${ownCpu.toStringAsFixed(1)}% | '
-          'scans ${scans}/min | last ${processService.lastSnapshotMicros ~/ 1000}ms',
+          'scans ${scans}/min | last ${processService.lastSnapshotMicros ~/ 1000}ms'
+          '$frozen',
     ));
   });
   final blockerCubit = sl<BlockerCubit>();
