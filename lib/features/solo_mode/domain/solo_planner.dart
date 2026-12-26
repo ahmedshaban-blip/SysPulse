@@ -21,6 +21,12 @@ class SoloPlanner {
       return SoloAction.skipProtected;
     }
     if (_isKept(process, session, running)) return SoloAction.keep;
+    if (session.mode == SoloMode.freeze && !process.hasVisibleWindow) {
+      // No window, nothing to put away: these are the helpers behind the
+      // shell, the audio stack and the file system, and suspending them is felt
+      // as a stalled machine rather than a tidier desktop.
+      return SoloAction.keep;
+    }
     return session.mode == SoloMode.freeze
         ? SoloAction.freeze
         : SoloAction.close;

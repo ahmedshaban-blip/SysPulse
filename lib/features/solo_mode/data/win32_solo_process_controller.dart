@@ -25,6 +25,7 @@ class Win32SoloProcessController implements SoloProcessController {
           pid: entry.pid,
           executableName: entry.executableName,
           parentPid: entry.parentPid,
+          hasVisibleWindow: entry.hasVisibleWindow,
         ),
     ];
   }
