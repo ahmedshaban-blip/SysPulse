@@ -1,3 +1,4 @@
+import '../../../core/windows/protected_system_whitelist.dart';
 import '../../../core/windows/win32_process_control_service.dart';
 import '../../../core/windows/win32_process_service.dart';
 import '../domain/entities/solo_process.dart';
@@ -32,24 +33,34 @@ class Win32SoloProcessController implements SoloProcessController {
   Future<bool> freeze(String executableName) async {
     final List<int> pids = await _pidsOf(executableName);
     if (pids.isEmpty) return false;
-    final ProcessControlResult result = _control.setSuspended(
-      executableName: executableName,
-      pids: pids,
-      suspend: true,
-    );
-    return result.affectedPids > 0;
+    try {
+      final ProcessControlResult result = _control.setSuspended(
+        executableName: executableName,
+        pids: pids,
+        suspend: true,
+      );
+      return result.affectedPids > 0;
+    } on ProtectedProcessException {
+      // A name the safety list refuses is a refusal, not a crash: the session
+      // reports it and carries on with the rest.
+      return false;
+    }
   }
 
   @override
   Future<bool> unfreeze(String executableName) async {
     final List<int> pids = await _pidsOf(executableName);
     if (pids.isEmpty) return false;
-    final ProcessControlResult result = _control.setSuspended(
-      executableName: executableName,
-      pids: pids,
-      suspend: false,
-    );
-    return result.affectedPids > 0;
+    try {
+      final ProcessControlResult result = _control.setSuspended(
+        executableName: executableName,
+        pids: pids,
+        suspend: false,
+      );
+      return result.affectedPids > 0;
+    } on ProtectedProcessException {
+      return false;
+    }
   }
 
   @override

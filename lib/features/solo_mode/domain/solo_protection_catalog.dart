@@ -1,3 +1,4 @@
+import '../../../core/windows/protected_system_whitelist.dart';
 import 'entities/solo_process.dart';
 
 /// The processes Solo Mode never freezes and never closes, whatever the user
@@ -57,20 +58,28 @@ class SoloProtectionCatalog {
   static bool isProtected(SoloProcess process) => reasonFor(process) != null;
 
   /// Why it is protected, or null when it is not.
+  ///
+  /// The freeze engine asserts against [ProtectedSystemWhitelist] before it
+  /// touches a process, so that list is consulted here too: a name it protects
+  /// can never be chosen as a target, whatever this catalog happens to say.
+  /// Its own list is checked on the raw image name, because the whitelist also
+  /// carries names without an extension ("Memory Compression", "Idle").
   static String? reasonFor(SoloProcess process) {
     final String name = normalize(process.executableName);
     if (name.isEmpty) return null;
-    // The list carries both forms: "System" has no extension, "explorer.exe"
-    // does, and Windows spells them that way.
     final String bare =
         name.endsWith('.exe') ? name.substring(0, name.length - 4) : name;
     if (_securityNames.contains(name) || _securityNames.contains(bare)) {
       return '$name is a security product. Solo Mode never touches it.';
     }
+    if (bare == 'syspulse') {
+      return 'SysPulse never freezes or closes itself.';
+    }
+    if (ProtectedSystemWhitelist.isProtected(process.executableName,
+        pid: process.pid)) {
+      return '$name is a Windows system process. Solo Mode never touches it.';
+    }
     if (_systemNames.contains(name) || _systemNames.contains(bare)) {
-      if (bare == 'syspulse') {
-        return 'SysPulse never freezes or closes itself.';
-      }
       return '$name is a Windows system process. Solo Mode never touches it.';
     }
     return null;

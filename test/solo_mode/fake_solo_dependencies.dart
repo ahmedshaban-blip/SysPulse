@@ -18,16 +18,28 @@ class FakeSoloController implements SoloProcessController {
   /// Executables whose freeze Windows refuses.
   final Set<String> freezeFailures = <String>{};
 
+  /// Executables whose freeze throws, the way the safety list does when a name
+  /// it protects reaches the engine.
+  final Set<String> freezeThrows = <String>{};
+
+  /// When true the machine itself cannot be read.
+  bool readThrows = false;
+
   /// Pids whose close Windows refuses.
   final Set<int> closeFailures = <int>{};
 
   @override
-  Future<List<SoloProcess>> runningProcesses() async =>
-      List<SoloProcess>.of(processes);
+  Future<List<SoloProcess>> runningProcesses() async {
+    if (readThrows) throw StateError('the process list could not be read');
+    return List<SoloProcess>.of(processes);
+  }
 
   @override
   Future<bool> freeze(String executableName) async {
     calls.add('freeze:$executableName');
+    if (freezeThrows.contains(executableName)) {
+      throw StateError('refused: $executableName');
+    }
     if (freezeFailures.contains(executableName)) return false;
     frozen.add(executableName);
     return true;

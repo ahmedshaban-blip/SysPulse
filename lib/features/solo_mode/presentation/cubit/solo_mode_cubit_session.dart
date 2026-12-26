@@ -47,7 +47,15 @@ extension SoloModeCubitSession on SoloModeCubit {
       for (final SoloProcess target in planner.targets(running, session)) {
         final String name = target.executableName;
         if (frozen.contains(name)) continue;
-        final bool ok = await controller.freeze(name);
+        // One app the engine refuses is one skipped app, never the end of the
+        // session: a throw here used to abort Start with nothing frozen and a
+        // message about the process list.
+        bool ok = false;
+        try {
+          ok = await controller.freeze(name);
+        } catch (_) {
+          ok = false;
+        }
         if (ok) {
           frozen.add(name);
         } else {
@@ -61,7 +69,12 @@ extension SoloModeCubitSession on SoloModeCubit {
       for (final MapEntry<String, List<int>> entry in plan.entries) {
         bool anyClosed = false;
         for (final int pid in entry.value) {
-          final bool ok = await controller.close(pid);
+          bool ok = false;
+          try {
+            ok = await controller.close(pid);
+          } catch (_) {
+            ok = false;
+          }
           if (ok) {
             anyClosed = true;
           } else {
@@ -92,8 +105,14 @@ extension SoloModeCubitSession on SoloModeCubit {
         statusMessage: startLine(next, skipped, strings),
       ),
     );
-    // On disk, so a restart can still put back what this session froze.
-    await store.saveSession(next);
+    // On disk, so a restart can still put back what this session froze. A disk
+    // that refuses the write must not be reported as a process list failure.
+    try {
+      await store.saveSession(next);
+    } catch (_) {
+      // The session is already live in memory; only the restart safety net is
+      // lost.
+    }
   }
 
   /// One control puts everything back.
@@ -105,7 +124,15 @@ extension SoloModeCubitSession on SoloModeCubit {
     } catch (_) {
       if (!isClosed) {
         emitState(
-          state.copyWith(isBusy: false, statusMessage: strings.startFailed),
+          state.copyWith(
+            isBusy: false,
+            statusMessage: fillTemplate(
+              strings.refusedSuffix,
+              <String, String>{
+                'names': state.session.frozen.join(', '),
+              },
+            ),
+          ),
         );
       }
     }
@@ -114,7 +141,11 @@ extension SoloModeCubitSession on SoloModeCubit {
   Future<void> _restoreNow() async {
     final Set<String> frozen = <String>{...state.session.frozen};
     for (final String name in frozen) {
-      await controller.unfreeze(name);
+      try {
+        await controller.unfreeze(name);
+      } catch (_) {
+        // One app that will not come back must not stop the others.
+      }
     }
     if (isClosed) return;
     final int restored = frozen.length;
