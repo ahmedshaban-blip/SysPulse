@@ -67,6 +67,21 @@ extension SoloModeCubitSession on SoloModeCubit {
           );
         }
       }
+      if (names.isEmpty) {
+        // Nothing valid to put away. Say that, rather than switching Solo Mode
+        // on over zero frozen apps and leaving the user to work it out.
+        if (!isClosed) {
+          emitState(
+            state.copyWith(
+              isBusy: false,
+              session: state.session.copyWith(isActive: false),
+              groups: groupsFrom(running, state.session),
+              statusMessage: strings.nothingToFreeze,
+            ),
+          );
+        }
+        return;
+      }
     } else {
       final Map<String, List<int>> plan = planner.closePlan(running, session);
       for (final MapEntry<String, List<int>> entry in plan.entries) {

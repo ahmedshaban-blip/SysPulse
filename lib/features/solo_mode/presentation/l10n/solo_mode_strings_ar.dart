@@ -8,6 +8,8 @@ const SoloModeStrings arabicSoloModeStrings = SoloModeStrings(
   start: 'ابدأ',
   refresh: 'تحديث',
   startFailed: 'مش قادر أقرا التطبيقات الشغالة. اضغط تحديث وجرب تاني.',
+  nothingToFreeze:
+      'مفيش تطبيقات تانية بنوافذ تتجمّد. اختار تطبيق تاني تحتفظ بيه، أو اقفل اللي عايز تقفله.',
   planLine: 'لما تبدأ، {n} تطبيق هيتأثر و{kept} هيفضلوا زي ما هما.',
   searchHint: 'ابحث عن تطبيق',
   noMatches: 'مفيش تطبيق بالاسم ده',

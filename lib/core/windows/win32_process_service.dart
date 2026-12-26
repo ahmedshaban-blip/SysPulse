@@ -206,6 +206,11 @@ class Win32ProcessService {
   int snapshotCount = 0;
   int lastSnapshotMicros = 0;
 
+  /// How many processes owned a visible window in the last snapshot. Zero here
+  /// on a desktop that has windows means the walk failed, not that the machine
+  /// is idle, and Solo Mode would then have nothing to freeze.
+  int lastVisibleWindowCount = 0;
+
   static int _enumWindowsCallback(int hwnd, int lParam) {
     if (IsWindowVisible(hwnd) != 0 && GetWindowTextLength(hwnd) > 0) {
       final pidPtr = calloc<DWORD>();
@@ -232,9 +237,15 @@ class Win32ProcessService {
 
     final Stopwatch watch = Stopwatch()..start();
     snapshotCount++;
-    // The window walk belongs to the enumeration, so it runs in the isolate
-    // too: on the UI isolate it blocked a frame every poll.
-    final rawPayload = await Isolate.run(_captureWithWindowWalk);
+    // The walk runs on this isolate and its result is handed to the enumerator.
+    // It was moved inside the isolate once, and a worker isolate has no
+    // guarantee of the interactive desktop: EnumWindows there came back empty,
+    // every process looked windowless, and Solo Mode froze nothing.
+    final Set<int> visiblePids = _collectVisibleWindowPidsStatic();
+    lastVisibleWindowCount = visiblePids.length;
+    final rawPayload = await Isolate.run(
+      () => _captureRawInIsolate(visiblePids),
+    );
     lastSnapshotMicros = watch.elapsedMicroseconds;
 
     final systemIdleDelta =
@@ -322,16 +333,13 @@ class Win32ProcessService {
     if (!Platform.isWindows) return const <RawProcessEntry>[];
     final Stopwatch watch = Stopwatch()..start();
     snapshotCount++;
+    final Set<int> visiblePids = _collectVisibleWindowPidsStatic();
+    lastVisibleWindowCount = visiblePids.length;
     final _IsolateRawPayload payload = await Isolate.run(
-      _captureWithWindowWalk,
+      () => _captureRawInIsolate(visiblePids),
     );
     lastSnapshotMicros = watch.elapsedMicroseconds;
     return payload.processes;
-  }
-
-  /// One enumeration, window walk included, entirely off the UI isolate.
-  static _IsolateRawPayload _captureWithWindowWalk() {
-    return _captureRawInIsolate(_collectVisibleWindowPidsStatic());
   }
 
   static Set<int> _collectVisibleWindowPidsStatic() {

@@ -7,6 +7,9 @@ const SoloModeStrings englishSoloModeStrings = SoloModeStrings(
   start: 'Start',
   refresh: 'Refresh',
   startFailed: 'Could not read the running apps. Press Refresh and try again.',
+  nothingToFreeze:
+      'No other apps with windows to freeze. Pick a different app to keep, or'
+      ' close the ones you want gone.',
   planLine: 'Start will affect {n} apps, leaving {kept} untouched.',
   searchHint: 'Search apps',
   noMatches: 'No app matches that',

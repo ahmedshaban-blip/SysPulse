@@ -87,4 +87,23 @@ void main() {
     expect(controller.frozen, <String>{'discord.exe'});
     expect(controller.frozen, isNot(contains('SearchIndexer.exe')));
   });
+
+  test('a run with nothing to freeze says so instead of claiming a session',
+      () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final FakeSoloController controller = FakeSoloController(<SoloProcess>[
+      // The only windowed app is the one he kept, so there is no target.
+      SoloProcess(pid: 200, executableName: 'chrome.exe', hasVisibleWindow: true),
+      SoloProcess(pid: 201, executableName: 'SearchIndexer.exe', hasVisibleWindow: false),
+    ]);
+    final cubit = await openSolo(controller);
+    addTearDown(cubit.close);
+    await cubit.toggleSelection('chrome.exe');
+
+    await cubit.start();
+
+    expect(controller.frozen, isEmpty);
+    expect(cubit.state.session.isActive, isFalse);
+    expect(cubit.state.statusMessage, contains('No other apps with windows'));
+  });
 }

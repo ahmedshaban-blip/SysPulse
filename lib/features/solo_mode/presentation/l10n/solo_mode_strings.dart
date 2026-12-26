@@ -17,6 +17,7 @@ class SoloModeStrings {
     required this.searchHint,
     required this.noMatches,
     required this.startFailed,
+    required this.nothingToFreeze,
     required this.planLine,
     required this.countsLine,
     required this.closeDialogTitle,
@@ -57,6 +58,10 @@ class SoloModeStrings {
   /// Said when the machine could not be read: the buttons come back and the
   /// reason is on screen.
   final String startFailed;
+
+  /// Said when a freeze run had no valid target at all, instead of claiming a
+  /// session that froze nothing.
+  final String nothingToFreeze;
 
   /// What Start would do, before it is pressed. {n} apps, {action} the mode.
   final String planLine;

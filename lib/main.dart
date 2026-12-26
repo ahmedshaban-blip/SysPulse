@@ -218,6 +218,7 @@ Future<void> _start(List<String> args, LaunchLog log) async {
       'perf',
       'own cpu ${ownCpu.toStringAsFixed(1)}% | '
           'scans ${scans}/min | last ${processService.lastSnapshotMicros ~/ 1000}ms'
+          ' | windows ${processService.lastVisibleWindowCount}'
           '$frozen',
     ));
   });
