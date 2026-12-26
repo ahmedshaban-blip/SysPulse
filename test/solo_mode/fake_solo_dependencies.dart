@@ -30,6 +30,7 @@ class FakeSoloController implements SoloProcessController {
 
   @override
   Future<List<SoloProcess>> runningProcesses() async {
+    snapshotCount++;
     if (readThrows) throw StateError('the process list could not be read');
     return List<SoloProcess>.of(processes);
   }
@@ -43,6 +44,23 @@ class FakeSoloController implements SoloProcessController {
     if (freezeFailures.contains(executableName)) return false;
     frozen.add(executableName);
     return true;
+  }
+
+  /// How many times the machine was read, so a test can prove Start takes one
+  /// snapshot rather than one per app.
+  int snapshotCount = 0;
+
+  @override
+  Future<Map<String, bool>> freezeAll(List<String> executableNames) async {
+    final Map<String, bool> results = <String, bool>{};
+    for (final String name in executableNames) {
+      try {
+        results[name] = await freeze(name);
+      } catch (_) {
+        results[name] = false;
+      }
+    }
+    return results;
   }
 
   @override

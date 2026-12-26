@@ -48,6 +48,42 @@ class Win32SoloProcessController implements SoloProcessController {
   }
 
   @override
+  Future<Map<String, bool>> freezeAll(List<String> executableNames) async {
+    if (executableNames.isEmpty) return <String, bool>{};
+    // One snapshot for the whole batch: the pids of every target come from the
+    // same read of the machine, then the suspend calls are pure FFI.
+    final List<RawProcessEntry> raw = await _processes.captureRawProcesses();
+    final Map<String, List<int>> byName = <String, List<int>>{};
+    for (final RawProcessEntry entry in raw) {
+      byName
+          .putIfAbsent(entry.executableName.toLowerCase(), () => <int>[])
+          .add(entry.pid);
+    }
+
+    final Map<String, bool> results = <String, bool>{};
+    for (final String name in executableNames) {
+      final List<int> pids = byName[name.toLowerCase()] ?? const <int>[];
+      if (pids.isEmpty) {
+        results[name] = false;
+        continue;
+      }
+      try {
+        final ProcessControlResult result = _control.setSuspended(
+          executableName: name,
+          pids: pids,
+          suspend: true,
+        );
+        results[name] = result.affectedPids > 0;
+      } catch (_) {
+        // A name the engine refuses, or a process that exits mid-batch, is one
+        // refusal in the result map, never the end of the batch.
+        results[name] = false;
+      }
+    }
+    return results;
+  }
+
+  @override
   Future<bool> unfreeze(String executableName) async {
     final List<int> pids = await _pidsOf(executableName);
     if (pids.isEmpty) return false;

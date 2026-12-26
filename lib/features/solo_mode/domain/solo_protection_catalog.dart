@@ -37,6 +37,23 @@ class SoloProtectionCatalog {
     'syspulse.exe',
   };
 
+  /// The parts of Windows that take the user's input, draw the shell and host
+  /// app frames. Suspending one of these is felt immediately as a lagging
+  /// pointer, a keyboard that answers late, or windows that stop repainting -
+  /// they are infrastructure, not apps the user can put away.
+  static const Set<String> _interfaceNames = <String>{
+    'textinputhost.exe',
+    'applicationframehost.exe',
+    'searchapp.exe',
+    'searchhost.exe',
+    'widgets.exe',
+    'widgetservice.exe',
+    'lockapp.exe',
+    'shellhost.exe',
+    'backgroundtaskhost.exe',
+    'startmenuexperiencehost.exe',
+  };
+
   /// Antivirus and the Windows security stack.
   static const Set<String> _securityNames = <String>{
     'msmpeng.exe',
@@ -71,6 +88,10 @@ class SoloProtectionCatalog {
         name.endsWith('.exe') ? name.substring(0, name.length - 4) : name;
     if (_securityNames.contains(name) || _securityNames.contains(bare)) {
       return '$name is a security product. Solo Mode never touches it.';
+    }
+    if (_interfaceNames.contains(name) || _interfaceNames.contains(bare)) {
+      return '$name is part of the Windows interface. Solo Mode never touches '
+          'it.';
     }
     if (bare == 'syspulse') {
       return 'SysPulse never freezes or closes itself.';

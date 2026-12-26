@@ -44,19 +44,22 @@ extension SoloModeCubitSession on SoloModeCubit {
     final Set<String> closed = <String>{...session.closed};
 
     if (session.mode == SoloMode.freeze) {
-      for (final SoloProcess target in planner.targets(running, session)) {
-        final String name = target.executableName;
-        if (frozen.contains(name)) continue;
-        // One app the engine refuses is one skipped app, never the end of the
-        // session: a throw here used to abort Start with nothing frozen and a
-        // message about the process list.
-        bool ok = false;
+      final List<String> names = <String>[
+        for (final SoloProcess target in planner.targets(running, session))
+          if (!frozen.contains(target.executableName)) target.executableName,
+      ];
+      // One enumeration for the whole batch. Freezing used to re-read the
+      // machine once per app, which is what made Start crawl over thirty apps.
+      Map<String, bool> results = <String, bool>{};
+      if (names.isNotEmpty) {
         try {
-          ok = await controller.freeze(name);
+          results = await controller.freezeAll(names);
         } catch (_) {
-          ok = false;
+          results = <String, bool>{};
         }
-        if (ok) {
+      }
+      for (final String name in names) {
+        if (results[name] == true) {
           frozen.add(name);
         } else {
           skipped.add(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'core/app/widget_metric_sync.dart';
 import 'core/windows/overlay_surface_port.dart';
 import 'core/windows/native_windows_surfaces_bridge.dart';
 import 'core/windows/single_instance_mutex.dart';
+import 'core/windows/win32_process_service.dart';
 import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
 import 'features/disk_cleaner/presentation/cubit/cleaner_cubit.dart';
@@ -179,6 +181,30 @@ Future<void> _start(List<String> args, LaunchLog log) async {
   final processCubit = sl<ProcessCubit>()
     ..notifyIpcReady()
     ..startPolling();
+
+  // What SysPulse itself spends, written to the same log Settings exports, so a
+  // user who feels a slow machine can send a number instead of an impression.
+  // One line a minute: own CPU from the snapshot already taken, and how many
+  // full process enumerations this app ran in that minute.
+  final Win32ProcessService processService = sl<Win32ProcessService>();
+  int lastSnapshots = processService.snapshotCount;
+  Timer.periodic(const Duration(seconds: 60), (_) {
+    final int now = processService.snapshotCount;
+    final int scans = now - lastSnapshots;
+    lastSnapshots = now;
+    double ownCpu = 0;
+    for (final app in processCubit.state.allApps) {
+      if (app.executableName.toLowerCase() == 'syspulse.exe') {
+        ownCpu = app.cpuPercent;
+        break;
+      }
+    }
+    unawaited(log.note(
+      'perf',
+      'own cpu ${ownCpu.toStringAsFixed(1)}% | '
+          'scans ${scans}/min | last ${processService.lastSnapshotMicros ~/ 1000}ms',
+    ));
+  });
   final blockerCubit = sl<BlockerCubit>();
   await _stage(log, 'app blocker', blockerCubit.initialize);
 

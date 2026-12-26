@@ -64,7 +64,7 @@ void main() {
     );
     expect(
       SoloProtectionCatalog.isProtected(
-        SoloProcess(pid: 4243, executableName: 'ApplicationFrameHost.exe'),
+        SoloProcess(pid: 4243, executableName: 'notepad.exe'),
       ),
       isFalse,
     );

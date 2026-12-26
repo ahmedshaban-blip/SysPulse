@@ -200,6 +200,12 @@ class Win32ProcessService {
 
   static final Set<int> _visibleWindowPids = <int>{};
 
+  /// How many full process enumerations this app has taken, and how long the
+  /// last one took. The Solo Mode status line reports the rate so a user
+  /// feeling a slow machine can see what SysPulse itself is doing.
+  int snapshotCount = 0;
+  int lastSnapshotMicros = 0;
+
   static int _enumWindowsCallback(int hwnd, int lParam) {
     if (IsWindowVisible(hwnd) != 0 && GetWindowTextLength(hwnd) > 0) {
       final pidPtr = calloc<DWORD>();
@@ -235,10 +241,12 @@ class Win32ProcessService {
       );
     }
 
-    final visiblePids = _collectVisibleWindowPids();
-    final rawPayload = await Isolate.run(
-      () => _captureRawInIsolate(visiblePids),
-    );
+    final Stopwatch watch = Stopwatch()..start();
+    snapshotCount++;
+    // The window walk belongs to the enumeration, so it runs in the isolate
+    // too: on the UI isolate it blocked a frame every poll.
+    final rawPayload = await Isolate.run(_captureWithWindowWalk);
+    lastSnapshotMicros = watch.elapsedMicroseconds;
 
     final systemIdleDelta =
         rawPayload.systemIdleTime100Ns - _previousSystemIdleTime;
@@ -323,11 +331,28 @@ class Win32ProcessService {
   /// rather than the grouped view. Same isolate, same snapshot.
   Future<List<RawProcessEntry>> captureRawProcesses() async {
     if (!Platform.isWindows) return const <RawProcessEntry>[];
-    final Set<int> visiblePids = _collectVisibleWindowPids();
+    final Stopwatch watch = Stopwatch()..start();
+    snapshotCount++;
     final _IsolateRawPayload payload = await Isolate.run(
-      () => _captureRawInIsolate(visiblePids),
+      _captureWithWindowWalk,
     );
+    lastSnapshotMicros = watch.elapsedMicroseconds;
     return payload.processes;
+  }
+
+  /// One enumeration, window walk included, entirely off the UI isolate.
+  static _IsolateRawPayload _captureWithWindowWalk() {
+    return _captureRawInIsolate(_collectVisibleWindowPidsStatic());
+  }
+
+  static Set<int> _collectVisibleWindowPidsStatic() {
+    _visibleWindowPids.clear();
+    final callback = Pointer.fromFunction<WNDENUMPROC>(
+      _enumWindowsCallback,
+      0,
+    );
+    EnumWindows(callback, 0);
+    return Set<int>.of(_visibleWindowPids);
   }
 
   /// Terminates an entire application process tree cleanly using Win32
