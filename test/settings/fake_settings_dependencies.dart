@@ -64,8 +64,9 @@ class FakeStartupRegistration implements StartupRegistration {
 class FakeLogArchive implements LogArchive {
   int cleared = 0;
   int exported = 0;
+  /// The real shape of the path, long enough that the row has to truncate it.
   String exportPath =
-      r'C:\Users\Ahmed\AppData\Roaming\SysPulse\syspulse-log-export.txt';
+      r'C:\Users\Admin\AppData\Roaming\Quvlox\SysPulse\logs\syspulse-log-export.txt';
 
   @override
   Future<void> clear() async => cleared++;

@@ -7,6 +7,7 @@ import '../cubit/settings_cubit.dart';
 import '../cubit/settings_state.dart';
 import '../l10n/settings_strings.dart';
 import 'settings_exported_document.dart';
+import 'settings_exported_path.dart';
 import 'settings_number_field.dart';
 
 /// Data: how long logs are kept, and the four ways settings and logs move in
@@ -56,6 +57,11 @@ class SettingsDataSection extends StatelessWidget {
             ),
           ],
         ),
+        if (state.exportedLogPath != null && state.exportedLogPath!.isNotEmpty)
+          SettingsExportedPath(
+            path: state.exportedLogPath!,
+            strings: strings,
+          ),
         if (state.exportedDocument != null)
           SettingsExportedDocument(document: state.exportedDocument!),
       ],

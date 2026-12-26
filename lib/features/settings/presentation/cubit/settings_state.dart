@@ -15,6 +15,7 @@ class SettingsState extends Equatable {
     this.statusMessage,
     this.logPath = '',
     this.exportedDocument,
+    this.exportedLogPath,
   });
 
   final SettingsSnapshot snapshot;
@@ -30,6 +31,10 @@ class SettingsState extends Equatable {
   /// The last settings document exported, kept so the screen can show it.
   final String? exportedDocument;
 
+  /// The full path of the last log export, so the screen can offer to copy it
+  /// or show the file in its folder.
+  final String? exportedLogPath;
+
   GeneralSettings get general => snapshot.general;
   MonitoringSettings get monitoring => snapshot.monitoring;
   SafetySettings get safety => snapshot.safety;
@@ -43,8 +48,10 @@ class SettingsState extends Equatable {
     String? statusMessage,
     String? logPath,
     String? exportedDocument,
+    String? exportedLogPath,
     bool clearStatus = false,
     bool clearExportedDocument = false,
+    bool clearExportedLogPath = false,
   }) {
     return SettingsState(
       snapshot: snapshot ?? this.snapshot,
@@ -54,10 +61,20 @@ class SettingsState extends Equatable {
       exportedDocument: clearExportedDocument
           ? null
           : (exportedDocument ?? this.exportedDocument),
+      exportedLogPath: clearExportedLogPath
+          ? null
+          : (exportedLogPath ?? this.exportedLogPath),
     );
   }
 
   @override
   List<Object?> get props =>
-      <Object?>[snapshot, isLoaded, statusMessage, logPath, exportedDocument];
+      <Object?>[
+        snapshot,
+        isLoaded,
+        statusMessage,
+        logPath,
+        exportedDocument,
+        exportedLogPath,
+      ];
 }

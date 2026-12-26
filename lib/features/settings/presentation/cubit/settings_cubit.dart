@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_language.dart';
@@ -154,6 +157,11 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   /// Says something without changing a setting.
   void _say(String message) => emit(state.copyWith(statusMessage: message));
+
+  /// The same line, and the path the screen offers to copy or reveal.
+  void _sayWithPath(String message, String path) => emit(
+        state.copyWith(statusMessage: message, exportedLogPath: path),
+      );
 
   /// Shows an exported document on the screen, with the line that explains it.
   void _showDocument(String document, String message) => emit(

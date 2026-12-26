@@ -64,6 +64,36 @@ extension SettingsCubitTransfer on SettingsCubit {
       return;
     }
     if (isClosed) return;
-    _say(fillTemplate(strings.logExported, <String, String>{'path': path}));
+    _sayWithPath(
+      fillTemplate(strings.logExported, <String, String>{'path': path}),
+      path,
+    );
   }
+
+  /// Puts the exported file's full path on the clipboard, so it can be pasted
+  /// into Explorer or anywhere else.
+  Future<void> copyExportedLogPath() async {
+    final String? path = state.exportedLogPath;
+    if (path == null || path.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: path));
+    if (isClosed) return;
+    _say(strings.pathCopied);
+  }
+
+  /// Opens Explorer with the exported file already selected.
+  Future<void> revealExportedLog() async {
+    final String? path = state.exportedLogPath;
+    if (path == null || path.isEmpty) return;
+    if (!Platform.isWindows) return;
+    try {
+      await Process.run('explorer.exe', explorerSelectArgs(path));
+    } catch (_) {
+      // Explorer refusing is not worth an error the user has to dismiss.
+    }
+  }
+
+  /// The arguments that open a folder with one file selected. Kept pure so the
+  /// shape is testable without a desktop.
+  static List<String> explorerSelectArgs(String path) =>
+      <String>['/select,', path];
 }

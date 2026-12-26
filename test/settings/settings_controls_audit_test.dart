@@ -207,7 +207,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(logs.exported, 1);
-    expect(find.textContaining(logs.exportPath), findsOneWidget);
+    // Twice: the line that says it exported, and the path row that offers to
+    // copy it or open its folder.
+    expect(find.textContaining(logs.exportPath), findsWidgets);
+    expect(find.byTooltip('Copy path'), findsOneWidget);
+    expect(find.byTooltip('Show in folder'), findsOneWidget);
   });
 
   testWidgets('Export settings shows a document that Import can apply',

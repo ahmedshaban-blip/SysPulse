@@ -119,4 +119,8 @@ const SettingsStrings englishStrings = SettingsStrings(
       "SysPulse is running as Administrator, so process control and cleaning are fully available.",
   standardNote:
       'SysPulse is running as a standard user. Windows will ask before anything that needs Administrator.',
+
+  copyPath: 'Copy path',
+  showInFolder: 'Show in folder',
+  pathCopied: 'Path copied.',
 );

@@ -117,6 +117,9 @@ class SettingsStrings {
     required this.logsCleared,
     required this.exportLogFailed,
     required this.logExported,
+    required this.copyPath,
+    required this.showInFolder,
+    required this.pathCopied,
     required this.elevatedNote,
     required this.standardNote,
   });
@@ -236,6 +239,13 @@ class SettingsStrings {
   final String logsCleared;
   final String exportLogFailed;
   final String logExported;
+
+  /// Next to the exported log's path: copy it, or open its folder with the
+  /// file selected.
+  final String copyPath;
+  final String showInFolder;
+  final String pathCopied;
+
   final String elevatedNote;
   final String standardNote;
 

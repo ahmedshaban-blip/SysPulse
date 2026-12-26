@@ -118,4 +118,8 @@ const SettingsStrings arabicStrings = SettingsStrings(
       "يعمل SysPulse كمدير نظام، فالتحكم في العمليات والتنظيف متاحان بالكامل.",
   standardNote:
       'يعمل SysPulse كمستخدم عادي. سيسأل ويندوز قبل أي شيء يحتاج صلاحية مدير النظام.',
+
+  copyPath: 'انسخ المسار',
+  showInFolder: 'افتح المجلد',
+  pathCopied: 'تم نسخ المسار.',
 );
