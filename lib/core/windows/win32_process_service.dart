@@ -221,17 +221,6 @@ class Win32ProcessService {
     return TRUE;
   }
 
-  Set<int> _collectVisibleWindowPids() {
-    if (!Platform.isWindows) return <int>{};
-    _visibleWindowPids.clear();
-    final callback = Pointer.fromFunction<WNDENUMPROC>(
-      _enumWindowsCallback,
-      0,
-    );
-    EnumWindows(callback, 0);
-    return Set<int>.of(_visibleWindowPids);
-  }
-
   Future<ProcessSnapshotResult> captureGroupedSnapshot() async {
     if (!Platform.isWindows) {
       return const ProcessSnapshotResult(
