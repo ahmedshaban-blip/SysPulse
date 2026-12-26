@@ -4,7 +4,7 @@ description: >
   IFEO app blocker, memory optimizer, CPU EcoQoS/Suspend controller, Focus Mode,
   Port Monitor, Large File Hunter, and Safe Services Guard.
 publish_to: "none"
-version: 1.5.9+18
+version: 1.5.10+19
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
