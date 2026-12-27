@@ -36,6 +36,12 @@ ChangesAssociations=yes
 ; Allow standard user per-user install by default, or UAC elevation prompt if chosen
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+; Both tasks below must arrive ticked, on a first install and on an update
+; alike. Setup's default is to reuse the task selection of the previous
+; installation, which means a user who ever left a box clear keeps seeing it
+; clear forever; this asks the wizard to start from the script's defaults every
+; time. A user who does not want an item still clears it on that page.
+UsePreviousTasks=no
 OutputDir={#OutputDir}
 OutputBaseFilename=SysPulse-Setup-v{#MyAppVersion}-win64
 SetupIconFile=..\assets\icons\app_icon.ico
@@ -58,8 +64,11 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
-Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"; Flags: checkedonce
+; No "unchecked" and no "checkedonce": both boxes are ticked whenever the wizard
+; opens, including over an existing installation. checkedonce would untick them
+; exactly there, which is the case this is meant to fix.
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "autostart"; Description: "Start SysPulse with Windows (opens the way Settings says)"; GroupDescription: "System Integration:"
 
 [Files]
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
