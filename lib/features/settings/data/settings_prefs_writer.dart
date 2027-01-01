@@ -39,6 +39,10 @@ Future<void> writeSettings(
     SettingsPrefsKeys.widgetMetric,
     snapshot.monitoring.widgetMetric.name,
   );
+  await prefs.setString(
+    SettingsPrefsKeys.widgetLayerMode,
+    snapshot.monitoring.widgetLayerMode.name,
+  );
   await prefs.setInt(
     SettingsPrefsKeys.heavyCpu,
     snapshot.monitoring.heavyCpuPercent,

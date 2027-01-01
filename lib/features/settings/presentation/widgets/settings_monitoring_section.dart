@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/widget_layer_mode.dart';
 import '../../domain/entities/widget_metric.dart';
 import '../cubit/settings_cubit.dart';
 import '../cubit/settings_state.dart';
@@ -63,6 +64,21 @@ class SettingsMonitoringSection extends StatelessWidget {
             ),
           ],
           onSelected: cubit.setWidgetMetric,
+        ),
+        SettingsChoiceTile<WidgetLayerMode>(
+          label: strings.widgetLayer,
+          value: state.monitoring.widgetLayerMode,
+          choices: <SettingsChoice<WidgetLayerMode>>[
+            SettingsChoice<WidgetLayerMode>(
+              value: WidgetLayerMode.alwaysOnTop,
+              label: strings.layerAlwaysOnTop,
+            ),
+            SettingsChoice<WidgetLayerMode>(
+              value: WidgetLayerMode.desktopOnly,
+              label: strings.layerDesktopOnly,
+            ),
+          ],
+          onSelected: cubit.setWidgetLayerMode,
         ),
       ],
     );

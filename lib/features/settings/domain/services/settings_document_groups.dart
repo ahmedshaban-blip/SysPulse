@@ -32,6 +32,8 @@ MonitoringSettings monitoringFromDocument(
       documentInt(group, 'refreshSeconds', base.refreshSeconds),
     ),
     widgetMetric: documentMetric(group['widgetMetric'], base.widgetMetric),
+    widgetLayerMode:
+        documentLayerMode(group['widgetLayerMode'], base.widgetLayerMode),
     heavyCpuPercent: SettingsLimits.cpu(
       documentInt(group, 'heavyCpuPercent', base.heavyCpuPercent),
     ),

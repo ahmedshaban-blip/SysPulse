@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../entities/app_language.dart';
+import '../entities/widget_layer_mode.dart';
 import '../entities/widget_metric.dart';
 import 'settings_limits.dart';
 
@@ -32,6 +33,14 @@ WidgetMetric documentMetric(Object? value, WidgetMetric fallback) {
   if (value is! String) return fallback;
   for (final WidgetMetric metric in WidgetMetric.values) {
     if (metric.name == value) return metric;
+  }
+  return fallback;
+}
+
+WidgetLayerMode documentLayerMode(Object? value, WidgetLayerMode fallback) {
+  if (value is! String) return fallback;
+  for (final WidgetLayerMode mode in WidgetLayerMode.values) {
+    if (mode.name == value) return mode;
   }
   return fallback;
 }

@@ -312,6 +312,121 @@ void TestWholeFrame() {
   }
 }
 
+
+// The widget's Z-order mode. The mailbox carries an int, and a value the app
+// does not know must never leave the widget in a band the code has no case
+// for: it stays where it has always been, above the others.
+void TestLayerModes() {
+  Check(overlay::LayerModeFromMessage(0) ==
+            overlay::WidgetLayerMode::kAlwaysOnTop,
+        "0 is always on top");
+  Check(overlay::LayerModeFromMessage(1) ==
+            overlay::WidgetLayerMode::kDesktopOnly,
+        "1 is desktop only");
+  Check(overlay::LayerModeFromMessage(7) ==
+            overlay::WidgetLayerMode::kAlwaysOnTop,
+        "an unknown value falls back to always on top");
+  Check(overlay::LayerModeFromMessage(-1) ==
+            overlay::WidgetLayerMode::kAlwaysOnTop,
+        "a negative value falls back to always on top");
+
+  Check(overlay::WantsTopmostStyle(overlay::WidgetLayerMode::kAlwaysOnTop),
+        "always on top keeps the topmost style bit");
+  Check(!overlay::WantsTopmostStyle(overlay::WidgetLayerMode::kDesktopOnly),
+        "desktop only drops the topmost style bit");
+  Check(overlay::ShouldRunTopmostTimer(overlay::WidgetLayerMode::kAlwaysOnTop),
+        "always on top keeps re-raising itself");
+  Check(!overlay::ShouldRunTopmostTimer(overlay::WidgetLayerMode::kDesktopOnly),
+        "desktop only never re-raises itself");
+  Check(overlay::ZOrderFor(overlay::WidgetLayerMode::kAlwaysOnTop) ==
+            overlay::ZOrder::kTopmost,
+        "always on top is placed in the topmost band");
+  Check(overlay::ZOrderFor(overlay::WidgetLayerMode::kDesktopOnly) ==
+            overlay::ZOrder::kBottom,
+        "desktop only is placed at the bottom");
+}
+
+// The hover animation asks for a width every 16ms. Whatever the progress is,
+// the answer has to sit between the resting square and the wide bar, or the
+// window is resized to a size no layout was drawn for.
+void TestAnimatedSizeStaysInsideItsEnds() {
+  const int square = 96;
+  const int wide = 252;
+  Check(overlay::AnimatedSize(square, wide, 0.0) == square,
+        "progress 0 is the resting square");
+  Check(overlay::AnimatedSize(square, wide, 1.0) == wide,
+        "progress 1 is the wide bar");
+  Check(overlay::AnimatedSize(square, wide, -0.4) == square,
+        "progress below 0 cannot shrink past the square");
+  Check(overlay::AnimatedSize(square, wide, 1.7) == wide,
+        "progress above 1 cannot grow past the bar");
+
+  int previous = square - 1;
+  bool monotonic = true;
+  bool inside = true;
+  for (int step = 0; step <= 40; ++step) {
+    const int width = overlay::AnimatedSize(square, wide, step / 40.0);
+    if (width < previous) monotonic = false;
+    if (width < square || width > wide) inside = false;
+    previous = width;
+  }
+  Check(monotonic, "the width never goes backwards while growing");
+  Check(inside, "every frame's width is inside the two ends");
+
+  // The same in reverse, which is what the pointer leaving asks for.
+  Check(overlay::AnimatedSize(wide, square, 0.0) == wide,
+        "a shrink starts at the wide bar");
+  Check(overlay::AnimatedSize(wide, square, 1.0) == square,
+        "a shrink ends at the resting square");
+  Check(overlay::AnimatedSize(wide, square, 0.5) >= square &&
+            overlay::AnimatedSize(wide, square, 0.5) <= wide,
+        "a half-done shrink is between the two ends");
+}
+
+// Same curve both ways, so opening and closing read as one motion, and the
+// endpoints are exact: a frame that lands on the end must not leave the widget
+// a fraction of a pixel short of its resting size.
+void TestAnimatedGrowEndpoints() {
+  const double duration = 220.0;
+  CheckNear(static_cast<int>(overlay::AnimatedGrow(0.0, 1.0, 0.0, duration) *
+                             1000),
+            0, 0, "no time in means no growth");
+  CheckNear(static_cast<int>(overlay::AnimatedGrow(0.0, 1.0, duration, duration) *
+                             1000),
+            1000, 0, "the full duration is fully grown");
+  CheckNear(static_cast<int>(
+                overlay::AnimatedGrow(0.0, 1.0, duration * 2, duration) * 1000),
+            1000, 0, "past the end stays fully grown");
+  CheckNear(static_cast<int>(overlay::AnimatedGrow(1.0, 0.0, 0.0, duration) *
+                             1000),
+            1000, 0, "a shrink starts fully grown");
+  CheckNear(static_cast<int>(
+                overlay::AnimatedGrow(1.0, 0.0, duration, duration) * 1000),
+            0, 0, "a shrink ends at rest");
+
+  const double half = overlay::AnimatedGrow(0.0, 1.0, duration / 2, duration);
+  Check(half > 0.45 && half < 0.55, "the midpoint of the ease is halfway");
+  Check(overlay::AnimatedGrow(0.3, 0.7, 0.0, 0.0) == 0.7,
+        "a zero-length animation lands on its end");
+}
+
+// The two frame-by-frame questions the stutter fix turns on.
+void TestFrameQuestions() {
+  Check(!overlay::NeedsRegionUpdate(252, 72, 252, 72),
+        "an unchanged size needs no new region");
+  Check(overlay::NeedsRegionUpdate(252, 72, 253, 72),
+        "one pixel wider needs a new region");
+  Check(overlay::NeedsRegionUpdate(252, 72, 252, 73),
+        "one pixel taller needs a new region");
+
+  Check(overlay::HitTestWidth(250, 252) == 250,
+        "hit testing uses the width the widget was painted at");
+  Check(overlay::HitTestWidth(0, 252) == 252,
+        "a client rect that is not there yet falls back to the layout width");
+  Check(overlay::HitTestWidth(-3, 252) == 252,
+        "a negative client width falls back to the layout width");
+}
+
 }  // namespace
 
 int main() {
@@ -325,6 +440,10 @@ int main() {
   TestLayoutsAreClean();
   TestGlassFillsTheWindowAtAnyScale();
   TestWholeFrame();
+  TestLayerModes();
+  TestAnimatedSizeStaysInsideItsEnds();
+  TestAnimatedGrowEndpoints();
+  TestFrameQuestions();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);

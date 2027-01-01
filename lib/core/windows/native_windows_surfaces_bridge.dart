@@ -31,6 +31,7 @@ class NativeWindowsSurfacesBridge {
   static const int _msgClearMailbox = _wmApp + 9;
   static const int _msgSetWidgetMetric = _wmApp + 10;
   static const int _msgSetStrings = _wmApp + 11;
+  static const int _msgSetWidgetLayerMode = _wmApp + 12;
 
   Timer? _actionPollTimer;
   int _cachedMailboxHwnd = 0;
@@ -103,6 +104,14 @@ class NativeWindowsSurfacesBridge {
     if (hwnd == 0) return;
     _writeBufferText(hwnd, values.join('\n'));
     _post(_msgSetStrings);
+  }
+
+  /// 0 above every window, 1 on the desktop only. Takes effect immediately.
+  void setWidgetLayerMode(int mode) {
+    if (!Platform.isWindows) return;
+    final hwnd = _mailboxHwnd();
+    if (hwnd == 0) return;
+    PostMessage(hwnd, _msgSetWidgetLayerMode, mode, 0);
   }
 
   /// 0 CPU, 1 memory, 2 both. The overlay redraws on the next paint.

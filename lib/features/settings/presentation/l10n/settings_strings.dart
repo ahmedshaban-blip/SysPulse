@@ -50,6 +50,9 @@ class SettingsStrings {
     required this.metricCpu,
     required this.metricMemory,
     required this.metricBoth,
+    required this.widgetLayer,
+    required this.layerAlwaysOnTop,
+    required this.layerDesktopOnly,
     required this.heavyCpu,
     required this.heavyMemory,
     required this.seconds,
@@ -171,6 +174,11 @@ class SettingsStrings {
   final String metricCpu;
   final String metricMemory;
   final String metricBoth;
+
+  /// Where the floating widget sits: above everything, or on the desktop only.
+  final String widgetLayer;
+  final String layerAlwaysOnTop;
+  final String layerDesktopOnly;
   final String heavyCpu;
   final String heavyMemory;
   final String seconds;

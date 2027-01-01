@@ -19,6 +19,7 @@ String encodeSettings(SettingsSnapshot snapshot) {
     'monitoring': <String, Object?>{
       'refreshSeconds': snapshot.monitoring.refreshSeconds,
       'widgetMetric': snapshot.monitoring.widgetMetric.name,
+      'widgetLayerMode': snapshot.monitoring.widgetLayerMode.name,
       'heavyCpuPercent': snapshot.monitoring.heavyCpuPercent,
       'heavyMemoryMb': snapshot.monitoring.heavyMemoryMb,
     },

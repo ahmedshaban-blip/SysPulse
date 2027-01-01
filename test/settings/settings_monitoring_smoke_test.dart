@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:syspulse/features/settings/domain/entities/widget_layer_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 
@@ -81,5 +82,21 @@ void main() {
 
     expect(cubit.state.monitoring.refreshSeconds, lessThanOrEqualTo(60));
     expect(cubit.state.monitoring.refreshSeconds, greaterThanOrEqualTo(1));
+  });
+
+  testWidgets('the widget layer choice is on the section and follows the cubit',
+      (WidgetTester tester) async {
+    final SettingsCubit cubit = await openSettings();
+    await pumpSettings(tester, cubit: cubit);
+    await openSection(tester, 'Monitoring');
+
+    expect(find.text('Widget stays'), findsOneWidget);
+    expect(find.text('Above all windows'), findsOneWidget);
+
+    await cubit.setWidgetLayerMode(WidgetLayerMode.desktopOnly);
+    await tester.pumpAndSettle();
+
+    expect(find.text('On the desktop only'), findsOneWidget);
+    expect(cubit.state.monitoring.widgetLayerMode, WidgetLayerMode.desktopOnly);
   });
 }

@@ -530,6 +530,92 @@ inline void PaintBar(Frame& frame, float l, float t, float r, float b,
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// Widget window behaviour: where it sits in the Z-order, how it resizes while
+// the pointer is on it, and when the window region has to be cut again.
+//
+// These were decisions buried in main.cpp's window procedure, which no test
+// could reach. They are pure here, so the C++ test holds them: both layer
+// modes, the animated width and height staying inside their two ends, and the
+// frame-by-frame questions the hover animation asks.
+// ---------------------------------------------------------------------------
+
+/// How the floating widget behaves in the Windows Z-order.
+enum class WidgetLayerMode {
+  /// Above every normal window, kept there by a timer. The original behaviour.
+  kAlwaysOnTop,
+  /// On the desktop only: any normal window covers it.
+  kDesktopOnly,
+};
+
+/// The band a window is placed in.
+enum class ZOrder {
+  kTopmost,
+  kBottom,
+};
+
+/// The value the mailbox message carries: 0 always on top, 1 desktop only.
+/// Anything else keeps the widget where it has always been, above the others.
+inline WidgetLayerMode LayerModeFromMessage(int value) {
+  return value == 1 ? WidgetLayerMode::kDesktopOnly
+                    : WidgetLayerMode::kAlwaysOnTop;
+}
+
+/// A window that still carries WS_EX_TOPMOST stays above normal windows
+/// whatever SetWindowPos is asked for, so the style bit and the placement have
+/// to be changed together or the desktop mode silently does nothing.
+inline bool WantsTopmostStyle(WidgetLayerMode mode) {
+  return mode == WidgetLayerMode::kAlwaysOnTop;
+}
+
+/// Whether the widget keeps re-raising itself. Only meaningful above other
+/// windows; on the desktop it would fight the user's own windows.
+inline bool ShouldRunTopmostTimer(WidgetLayerMode mode) {
+  return mode == WidgetLayerMode::kAlwaysOnTop;
+}
+
+inline ZOrder ZOrderFor(WidgetLayerMode mode) {
+  return mode == WidgetLayerMode::kAlwaysOnTop ? ZOrder::kTopmost
+                                               : ZOrder::kBottom;
+}
+
+/// Grow/shrink progress for one frame, eased. Deterministic: the same inputs
+/// give the same width, so a dropped frame cannot make the widget jump.
+inline double AnimatedGrow(double from, double to, double elapsed_ms,
+                           double duration_ms) {
+  if (duration_ms <= 0.0) return to;
+  double t = elapsed_ms <= 0.0 ? 0.0 : elapsed_ms / duration_ms;
+  t = t > 1.0 ? 1.0 : t;
+  const double eased =
+      t < 0.5 ? 4.0 * t * t * t : 1.0 - std::pow(-2.0 * t + 2.0, 3.0) / 2.0;
+  return from + (to - from) * eased;
+}
+
+/// One animated dimension in pixels, never outside the two ends whatever the
+/// progress value is.
+inline int AnimatedSize(int small, int large, double grow) {
+  const double clamped = grow < 0.0 ? 0.0 : (grow > 1.0 ? 1.0 : grow);
+  const int size =
+      small + static_cast<int>(std::lround((large - small) * clamped));
+  const int low = small < large ? small : large;
+  const int high = small < large ? large : small;
+  return size < low ? low : (size > high ? high : size);
+}
+
+/// Re-cutting the window region every 16ms frame is what made the hover
+/// stutter. It only has to happen when a pixel actually changed.
+inline bool NeedsRegionUpdate(int old_w, int old_h, int new_w, int new_h) {
+  return old_w != new_w || old_h != new_h;
+}
+
+/// Hit-testing has to use the width the widget was painted at: the client
+/// rectangle. During a resize frame the requested width can be one frame ahead
+/// of it, and a hit test against the wrong width lands on the wrong control.
+inline int HitTestWidth(int client_width, int layout_width) {
+  return client_width > 0 ? client_width : layout_width;
+}
+
 }  // namespace overlay
 
 #endif  // RUNNER_OVERLAY_COMPOSITOR_H_

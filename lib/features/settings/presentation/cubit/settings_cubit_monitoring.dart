@@ -17,6 +17,12 @@ extension SettingsCubitMonitoring on SettingsCubit {
         ),
       );
 
+  Future<void> setWidgetLayerMode(WidgetLayerMode mode) => _apply(
+        state.snapshot.copyWith(
+          monitoring: state.monitoring.copyWith(widgetLayerMode: mode),
+        ),
+      );
+
   Future<void> setHeavyCpuPercent(int percent) => _apply(
         state.snapshot.copyWith(
           monitoring: state.monitoring.copyWith(

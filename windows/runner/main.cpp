@@ -42,6 +42,7 @@ constexpr UINT kMsgHideMain = WM_APP + 8;
 constexpr UINT kMsgClearMailbox = WM_APP + 9;
 constexpr UINT kMsgSetWidgetMetric = WM_APP + 10;
 constexpr UINT kMsgSetStrings = WM_APP + 11;
+constexpr UINT kMsgSetWidgetLayerMode = WM_APP + 12;
 
 constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
@@ -149,6 +150,9 @@ struct TelemetryState {
   bool is_purging = false;
   // 0 CPU, 1 memory, 2 both; set from the settings screen, live.
   overlay::WidgetMetric widget_metric = overlay::WidgetMetric::kBoth;
+  // Above every window, or on the desktop only; set from the settings screen.
+  overlay::WidgetLayerMode widget_layer_mode =
+      overlay::WidgetLayerMode::kAlwaysOnTop;
   std::wstring toast_text;
   ULONGLONG popup_shown_tick = 0;
 };
@@ -493,6 +497,31 @@ class TextMaskCanvas {
   std::uint8_t* bits_ = nullptr;
 };
 
+// One mask bitmap, kept between frames and only rebuilt when the widget's size
+// changes. Allocating a DIB section and a memory DC per frame was the other
+// half of the stutter.
+TextMaskCanvas* g_overlay_mask = nullptr;
+int g_overlay_mask_w = 0;
+int g_overlay_mask_h = 0;
+
+TextMaskCanvas& OverlayMaskCanvas(int w, int h) {
+  if (g_overlay_mask == nullptr || g_overlay_mask_w != w ||
+      g_overlay_mask_h != h) {
+    delete g_overlay_mask;
+    g_overlay_mask = new TextMaskCanvas(w, h);
+    g_overlay_mask_w = w;
+    g_overlay_mask_h = h;
+  }
+  return *g_overlay_mask;
+}
+
+void ReleaseOverlayMaskCanvas() {
+  delete g_overlay_mask;
+  g_overlay_mask = nullptr;
+  g_overlay_mask_w = 0;
+  g_overlay_mask_h = 0;
+}
+
 struct OverlayTextRun {
   std::wstring text;
   RECT box;    // left/right are the alignment edges, top is the text's top edge
@@ -557,16 +586,12 @@ double OverlayGrow() {
 
 int OverlayWidth() {
   if (g_state.overlay_expanded) return kOverlayExpandedW;
-  const double grow = OverlayGrow();
-  return kOverlaySquareW + static_cast<int>(std::lround(
-                              (kOverlayCompactW - kOverlaySquareW) * grow));
+  return overlay::AnimatedSize(kOverlaySquareW, kOverlayCompactW, OverlayGrow());
 }
 
 int OverlayHeight() {
   if (g_state.overlay_expanded) return kOverlayExpandedH;
-  const double grow = OverlayGrow();
-  return kOverlaySquareH + static_cast<int>(std::lround(
-                              (kOverlayCompactH - kOverlaySquareH) * grow));
+  return overlay::AnimatedSize(kOverlaySquareH, kOverlayCompactH, OverlayGrow());
 }
 
 // Grows and shrinks around the widget's right edge so it never runs off the
@@ -584,9 +609,17 @@ void ResizeOverlayAnchored(HWND hwnd) {
       top == rc.top) {
     return;
   }
+  const int old_w = rc.right - rc.left;
+  const int old_h = rc.bottom - rc.top;
+  // SWP_NOCOPYBITS: Windows would otherwise copy the old pixels into the new
+  // frame, which is a stale, clipped picture of the widget until something
+  // else repaints it.
   ::SetWindowPos(hwnd, nullptr, right - nw, top, nw, nh,
-                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-  ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
+                     SWP_NOCOPYBITS);
+  if (overlay::NeedsRegionUpdate(old_w, old_h, nw, nh)) {
+    ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+  }
   ::InvalidateRect(hwnd, nullptr, FALSE);
 }
 
@@ -602,12 +635,40 @@ const wchar_t* FaceName(overlay::Face face) {
   }
 }
 
+// The widget's fonts are made once and kept for the life of the process.
+// CreateFontW + DeleteObject on every 16ms frame was a large part of what made
+// the hover animation stutter: a font is built from a face name every time,
+// which is far more work than the frame it is used for.
+struct OverlayFontEntry {
+  overlay::Face face;
+  int px;
+  HFONT font;
+};
+
+std::vector<OverlayFontEntry> g_overlay_fonts;
+
+HFONT OverlayFont(overlay::Face face, int px) {
+  for (const auto& entry : g_overlay_fonts) {
+    if (entry.face == face && entry.px == px) return entry.font;
+  }
+  HFONT font = CreateUiFont(FaceName(face), px, FW_BOLD, ANTIALIASED_QUALITY);
+  g_overlay_fonts.push_back(OverlayFontEntry{face, px, font});
+  return font;
+}
+
+void ReleaseOverlayFonts() {
+  for (const auto& entry : g_overlay_fonts) {
+    if (entry.font != nullptr) ::DeleteObject(entry.font);
+  }
+  g_overlay_fonts.clear();
+}
+
 // Lays out the widget from overlay::Layout, so the geometry the test checks is
 // the geometry that ships: glass, chrome, chips, bars, then one run per text.
 void BuildOverlayFrame(overlay::Frame& frame,
                        const overlay::HudPalette& palette,
-                       std::vector<OverlayTextRun>* runs,
-                       std::vector<HFONT>* fonts, bool square, int w, int h) {
+                       std::vector<OverlayTextRun>* runs, bool square, int w,
+                       int h) {
   (void)h;
   const float radius = static_cast<float>(kOverlayRadius);
   overlay::PaintGlass(frame, radius, palette);
@@ -659,9 +720,7 @@ void BuildOverlayFrame(overlay::Frame& frame,
   }
 
   for (const auto& run : layout.runs) {
-    HFONT font = CreateUiFont(FaceName(run.face), run.px, FW_BOLD,
-                              ANTIALIASED_QUALITY);
-    fonts->push_back(font);
+    HFONT font = OverlayFont(run.face, run.px);
     OverlayTextRun out;
     out.text = run.text;
     out.box = RECT{run.left, run.top, run.right, run.top};
@@ -708,8 +767,7 @@ void PaintOverlayHud(HWND hwnd) {
 
   overlay::Frame frame(w, h);
   std::vector<OverlayTextRun> runs;
-  std::vector<HFONT> fonts;
-  BuildOverlayFrame(frame, palette, &runs, &fonts, square, w, h);
+  BuildOverlayFrame(frame, palette, &runs, square, w, h);
 
   // Text is drawn once, in its own colour, at full coverage: no shadow, no
   // glow, nothing behind the glyphs. The glass is only the panel behind them.
@@ -725,7 +783,8 @@ void PaintOverlayHud(HWND hwnd) {
     if (seen) continue;
     drawn.push_back(run.colour);
 
-    TextMaskCanvas glyph_mask(w, h);
+    TextMaskCanvas& glyph_mask = OverlayMaskCanvas(w, h);
+    glyph_mask.Clear();
     for (const auto& other : runs) {
       if (!SameColour(other.colour, run.colour)) continue;
       DrawRunToMask(glyph_mask.dc(), other);
@@ -756,10 +815,33 @@ void PaintOverlayHud(HWND hwnd) {
   }
   if (mem_bmp != nullptr) ::DeleteObject(mem_bmp);
   ::DeleteDC(mem_dc);
-  for (HFONT font : fonts) {
-    ::DeleteObject(font);
-  }
   ::EndPaint(hwnd, &ps);
+}
+
+// Puts the widget in the band its layer mode asks for, and starts or stops the
+// timer that keeps it there. The style bit and the placement go together: a
+// window that still carries WS_EX_TOPMOST stays above normal windows even when
+// it is sent to the bottom.
+void ApplyOverlayZOrder(HWND hwnd) {
+  if (hwnd == nullptr) return;
+  const bool topmost = overlay::WantsTopmostStyle(g_state.widget_layer_mode);
+  LONG_PTR style = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+  style = topmost ? (style | WS_EX_TOPMOST) : (style & ~WS_EX_TOPMOST);
+  ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+
+  const HWND band = overlay::ZOrderFor(g_state.widget_layer_mode) ==
+                            overlay::ZOrder::kTopmost
+                        ? HWND_TOPMOST
+                        : HWND_BOTTOM;
+  ::SetWindowPos(hwnd, band, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                     SWP_NOOWNERZORDER);
+
+  if (overlay::ShouldRunTopmostTimer(g_state.widget_layer_mode)) {
+    ::SetTimer(hwnd, kTimerOverlayTopmost, 1500, nullptr);
+  } else {
+    ::KillTimer(hwnd, kTimerOverlayTopmost);
+  }
 }
 
 LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
@@ -772,7 +854,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       POINT pt = {static_cast<short>(LOWORD(lparam)),
                   static_cast<short>(HIWORD(lparam))};
       ::ScreenToClient(hwnd, &pt);
-      const int w = OverlayWidth();
+      RECT client;
+      ::GetClientRect(hwnd, &client);
+      const int w =
+          overlay::HitTestWidth(client.right - client.left, OverlayWidth());
       if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {
         return HTCLIENT;
       }
@@ -791,18 +876,32 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       return 0;
 
     case WM_EXITSIZEMOVE: {
-      RECT moved;
+      RECT moved = {};
       if (::GetWindowRect(hwnd, &moved) != 0) {
         g_state.overlay_anchor_right = moved.right;
         g_state.overlay_anchor_top = moved.top;
       }
+      // A drag ends with the window at a size the region was not cut for, and
+      // Windows leaves the old pixels in place: that is the clipped widget he
+      // saw until the pointer went over it again. Cut the region for the size
+      // the window actually has now, then repaint it in this message.
+      const int final_w = moved.right - moved.left;
+      const int final_h = moved.bottom - moved.top;
+      if (final_w > 0 && final_h > 0) {
+        ApplyRoundedRegion(hwnd, final_w, final_h, kOverlayRadius);
+      }
+      ::RedrawWindow(hwnd, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_UPDATENOW | RDW_FRAME);
       return 0;
     }
 
     case WM_LBUTTONUP: {
       const int cx = static_cast<short>(LOWORD(lparam));
       const int cy = static_cast<short>(HIWORD(lparam));
-      const int w = OverlayWidth();
+      RECT client;
+      ::GetClientRect(hwnd, &client);
+      const int w =
+          overlay::HitTestWidth(client.right - client.left, OverlayWidth());
       if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {
         RestoreMainWindowNative();
         PushActionToDart(L"OPEN_DASHBOARD");
@@ -821,9 +920,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         g_state.overlay_expanded = !g_state.overlay_expanded;
         const int nw = OverlayWidth();
         const int nh = OverlayHeight();
-        ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, nw, nh,
-                       SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        ::SetWindowPos(hwnd, nullptr, 0, 0, nw, nh,
+                       SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
+                           SWP_SHOWWINDOW);
         ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+        // The resize must not lift the widget out of the band its layer mode
+        // put it in, or one click would put a desktop-only widget on top.
+        ApplyOverlayZOrder(hwnd);
         ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
         return 0;
       }
@@ -845,6 +948,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
 
     case WM_TIMER:
       if (wparam == kTimerOverlayTopmost) {
+        if (!overlay::ShouldRunTopmostTimer(g_state.widget_layer_mode)) {
+          ::KillTimer(hwnd, kTimerOverlayTopmost);
+          return 0;
+        }
         if (::IsWindowVisible(hwnd)) {
           ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
@@ -1210,20 +1317,23 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           const RECT work = GetActiveMonitorWorkArea(false);
           const int x = std::max<int>(work.left + 16, work.right - ow - 24);
           const int y = work.top + 24;
-          ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, x, y, ow, oh,
-                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+          ::SetWindowPos(g_overlay_hwnd, nullptr, x, y, ow, oh,
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
           g_state.overlay_positioned = true;
           g_state.overlay_anchor_right = x + ow;
           g_state.overlay_anchor_top = y;
         } else {
-          ::SetWindowPos(g_overlay_hwnd, HWND_TOPMOST, 0, 0, ow, oh,
-                         SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+          ::SetWindowPos(g_overlay_hwnd, nullptr, 0, 0, ow, oh,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
+                             SWP_SHOWWINDOW);
         }
         ApplyRoundedRegion(g_overlay_hwnd, ow, oh, kOverlayRadius);
         ::ShowWindow(g_overlay_hwnd, SW_SHOWNOACTIVATE);
+        // Where it lands in the Z-order, and whether it keeps re-raising
+        // itself, is the layer setting's call.
+        ApplyOverlayZOrder(g_overlay_hwnd);
         ::RedrawWindow(g_overlay_hwnd, nullptr, nullptr,
                        RDW_INVALIDATE | RDW_UPDATENOW);
-        ::SetTimer(g_overlay_hwnd, kTimerOverlayTopmost, 1500, nullptr);
       }
       return 0;
 
@@ -1289,6 +1399,16 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       g_pending_actions.clear();
       ::SetWindowTextW(hwnd, L"");
       return 0;
+
+    case kMsgSetWidgetLayerMode: {
+      // 0 always on top, 1 desktop only. Takes effect now, not at relaunch.
+      g_state.widget_layer_mode =
+          overlay::LayerModeFromMessage(static_cast<int>(wparam));
+      if (g_overlay_hwnd != nullptr) {
+        ApplyOverlayZOrder(g_overlay_hwnd);
+      }
+      return 0;
+    }
 
     case kMsgSetWidgetMetric: {
       // The compact square redraws at once; nothing waits for a relaunch.
@@ -1427,6 +1547,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  ReleaseOverlayFonts();
+  ReleaseOverlayMaskCanvas();
   if (g_overlay_hwnd != nullptr) ::DestroyWindow(g_overlay_hwnd);
   if (g_popup_hwnd != nullptr) ::DestroyWindow(g_popup_hwnd);
   if (g_toast_hwnd != nullptr) ::DestroyWindow(g_toast_hwnd);

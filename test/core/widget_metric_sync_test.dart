@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/core/app/widget_metric_sync.dart';
 import 'package:syspulse/core/windows/overlay_surface_port.dart';
+import 'package:syspulse/features/settings/domain/entities/widget_layer_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 
@@ -11,9 +12,13 @@ import '../settings/fake_settings_dependencies.dart';
 /// overlay, live, for all three choices.
 class _FakeOverlay implements OverlaySurfacePort {
   final List<WidgetMetric> pushed = <WidgetMetric>[];
+  final List<WidgetLayerMode> layers = <WidgetLayerMode>[];
 
   @override
   void showWidgetMetric(WidgetMetric metric) => pushed.add(metric);
+
+  @override
+  void showWidgetLayerMode(WidgetLayerMode mode) => layers.add(mode);
 }
 
 void main() {

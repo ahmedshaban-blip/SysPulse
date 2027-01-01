@@ -9,6 +9,7 @@ import '../domain/entities/monitoring_settings.dart';
 import '../domain/entities/notification_settings.dart';
 import '../domain/entities/safety_settings.dart';
 import '../domain/entities/settings_snapshot.dart';
+import '../domain/entities/widget_layer_mode.dart';
 import '../domain/entities/widget_metric.dart';
 import '../domain/services/settings_limits.dart';
 import 'settings_prefs_keys.dart';
@@ -49,6 +50,9 @@ SettingsSnapshot readSettings(SharedPreferences prefs) {
       ),
       widgetMetric: WidgetMetric.fromName(
         r.textValue(SettingsPrefsKeys.widgetMetric),
+      ),
+      widgetLayerMode: WidgetLayerMode.fromName(
+        r.textValue(SettingsPrefsKeys.widgetLayerMode),
       ),
       heavyCpuPercent: SettingsLimits.cpu(
         r.intValue(

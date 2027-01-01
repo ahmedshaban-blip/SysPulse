@@ -14,6 +14,8 @@ class SettingsPrefsKeys {
   static const String checkForUpdates = 'syspulse_settings_check_updates_v1';
   static const String refreshSeconds = 'syspulse_settings_refresh_seconds_v1';
   static const String widgetMetric = 'syspulse_settings_widget_metric_v1';
+  static const String widgetLayerMode =
+      'syspulse_settings_widget_layer_mode_v1';
   static const String heavyCpu = 'syspulse_settings_heavy_cpu_v1';
   static const String heavyMemory = 'syspulse_settings_heavy_memory_v1';
   static const String confirmKill = 'syspulse_settings_confirm_kill_v1';

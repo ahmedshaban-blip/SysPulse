@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_language.dart';
 import '../../domain/entities/settings_snapshot.dart';
+import '../../domain/entities/widget_layer_mode.dart';
 import '../../domain/entities/widget_metric.dart';
 import '../../domain/repositories/log_archive.dart';
 import '../../domain/repositories/settings_store.dart';
