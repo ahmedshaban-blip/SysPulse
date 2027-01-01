@@ -593,13 +593,14 @@ inline double AnimatedGrow(double from, double to, double elapsed_ms,
 }
 
 /// One animated dimension in pixels, never outside the two ends whatever the
-/// progress value is.
-inline int AnimatedSize(int small, int large, double grow) {
+/// progress value is. The parameters are not called small and large: windows.h
+/// defines `small` as char, and `int small` then reads as `int char`.
+inline int AnimatedSize(int resting, int widest, double grow) {
   const double clamped = grow < 0.0 ? 0.0 : (grow > 1.0 ? 1.0 : grow);
   const int size =
-      small + static_cast<int>(std::lround((large - small) * clamped));
-  const int low = small < large ? small : large;
-  const int high = small < large ? large : small;
+      resting + static_cast<int>(std::lround((widest - resting) * clamped));
+  const int low = resting < widest ? resting : widest;
+  const int high = resting < widest ? widest : resting;
   return size < low ? low : (size > high ? high : size);
 }
 
