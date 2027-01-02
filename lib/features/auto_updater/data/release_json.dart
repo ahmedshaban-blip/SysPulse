@@ -36,6 +36,48 @@ ReleaseInfo? parseLatestRelease(String body) {
   );
 }
 
+/// Reads the static `latest.json` the release workflow publishes.
+///
+/// It is the same release in a smaller shape: no assets array, no page URL,
+/// and the installer's own size and digest written out. Returns null for
+/// anything that is not that shape, so a half-written file falls back to the
+/// API instead of being shown to the user.
+ReleaseInfo? parseStaticReleaseFeed(String body) {
+  final Object? payload;
+  try {
+    payload = jsonDecode(body);
+  } on FormatException {
+    return null;
+  }
+  if (payload is! Map<String, Object?>) return null;
+
+  final Object? tag = payload['tag_name'];
+  if (tag is! String || tag.trim().isEmpty) return null;
+
+  final Object? notes = payload['body'];
+  final Object? download = payload['download_url'];
+  if (download is! String || download.trim().isEmpty) return null;
+  final Object? size = payload['asset_size'];
+  final Object? digest = payload['asset_digest'];
+  final Object? version = payload['version'];
+
+  return ReleaseInfo(
+    tag: tag.trim(),
+    // The feed's own version field is the release's, but the tag is what this
+    // app compares, so the tag wins and the field is only a cross-check.
+    version: AppVersion.tryParse(
+      tag.trim().isEmpty && version is String ? version.trim() : tag.trim(),
+    ),
+    notes: notes is String ? notes.trim() : '',
+    downloadUrl: download.trim(),
+    assetSize: size is int && size > 0 ? size : null,
+    assetDigest: digest is String && digest.trim().isNotEmpty
+        ? digest.trim()
+        : null,
+    isPrerelease: payload['prerelease'] == true,
+  );
+}
+
 /// One asset, with the size and digest the release published for it.
 typedef _Asset = ({String url, int? size, String? digest});
 

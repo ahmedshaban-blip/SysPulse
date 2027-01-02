@@ -35,9 +35,9 @@ void main() {
     return cubit;
   }
 
-  testWidgets('the startup check waits three seconds before asking GitHub',
+  testWidgets('the launch check asks straight away, with no delay',
       (WidgetTester tester) async {
-    // No startupDelay is passed: this is the shipped default.
+    // No startupDelay is passed: this is the shipped default, and it is zero.
     final UpdateCubit cubit = UpdateCubit(
       releases: releases,
       preferences: preferences,
@@ -48,14 +48,10 @@ void main() {
     addTearDown(cubit.close);
 
     final Future<void> startup = cubit.checkOnStartup();
-    await tester.pump(const Duration(milliseconds: 2900));
-    expect(releases.calls, 0, reason: 'the app must be usable first');
-    expect(cubit.state.status, UpdateStatus.idle);
-
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
     await startup;
 
-    expect(releases.calls, 1);
+    expect(releases.calls, 1, reason: 'opening the app is the user asking');
     expect(cubit.state.status, UpdateStatus.updateAvailable);
   });
 
@@ -68,22 +64,27 @@ void main() {
     expect(preferences.lastCheck, clock.value);
   });
 
-  test('a relaunch inside the hour never asks GitHub again', () async {
-    await launch().checkOnStartup();
-
-    clock.advance(const Duration(minutes: 59));
-    final UpdateCubit relaunched = launch();
-    await relaunched.checkOnStartup();
-
-    expect(releases.calls, 1);
-    expect(relaunched.state.status, UpdateStatus.idle);
-  });
-
-  test('the gate opens again exactly one hour after the last check', () async {
-    preferences.lastCheck = clock.value.subtract(const Duration(hours: 1));
+  test('every launch asks, even minutes after the last check', () async {
+    preferences.lastCheck = clock.value.subtract(const Duration(minutes: 5));
 
     final UpdateCubit cubit = launch();
     await cubit.checkOnStartup();
+
+    expect(releases.calls, 1,
+        reason: 'the launch check no longer consults the last check');
+    expect(cubit.state.status, UpdateStatus.updateAvailable);
+  });
+
+  test('the periodic check still uses the one minute gate', () async {
+    preferences.lastCheck = clock.value.subtract(const Duration(seconds: 30));
+
+    final UpdateCubit cubit = launch();
+    await cubit.checkIfDue();
+
+    expect(releases.calls, 0, reason: 'inside the interval nothing is asked');
+
+    preferences.lastCheck = clock.value.subtract(const Duration(minutes: 2));
+    await cubit.checkIfDue();
 
     expect(releases.calls, 1);
   });

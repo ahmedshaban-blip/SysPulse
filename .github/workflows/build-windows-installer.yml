@@ -230,3 +230,55 @@ jobs:
           files: |
             dist/SysPulse-Setup-v*-win64.exe
             dist/SysPulse-Portable-v*-win64.zip
+
+      # The updater polls this file every minute. It lives on its own branch, so
+      # the poll never touches the API's rate limit and never rewrites main, and
+      # a prerelease tag never overwrites it.
+      - name: Publish latest.json to the updates branch (on a version tag)
+        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = "${{ steps.version.outputs.app_version }}"
+          $tag = "${{ github.ref_name }}"
+          $exe = "dist/SysPulse-Setup-v$ver-win64.exe"
+          if (-not (Test-Path $exe)) { throw "The installer is missing: $exe" }
+          $size = (Get-Item $exe).Length
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          $download = "https://github.com/ahmedshaban-blip/SysPulse/releases/download/$tag/SysPulse-Setup-v$ver-win64.exe"
+          $feed = [ordered]@{
+            tag_name     = $tag
+            version      = $ver
+            body         = ""
+            prerelease   = $false
+            download_url = $download
+            asset_size   = $size
+            asset_digest = "sha256:$hash"
+          }
+          $json = $feed | ConvertTo-Json -Depth 4
+          $repo = "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git"
+          $dir = Join-Path $env:RUNNER_TEMP "updates-branch"
+          git clone --quiet --depth 1 --branch updates $repo $dir 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            git clone --quiet --depth 1 $repo $dir
+            Push-Location $dir
+            git checkout --quiet --orphan updates
+            Get-ChildItem -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
+          } else {
+            Push-Location $dir
+          }
+          Set-Content -Path latest.json -Value $json -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "latest.json is already current"
+            Pop-Location
+            exit 0
+          }
+          git commit --quiet -m "updates: latest.json for $tag"
+          git push --quiet origin updates
+          Pop-Location
+          Write-Host "latest.json published for $tag ($size bytes)"

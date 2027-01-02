@@ -34,7 +34,60 @@ Map<String, Object?> _release({
 
 String _json(Map<String, Object?> body) => jsonEncode(body);
 
+const String _feed = '{"tag_name":"v1.5.21","version":"1.5.21","body":"",'
+    '"prerelease":false,'
+    '"download_url":"https://example.invalid/SysPulse-Setup-v1.5.21-win64.exe",'
+    '"asset_size":12156539,"asset_digest":"sha256:5e67cf"}';
+
 void main() {
+  group('the static latest.json feed', () {
+    test('carries the tag, the installer and its size and digest', () {
+      final ReleaseInfo? release = parseStaticReleaseFeed(_feed);
+
+      expect(release, isNotNull);
+      expect(release!.tag, 'v1.5.21');
+      expect(release.version.toString(), '1.5.21');
+      expect(release.downloadUrl,
+          'https://example.invalid/SysPulse-Setup-v1.5.21-win64.exe');
+      expect(release.assetSize, 12156539);
+      expect(release.assetDigest, 'sha256:5e67cf');
+      expect(release.isPrerelease, isFalse);
+    });
+
+    test('a feed with no installer is not a release to offer', () {
+      expect(
+        parseStaticReleaseFeed('{"tag_name":"v1.5.21","version":"1.5.21"}'),
+        isNull,
+      );
+    });
+
+    test('broken JSON is not a release', () {
+      expect(parseStaticReleaseFeed('{"tag_name": "v1.5'), isNull);
+      expect(parseStaticReleaseFeed('[]'), isNull);
+    });
+
+    test('a feed with no tag is not a release', () {
+      expect(parseStaticReleaseFeed('{"download_url":"https://x.invalid/a.exe"}'),
+          isNull);
+    });
+
+    test('a prerelease feed says so, so the caller can ignore it', () {
+      final ReleaseInfo? release = parseStaticReleaseFeed(
+        '{"tag_name":"v1.5.21-beta.1","prerelease":true,'
+        '"download_url":"https://x.invalid/a.exe"}',
+      );
+      expect(release?.isPrerelease, isTrue);
+    });
+
+    test('a missing size or digest is left null rather than invented', () {
+      final ReleaseInfo? release = parseStaticReleaseFeed(
+        '{"tag_name":"v1.5.21","download_url":"https://x.invalid/a.exe"}',
+      );
+      expect(release?.assetSize, isNull);
+      expect(release?.assetDigest, isNull);
+    });
+  });
+
   test('reads the tag, the notes and the installer URL', () {
     final ReleaseInfo? release = parseLatestRelease(_json(_release()));
 
