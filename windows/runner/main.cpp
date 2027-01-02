@@ -147,6 +147,11 @@ struct TelemetryState {
   bool overlay_acrylic = false;
   int overlay_anchor_right = 0;
   int overlay_anchor_top = 0;
+  // A press on the widget's body drags it: the widget moves itself rather than
+  // letting Windows draw a wireframe rectangle for the length of the drag.
+  bool overlay_dragging = false;
+  bool overlay_drag_moved = false;
+  overlay::DragOrigin overlay_drag_origin;
   bool is_purging = false;
   // 0 CPU, 1 memory, 2 both; set from the settings screen, live.
   overlay::WidgetMetric widget_metric = overlay::WidgetMetric::kBoth;
@@ -851,28 +856,82 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       return 1;
 
     case WM_NCHITTEST: {
-      POINT pt = {static_cast<short>(LOWORD(lparam)),
-                  static_cast<short>(HIWORD(lparam))};
-      ::ScreenToClient(hwnd, &pt);
+      // Every pixel of the widget is client area: it drags itself from the
+      // cursor instead of handing the drag to the window manager, which would
+      // show an empty rectangle when Windows is set not to draw window
+      // contents while dragging.
+      return HTCLIENT;
+    }
+
+    case WM_MOUSEMOVE:
+      if (g_state.overlay_dragging) {
+        POINT cursor;
+        if (::GetCursorPos(&cursor) != 0) {
+          if (overlay::IsDragMotion(g_state.overlay_drag_origin, cursor.x,
+                                    cursor.y)) {
+            g_state.overlay_drag_moved = true;
+          }
+          int left = 0;
+          int top = 0;
+          overlay::DraggedWindowCorner(g_state.overlay_drag_origin, cursor.x,
+                                       cursor.y, &left, &top);
+          // SWP_NOZORDER: dragging must not lift a desktop-only widget out of
+          // the band its layer mode put it in.
+          ::SetWindowPos(hwnd, nullptr, left, top, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                             SWP_NOOWNERZORDER);
+        }
+        return 0;
+      }
+      ::SetTimer(hwnd, kTimerOverlayHover, kOverlayFrameMs, nullptr);
+      return 0;
+
+    case WM_NCMOUSEMOVE:
+      ::SetTimer(hwnd, kTimerOverlayHover, kOverlayFrameMs, nullptr);
+      return 0;
+
+    case WM_LBUTTONDOWN: {
+      const int cx = static_cast<short>(LOWORD(lparam));
+      const int cy = static_cast<short>(HIWORD(lparam));
       RECT client;
       ::GetClientRect(hwnd, &client);
       const int w =
           overlay::HitTestWidth(client.right - client.left, OverlayWidth());
-      if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {
-        return HTCLIENT;
+
+      // The compact square is a button, not a handle: a click opens the
+      // dashboard and never starts a drag.
+      const bool compact = OverlayGrow() < 0.5 && !g_state.overlay_expanded;
+      const bool on_button =
+          !compact &&
+          (PointInRectCoords(cx, cy, w - 70, 16, w - 34, 56) ||
+           PointInRectCoords(cx, cy, w - 30, 16, w - 8, 56) ||
+           (g_state.overlay_expanded &&
+            PointInRectCoords(cx, cy, w - 58, 79, w - 12, 99)));
+      if (compact || on_button) return 0;
+
+      POINT cursor;
+      RECT window_rect;
+      if (::GetCursorPos(&cursor) == 0 || ::GetWindowRect(hwnd, &window_rect) == 0) {
+        return 0;
       }
-      if (PointInRectCoords(pt.x, pt.y, w - 70, 16, w - 34, 56) ||
-          PointInRectCoords(pt.x, pt.y, w - 30, 16, w - 8, 56) ||
-          (g_state.overlay_expanded &&
-           PointInRectCoords(pt.x, pt.y, w - 58, 79, w - 12, 99))) {
-        return HTCLIENT;
-      }
-      return HTCAPTION;
+      g_state.overlay_drag_origin.cursor_x = cursor.x;
+      g_state.overlay_drag_origin.cursor_y = cursor.y;
+      g_state.overlay_drag_origin.window_left = window_rect.left;
+      g_state.overlay_drag_origin.window_top = window_rect.top;
+      g_state.overlay_dragging = true;
+      g_state.overlay_drag_moved = false;
+      // The hover animation would resize the window under the drag.
+      ::KillTimer(hwnd, kTimerOverlayHover);
+      ::SetCapture(hwnd);
+      return 0;
     }
 
-    case WM_MOUSEMOVE:
-    case WM_NCMOUSEMOVE:
-      ::SetTimer(hwnd, kTimerOverlayHover, kOverlayFrameMs, nullptr);
+    case WM_CAPTURECHANGED:
+      // Capture can be taken away (a system dialog, another window asking for
+      // the mouse). Leaving the flag set would make the next move drag a
+      // window nobody is holding.
+      g_state.overlay_dragging = false;
+      g_state.overlay_drag_moved = false;
       return 0;
 
     case WM_EXITSIZEMOVE: {
@@ -902,6 +961,33 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       ::GetClientRect(hwnd, &client);
       const int w =
           overlay::HitTestWidth(client.right - client.left, OverlayWidth());
+
+      if (g_state.overlay_dragging) {
+        const bool moved = g_state.overlay_drag_moved;
+        g_state.overlay_dragging = false;
+        g_state.overlay_drag_moved = false;
+        ::ReleaseCapture();
+
+        RECT moved_rect = {};
+        if (::GetWindowRect(hwnd, &moved_rect) != 0) {
+          // The next hover grows around the right edge the widget now has, and
+          // the shape is cut for the size it now is.
+          overlay::AnchorAfterDrag(moved_rect.left, moved_rect.top,
+                                   moved_rect.right - moved_rect.left,
+                                   &g_state.overlay_anchor_right,
+                                   &g_state.overlay_anchor_top);
+          const int final_w = moved_rect.right - moved_rect.left;
+          const int final_h = moved_rect.bottom - moved_rect.top;
+          if (final_w > 0 && final_h > 0) {
+            ApplyRoundedRegion(hwnd, final_w, final_h, kOverlayRadius);
+          }
+          ::RedrawWindow(hwnd, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_UPDATENOW | RDW_FRAME);
+        }
+        // A drag is not a click: nothing underneath it should fire.
+        if (moved) return 0;
+      }
+
       if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {
         RestoreMainWindowNative();
         PushActionToDart(L"OPEN_DASHBOARD");
@@ -963,6 +1049,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         g_state.toast_text.clear();
         ::InvalidateRect(hwnd, nullptr, FALSE);
       } else if (wparam == kTimerOverlayHover) {
+        if (g_state.overlay_dragging) return 0;
         if (!::IsWindowVisible(hwnd) || g_state.overlay_expanded) {
           ::KillTimer(hwnd, kTimerOverlayHover);
           return 0;

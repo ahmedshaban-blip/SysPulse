@@ -617,6 +617,58 @@ inline int HitTestWidth(int client_width, int layout_width) {
   return client_width > 0 ? client_width : layout_width;
 }
 
+
+// ---------------------------------------------------------------------------
+// Dragging the widget by hand.
+//
+// Windows' own caption drag (HTCAPTION) only moves a window's outline when the
+// system setting that draws window contents while dragging is off, so the
+// widget vanished into a wireframe rectangle for the length of the drag. The
+// widget moves itself now, from the cursor position, which looks the same
+// whatever that setting says. These are the decisions that drag makes every
+// frame.
+// ---------------------------------------------------------------------------
+
+/// How far the pointer may wander before a press counts as a drag and not as a
+/// click on the widget.
+constexpr int kDragThresholdPx = 3;
+
+/// Where the press started: the pointer, and the window it was over.
+struct DragOrigin {
+  int cursor_x = 0;
+  int cursor_y = 0;
+  int window_left = 0;
+  int window_top = 0;
+};
+
+/// Whether the pointer has moved far enough that this is a drag. A press that
+/// never crosses it is still a click on whatever is under it.
+inline bool IsDragMotion(const DragOrigin& origin, int cursor_x, int cursor_y,
+                         int threshold = kDragThresholdPx) {
+  const int dx = cursor_x - origin.cursor_x;
+  const int dy = cursor_y - origin.cursor_y;
+  const int ax = dx < 0 ? -dx : dx;
+  const int ay = dy < 0 ? -dy : dy;
+  return ax > threshold || ay > threshold;
+}
+
+/// The window's top-left corner while it is being dragged: the corner it
+/// started at, plus the distance the pointer has travelled since.
+inline void DraggedWindowCorner(const DragOrigin& origin, int cursor_x,
+                                int cursor_y, int* left, int* top) {
+  if (left != nullptr) *left = origin.window_left + (cursor_x - origin.cursor_x);
+  if (top != nullptr) *top = origin.window_top + (cursor_y - origin.cursor_y);
+}
+
+/// The anchor the grow/shrink animation resizes around: the widget's right edge
+/// and top edge after the drag ended. Taken from the window that was actually
+/// left on screen, so the next hover grows from where the widget now is.
+inline void AnchorAfterDrag(int window_left, int window_top, int window_width,
+                            int* anchor_right, int* anchor_top) {
+  if (anchor_right != nullptr) *anchor_right = window_left + window_width;
+  if (anchor_top != nullptr) *anchor_top = window_top;
+}
+
 }  // namespace overlay
 
 #endif  // RUNNER_OVERLAY_COMPOSITOR_H_

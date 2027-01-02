@@ -427,6 +427,57 @@ void TestFrameQuestions() {
         "a negative client width falls back to the layout width");
 }
 
+
+// Dragging the widget by hand. A press that never crosses the threshold is a
+// click on what is underneath, and a drag has to move the window exactly as far
+// as the pointer went, then leave the hover animation anchored where it landed.
+void TestDragHelpers() {
+  overlay::DragOrigin origin;
+  origin.cursor_x = 500;
+  origin.cursor_y = 300;
+  origin.window_left = 1400;
+  origin.window_top = 120;
+
+  Check(!overlay::IsDragMotion(origin, 500, 300), "no movement is not a drag");
+  Check(!overlay::IsDragMotion(origin, 503, 300),
+        "three pixels sideways is still a click");
+  Check(!overlay::IsDragMotion(origin, 500, 297),
+        "three pixels up is still a click");
+  Check(overlay::IsDragMotion(origin, 504, 300),
+        "four pixels sideways is a drag");
+  Check(overlay::IsDragMotion(origin, 500, 304), "four pixels down is a drag");
+  Check(overlay::IsDragMotion(origin, 480, 300),
+        "a drag to the left counts the same as one to the right");
+  Check(overlay::IsDragMotion(origin, 500, 290),
+        "a drag upwards counts the same as one downwards");
+  Check(!overlay::IsDragMotion(origin, 501, 301),
+        "a slow diagonal under the threshold is still a click");
+
+  int left = 0;
+  int top = 0;
+  overlay::DraggedWindowCorner(origin, 500, 300, &left, &top);
+  Check(left == 1400 && top == 120, "no pointer movement leaves the window put");
+
+  overlay::DraggedWindowCorner(origin, 560, 340, &left, &top);
+  Check(left == 1460 && top == 160, "the window follows the pointer exactly");
+
+  overlay::DraggedWindowCorner(origin, 430, 210, &left, &top);
+  Check(left == 1330 && top == 30, "the window follows a drag up and to the left");
+
+  // Nulls are tolerated: the drag code asks for one edge at a time.
+  overlay::DraggedWindowCorner(origin, 560, 340, nullptr, nullptr);
+
+  int anchor_right = 0;
+  int anchor_top = 0;
+  overlay::AnchorAfterDrag(1460, 160, 252, &anchor_right, &anchor_top);
+  Check(anchor_right == 1712, "the anchor is the widget's right edge after a drag");
+  Check(anchor_top == 160, "the anchor is the widget's top edge after a drag");
+
+  overlay::AnchorAfterDrag(120, 40, 96, &anchor_right, &anchor_top);
+  Check(anchor_right == 216 && anchor_top == 40,
+        "a compact widget anchors at its own right edge");
+}
+
 }  // namespace
 
 int main() {
@@ -444,6 +495,7 @@ int main() {
   TestAnimatedSizeStaysInsideItsEnds();
   TestAnimatedGrowEndpoints();
   TestFrameQuestions();
+  TestDragHelpers();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);
