@@ -257,28 +257,17 @@ jobs:
             asset_digest = "sha256:$hash"
           }
           $json = $feed | ConvertTo-Json -Depth 4
+          # The branch holds this one file and nothing else, so it is built
+          # from an empty repository and force-pushed: no history to merge, and
+          # no way for a clone of another branch to carry its tree into the feed.
           $repo = "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git"
-          $dir = Join-Path $env:RUNNER_TEMP "updates-branch"
-          git clone --quiet --depth 1 --branch updates $repo $dir 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            git clone --quiet --depth 1 $repo $dir
-            Push-Location $dir
-            git checkout --quiet --orphan updates
-            Get-ChildItem -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
-          } else {
-            Push-Location $dir
-          }
+          $dir = Join-Path $env:RUNNER_TEMP "updates-feed"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Push-Location $dir
+          git init --quiet
           Set-Content -Path latest.json -Value $json -Encoding utf8
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add latest.json
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "latest.json is already current"
-            Pop-Location
-            exit 0
-          }
-          git commit --quiet -m "updates: latest.json for $tag"
-          git push --quiet origin updates
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "updates: latest.json for $tag"
+          git push --quiet --force $repo HEAD:refs/heads/updates
           Pop-Location
           Write-Host "latest.json published for $tag ($size bytes)"
