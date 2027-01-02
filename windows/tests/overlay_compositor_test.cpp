@@ -478,6 +478,114 @@ void TestDragHelpers() {
         "a compact widget anchors at its own right edge");
 }
 
+
+// When the widget opens and closes. A pointer crossing it on its way somewhere
+// else must not open it; a pointer that rests on it must; a press must cancel
+// the wait; and a drag owns the size.
+void TestHoverTiming() {
+  overlay::HoverInput hover;
+  hover.inside = true;
+  hover.now_ms = 1000;
+
+  // Resting: the first tick starts the wait, and nothing opens yet.
+  overlay::HoverDecision first = overlay::DecideHover(hover);
+  Check(first.action == overlay::HoverAction::kNone,
+        "the first tick of a hover does not open the widget");
+  Check(first.enter_tick == 1000, "the wait starts at the moment it arrived");
+
+  hover.enter_tick = first.enter_tick;
+  hover.now_ms = 1000 + overlay::kHoverEnterDelayMs - 1;
+  Check(overlay::DecideHover(hover).action == overlay::HoverAction::kNone,
+        "just before the delay the widget is still closed");
+
+  hover.now_ms = 1000 + overlay::kHoverEnterDelayMs;
+  Check(overlay::DecideHover(hover).action == overlay::HoverAction::kGrow,
+        "at the delay the widget opens");
+
+  // A sweep across it: gone before the delay.
+  overlay::HoverInput sweep;
+  sweep.inside = true;
+  sweep.now_ms = 5000;
+  sweep.enter_tick = overlay::DecideHover(sweep).enter_tick;
+  sweep.inside = false;
+  sweep.now_ms = 5050;
+  overlay::HoverDecision left = overlay::DecideHover(sweep);
+  Check(left.action == overlay::HoverAction::kNone,
+        "leaving before the delay does not open the widget");
+  Check(left.enter_tick == 0, "leaving cancels the wait");
+
+  // Coming back has to start the wait over, not resume it.
+  overlay::HoverInput again;
+  again.inside = true;
+  again.now_ms = 5100;
+  again.enter_tick = 0;
+  again.exit_tick = left.exit_tick;
+  overlay::HoverDecision resumed = overlay::DecideHover(again);
+  Check(resumed.action == overlay::HoverAction::kNone,
+        "coming back does not open it immediately");
+  Check(resumed.enter_tick == 5100, "coming back restarts the wait");
+  Check(resumed.exit_tick == 0, "being inside clears the leaving clock");
+
+  // Closing still waits its own delay, so an edge cannot make it flap.
+  overlay::HoverInput leaving;
+  leaving.inside = false;
+  leaving.grow = 1.0;
+  leaving.now_ms = 7000;
+  leaving.exit_tick = 0;
+  overlay::HoverDecision exit_first = overlay::DecideHover(leaving);
+  Check(exit_first.action == overlay::HoverAction::kNone,
+        "leaving starts the closing wait");
+  Check(exit_first.exit_tick == 7000, "the closing wait starts when it left");
+
+  leaving.exit_tick = exit_first.exit_tick;
+  leaving.now_ms = 7000 + overlay::kHoverExitDelayMs - 1;
+  Check(overlay::DecideHover(leaving).action == overlay::HoverAction::kNone,
+        "just before the closing delay the widget stays open");
+
+  leaving.now_ms = 7000 + overlay::kHoverExitDelayMs;
+  Check(overlay::DecideHover(leaving).action == overlay::HoverAction::kShrink,
+        "at the closing delay the widget closes");
+
+  // A press is not a rest.
+  overlay::HoverInput pressed;
+  pressed.inside = true;
+  pressed.left_button_down = true;
+  pressed.now_ms = 9000;
+  pressed.enter_tick = 4000;  // already waited long enough
+  overlay::HoverDecision press = overlay::DecideHover(pressed);
+  Check(press.action == overlay::HoverAction::kNone,
+        "a held button does not open the widget");
+  Check(press.enter_tick == 0, "a press cancels the wait");
+
+  // A drag owns the size, whatever the clock says.
+  overlay::HoverInput dragging;
+  dragging.inside = true;
+  dragging.dragging = true;
+  dragging.now_ms = 20000;
+  dragging.enter_tick = 1;
+  dragging.exit_tick = 2;
+  overlay::HoverDecision drag = overlay::DecideHover(dragging);
+  Check(drag.action == overlay::HoverAction::kNone,
+        "nothing resizes the widget during a drag");
+  Check(drag.enter_tick == 1 && drag.exit_tick == 2,
+        "a drag leaves the hover clocks alone");
+
+  // Already open, or already animating: nothing to decide.
+  overlay::HoverInput open;
+  open.inside = true;
+  open.grow = 1.0;
+  open.now_ms = 30000;
+  Check(overlay::DecideHover(open).action == overlay::HoverAction::kNone,
+        "an open widget has nothing to grow");
+
+  overlay::HoverInput running;
+  running.inside = true;
+  running.animating = true;
+  running.now_ms = 30000;
+  Check(overlay::DecideHover(running).action == overlay::HoverAction::kNone,
+        "an animation in progress is not restarted");
+}
+
 }  // namespace
 
 int main() {
@@ -496,6 +604,7 @@ int main() {
   TestAnimatedGrowEndpoints();
   TestFrameQuestions();
   TestDragHelpers();
+  TestHoverTiming();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);

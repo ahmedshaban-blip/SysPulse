@@ -59,7 +59,9 @@ constexpr int kOverlaySquareH = 96;
 constexpr UINT_PTR kTimerOverlayHover = 3;
 constexpr int kOverlayFrameMs = 16;          // one animation frame
 constexpr double kOverlayAnimMs = 220.0;     // grow and shrink, same duration
-constexpr ULONGLONG kOverlayHoverExitDelayMs = 320;
+constexpr ULONGLONG kOverlayHoverExitDelayMs = overlay::kHoverExitDelayMs;
+// A pointer that only crosses the widget must not open it: it has to rest.
+constexpr ULONGLONG kOverlayHoverEnterDelayMs = overlay::kHoverEnterDelayMs;
 constexpr int kOverlayRadius = 20;  // square and wide bar, both states
 
 constexpr int kPopupW = 360;
@@ -144,6 +146,8 @@ struct TelemetryState {
   ULONGLONG overlay_anim_start_tick = 0;
   bool overlay_anim_active = false;
   ULONGLONG overlay_hover_exit_tick = 0;
+  // When the pointer came to rest on the widget, 0 while it is not waiting.
+  ULONGLONG overlay_hover_enter_tick = 0;
   bool overlay_acrylic = false;
   int overlay_anchor_right = 0;
   int overlay_anchor_top = 0;
@@ -891,6 +895,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       return 0;
 
     case WM_LBUTTONDOWN: {
+      // A press is not a rest: whatever the hover was waiting to do is over,
+      // and a grow already under way stops where it is so the widget keeps one
+      // size for the whole gesture.
+      g_state.overlay_hover_enter_tick = 0;
+      g_state.overlay_anim_active = false;
+      g_state.overlay_anim_from = g_state.overlay_grow;
+      g_state.overlay_anim_to = g_state.overlay_grow;
+
       const int cx = static_cast<short>(LOWORD(lparam));
       const int cy = static_cast<short>(HIWORD(lparam));
       RECT client;
@@ -984,6 +996,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           ::RedrawWindow(hwnd, nullptr, nullptr,
                          RDW_INVALIDATE | RDW_UPDATENOW | RDW_FRAME);
         }
+        // The pointer is where the drag left it. Restarting the hover wait
+        // means the widget does not spring open the instant the drag ends.
+        g_state.overlay_hover_enter_tick = 0;
         // A drag is not a click: nothing underneath it should fire.
         if (moved) return 0;
       }
@@ -1063,17 +1078,31 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         }
         const bool inside = cursor.x >= frame.left && cursor.x < frame.right &&
                             cursor.y >= frame.top && cursor.y < frame.bottom;
-        // Hold the grown state briefly after the pointer leaves so a cursor
-        // sitting on the edge cannot make the widget flap open and shut.
-        if (inside) {
-          g_state.overlay_hover_exit_tick = 0;
-        } else if (g_state.overlay_hover_exit_tick == 0) {
-          g_state.overlay_hover_exit_tick = ::GetTickCount64();
-        } else if (::GetTickCount64() - g_state.overlay_hover_exit_tick <
-                   kOverlayHoverExitDelayMs) {
+
+        // Opening waits for the pointer to rest, closing waits out a pointer on
+        // the edge. Both decisions are in overlay::DecideHover, where the C++
+        // test can check them without a mouse.
+        overlay::HoverInput hover;
+        hover.inside = inside;
+        hover.dragging = g_state.overlay_dragging;
+        hover.left_button_down = (::GetKeyState(VK_LBUTTON) & 0x8000) != 0;
+        hover.animating = g_state.overlay_anim_active;
+        hover.grow = g_state.overlay_grow;
+        hover.now_ms = ::GetTickCount64();
+        hover.enter_tick = g_state.overlay_hover_enter_tick;
+        hover.exit_tick = g_state.overlay_hover_exit_tick;
+        const overlay::HoverDecision decision = overlay::DecideHover(hover);
+        g_state.overlay_hover_enter_tick = decision.enter_tick;
+        g_state.overlay_hover_exit_tick = decision.exit_tick;
+        if (decision.action == overlay::HoverAction::kNone) {
+          if (!inside && g_state.overlay_grow <= 0.0) {
+            ::KillTimer(hwnd, kTimerOverlayHover);
+          }
           return 0;
         }
-        const double target = inside ? 1.0 : 0.0;
+
+        const double target =
+            decision.action == overlay::HoverAction::kGrow ? 1.0 : 0.0;
         if (!g_state.overlay_anim_active && g_state.overlay_grow != target) {
           g_state.overlay_anim_active = true;
           g_state.overlay_anim_from = g_state.overlay_grow;

@@ -669,6 +669,94 @@ inline void AnchorAfterDrag(int window_left, int window_top, int window_width,
   if (anchor_top != nullptr) *anchor_top = window_top;
 }
 
+
+// ---------------------------------------------------------------------------
+// When the widget opens and closes as the pointer crosses it.
+//
+// The compact square used to start growing the moment the pointer touched it,
+// so sweeping the cursor across the screen past the widget opened it by
+// accident, and pressing on it to drag it open. The decision is taken here,
+// from the pointer, the button and the clock, so the timing can be checked
+// without a mouse.
+// ---------------------------------------------------------------------------
+
+/// How long the pointer has to rest on the widget before it opens.
+constexpr int kHoverEnterDelayMs = 450;
+
+/// How long the grown widget waits before it closes again, so a pointer on the
+/// edge cannot make it flap.
+constexpr int kHoverExitDelayMs = 320;
+
+enum class HoverAction {
+  /// Nothing happens this tick.
+  kNone,
+  /// The pointer has rested long enough: grow.
+  kGrow,
+  /// The pointer has been away long enough: shrink.
+  kShrink,
+};
+
+/// Everything the hover timer knows when it ticks.
+struct HoverInput {
+  bool inside = false;          // the pointer is over the widget
+  bool dragging = false;        // the widget is being dragged
+  bool left_button_down = false;
+  bool animating = false;       // an animation is already running
+  double grow = 0.0;            // 1.0 is fully open
+  unsigned long long now_ms = 0;
+  unsigned long long enter_tick = 0;  // 0 means not waiting to open
+  unsigned long long exit_tick = 0;   // 0 means the pointer has not left
+};
+
+/// What the timer should do, and the two timestamps it should carry forward.
+struct HoverDecision {
+  HoverAction action = HoverAction::kNone;
+  unsigned long long enter_tick = 0;
+  unsigned long long exit_tick = 0;
+};
+
+inline HoverDecision DecideHover(const HoverInput& in) {
+  HoverDecision out;
+  out.enter_tick = in.enter_tick;
+  out.exit_tick = in.exit_tick;
+
+  // A drag owns the size: nothing may resize the widget under the pointer.
+  if (in.dragging) return out;
+
+  if (in.inside) {
+    out.exit_tick = 0;
+    if (in.grow >= 1.0 || in.animating) return out;
+    // A held button means the user is pressing, not resting.
+    if (in.left_button_down) {
+      out.enter_tick = 0;
+      return out;
+    }
+    if (out.enter_tick == 0) {
+      out.enter_tick = in.now_ms;
+      return out;
+    }
+    if (in.now_ms - out.enter_tick < static_cast<unsigned long long>(
+                                       kHoverEnterDelayMs)) {
+      return out;
+    }
+    out.action = HoverAction::kGrow;
+    return out;
+  }
+
+  // Outside: waiting to open is over, and closing waits its own delay.
+  out.enter_tick = 0;
+  if (out.exit_tick == 0) {
+    out.exit_tick = in.now_ms;
+    return out;
+  }
+  if (in.now_ms - out.exit_tick <
+      static_cast<unsigned long long>(kHoverExitDelayMs)) {
+    return out;
+  }
+  out.action = HoverAction::kShrink;
+  return out;
+}
+
 }  // namespace overlay
 
 #endif  // RUNNER_OVERLAY_COMPOSITOR_H_
