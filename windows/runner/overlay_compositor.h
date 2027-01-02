@@ -243,31 +243,29 @@ struct HudPalette {
 // under them. The window is the smallest size where a 12px line and a 72px bar
 // fit with margins on both sides.
 struct CompactGeometry {
+  // The width never changes; the height grows by the speed row only.
   static constexpr int kWindow = 96;
+  static constexpr int kHeight = 96;
+  static constexpr int kHeightWithSpeed = 116;
   static constexpr int kPad = 12;
   static constexpr int kTextPx = 12;
+  // Row 1: RAM. Row 2: CPU. Each label sits on the baseline with its bar
+  // directly underneath, and the two rows keep eight pixels between them.
   static constexpr int kRow1TextTop = 14;
-  static constexpr int kRow1BarTop = 34;
-  static constexpr int kRow2TextTop = 54;
-  static constexpr int kRow2BarTop = 74;
+  static constexpr int kRow1BarTop = 33;
+  static constexpr int kRow2TextTop = 48;
+  static constexpr int kRow2BarTop = 67;
   static constexpr int kBarHeight = 7;
   // Where the single line sits when the widget shows only one metric: centred
   // between the two-row positions, so it never looks like it fell to the top.
   static constexpr int kSingleTextTop = 34;
-  static constexpr int kSingleBarTop = 54;
+  static constexpr int kSingleBarTop = 53;
 
-  // The speed line, drawn only when the compact switch is on. It sits under the
-  // second bar with the same four pixels of gap the other rows have. The width
-  // stays 96: the two rates share 84 of it in the small type, with four pixels
-  // between them, which is the tightest the pair fits without widening the
-  // square.
-  static constexpr int kSpeedTextTop = 85;
-  static constexpr int kSpeedTextPx = 8;
-  static constexpr int kSpeedPad = 6;
-
-  /// The height with the speed line: the line ends at 96, plus the four pixels
-  /// of margin. Without it the square is exactly 96, as before.
-  static constexpr int kWindowWithSpeed = 100;
+  // Row 3: the speed, drawn only when the compact switch is on. It ends at 97,
+  // which leaves nineteen pixels under it, so nothing comes near the twenty
+  // pixel corner arc.
+  static constexpr int kSpeedTextTop = 84;
+  static constexpr int kSpeedTextPx = 11;
 };
 
 // Deliberately conservative monospace metrics: a face at `px` advances at most
@@ -436,19 +434,22 @@ inline TextRun MakeRun(std::wstring text, int left, int right, int top, int px,
   return run;
 }
 
-/// The same rate with the unit tight against the number, for the compact
-/// square where two of them share 80 pixels: `0KB/s`, `420KB/s`, `2.4MB/s`.
+/// The resting square's own format: the number and one letter, no `/s` and no
+/// `B`, so the pair stays crisp inside 96 pixels: `0`, `32K`, `762K`, `1.6M`.
+/// The switch to megabytes is at 1024 KB, and the switch away from zero at
+/// 1024 bytes, both checked by the test.
 inline std::wstring FormatSpeedCompact(double bytes_per_sec) {
   const double bytes =
       (bytes_per_sec > 0 && !std::isnan(bytes_per_sec)) ? bytes_per_sec : 0.0;
   const double kb = 1024.0;
   const double mb = kb * 1024.0;
   wchar_t buf[32];
-  if (bytes < mb) {
-    const double kilobytes = bytes < kb ? 0.0 : bytes / kb;
-    swprintf(buf, 32, L"%.0fKB/s", kilobytes);
+  if (bytes < kb) {
+    swprintf(buf, 32, L"%.0f", 0.0);
+  } else if (bytes < mb) {
+    swprintf(buf, 32, L"%.0fK", bytes / kb);
   } else {
-    swprintf(buf, 32, L"%.1fMB/s", bytes / mb);
+    swprintf(buf, 32, L"%.1fM", bytes / mb);
   }
   return std::wstring(buf);
 }
@@ -458,8 +459,8 @@ inline std::wstring FormatSpeedCompact(double bytes_per_sec) {
 inline void AppendCompactNetworkRuns(Layout& out, const LayoutInput& in) {
   const int top = CompactGeometry::kSpeedTextTop;
   const int px = CompactGeometry::kSpeedTextPx;
-  const int left = CompactGeometry::kSpeedPad;
-  const int right = CompactGeometry::kWindow - CompactGeometry::kSpeedPad;
+  const int left = CompactGeometry::kPad;
+  const int right = CompactGeometry::kWindow - CompactGeometry::kPad;
   const std::wstring down = L"\u2193" + FormatSpeedCompact(in.net_down_bps);
   const std::wstring up = L"\u2191" + FormatSpeedCompact(in.net_up_bps);
   switch (in.network_metric_mode) {
@@ -504,13 +505,75 @@ inline void AppendNetworkRuns(Layout& out, const LayoutInput& in, int top,
   }
 }
 
+// ---------------------------------------------------------------------------
+// The safe inner bounds
+// ---------------------------------------------------------------------------
+//
+// A run may not come within the padding of any edge, and may not enter the
+// corner arcs either: the window's region is a rounded rectangle, so a rect that
+// sits close to a corner is clipped even when its coordinates look inside. Both
+// rules are expressed here, so the test holds every run in every state to them
+// rather than to a list of numbers that could drift.
+
+/// How far the corner arc of a rounded rectangle of [radius] reaches in from the
+/// edge, along a diagonal: `r - r/sqrt(2)`, rounded up to whole pixels.
+inline int CornerInset(int radius) {
+  const double inset = static_cast<double>(radius) * (1.0 - 0.7071067811865476);
+  return static_cast<int>(std::ceil(inset));
+}
+
+/// Whether the whole of [b] is inside a [w] by [h] rounded rectangle of
+/// [radius], with [pad] to spare on every side. All four corners of the run are
+/// tested against the arcs, which is exact for a rounded rectangle.
+inline bool InsideRoundedBounds(const RunBounds& b, int w, int h, int radius,
+                                int pad) {
+  if (b.l < pad || b.t < pad || b.r > w - pad || b.b > h - pad) return false;
+  const double r = static_cast<double>(radius);
+  const double inset = static_cast<double>(CornerInset(radius));
+  struct Corner {
+    double x, y;
+  };
+  const Corner corners[4] = {{static_cast<double>(b.l), static_cast<double>(b.t)},
+                             {static_cast<double>(b.r), static_cast<double>(b.t)},
+                             {static_cast<double>(b.l), static_cast<double>(b.b)},
+                             {static_cast<double>(b.r), static_cast<double>(b.b)}};
+  for (const Corner& c : corners) {
+    // Only the four corner squares need the distance test.
+    double cx = 0.0;
+    double cy = 0.0;
+    bool in_corner = false;
+    if (c.x < r && c.y < r) {
+      cx = r;
+      cy = r;
+      in_corner = true;
+    } else if (c.x > w - r && c.y < r) {
+      cx = w - r;
+      cy = r;
+      in_corner = true;
+    } else if (c.x < r && c.y > h - r) {
+      cx = r;
+      cy = h - r;
+      in_corner = true;
+    } else if (c.x > w - r && c.y > h - r) {
+      cx = w - r;
+      cy = h - r;
+      in_corner = true;
+    }
+    if (!in_corner) continue;
+    const double dx = c.x - cx;
+    const double dy = c.y - cy;
+    if (dx * dx + dy * dy > (r - inset) * (r - inset)) return false;
+  }
+  return true;
+}
+
 // The compact square: one line per metric, label left and percentage right,
 // bar underneath.
 inline Layout CompactLayout(const LayoutInput& in) {
   Layout out;
   out.width = CompactGeometry::kWindow;
-  out.height = in.show_compact_speed ? CompactGeometry::kWindowWithSpeed
-                                     : CompactGeometry::kWindow;
+  out.height = in.show_compact_speed ? CompactGeometry::kHeightWithSpeed
+                                     : CompactGeometry::kHeight;
   const int pad = CompactGeometry::kPad;
   const int px = CompactGeometry::kTextPx;
   const int right = out.width - pad;
@@ -561,7 +624,9 @@ inline Layout CompactLayout(const LayoutInput& in) {
 inline Layout WideLayout(const LayoutInput& in, int width = 252) {
   Layout out;
   out.width = width;
-  out.height = in.show_expanded_speed ? 84 : 72;
+  // The second row's text ends at 62, so 74 is the shortest bar that keeps the
+  // twelve pixel rule at the bottom; the speed row needs 92.
+  out.height = in.show_expanded_speed ? 92 : 74;
   const int left_end = out.width - 78;
   const int px = 13;
   if (!in.toast.empty()) {

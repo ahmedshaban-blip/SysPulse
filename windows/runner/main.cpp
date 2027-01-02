@@ -50,10 +50,12 @@ constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
 
 constexpr int kOverlayCompactW = 252;
-constexpr int kOverlayCompactH = 72;
+// The shortest bar that keeps the twelve pixel rule under the CPU row; with
+// the speed row it is kOverlayCompactHWithSpeed.
+constexpr int kOverlayCompactH = 74;
 // With the speed line the bar is twelve pixels taller: the line's last row plus
 // the same four pixel margin every other run has.
-constexpr int kOverlayCompactHWithSpeed = 84;
+constexpr int kOverlayCompactHWithSpeed = 92;
 constexpr int kOverlayExpandedW = 268;
 constexpr int kOverlayExpandedH = 186;
 
@@ -621,7 +623,7 @@ int OverlayWidth() {
 int OverlayHeight() {
   if (g_state.overlay_expanded) return kOverlayExpandedH;
   const int square = g_state.show_compact_network_speed
-                         ? overlay::CompactGeometry::kWindowWithSpeed
+                         ? overlay::CompactGeometry::kHeightWithSpeed
                          : kOverlaySquareH;
   const int compact = g_state.show_expanded_network_speed
                           ? kOverlayCompactHWithSpeed

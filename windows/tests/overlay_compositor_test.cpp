@@ -849,7 +849,7 @@ void TestNetworkSpeedLine() {
   in.net_up_bps = 430080;
 
   const overlay::Layout both = overlay::WideLayout(in);
-  Check(both.height == 84, "the wide bar made room for the speed line");
+  Check(both.height == 92, "the wide bar made room for the speed line");
   int arrows = 0;
   bool saw_down = false;
   bool saw_up = false;
@@ -910,12 +910,23 @@ void TestNetworkSpeedLine() {
 void TestCompactNetworkSpeedSwitch() {
   using G = overlay::CompactGeometry;
 
-  Check(overlay::FormatSpeedCompact(0) == L"0KB/s",
-        "the compact format carries its unit");
-  Check(overlay::FormatSpeedCompact(430080) == L"420KB/s",
-        "the compact format is tight against the number");
-  Check(overlay::FormatSpeedCompact(2.5 * 1024 * 1024) == L"2.5MB/s",
-        "the compact format reads in megabytes");
+  // The compact format, including both boundaries where it changes shape.
+  Check(overlay::FormatSpeedCompact(0) == L"0", "nothing moving reads 0");
+  Check(overlay::FormatSpeedCompact(-9) == L"0", "a negative reads 0");
+  Check(overlay::FormatSpeedCompact(1023) == L"0",
+        "under a kilobyte still reads 0");
+  Check(overlay::FormatSpeedCompact(1024) == L"1K",
+        "a kilobyte switches to K");
+  Check(overlay::FormatSpeedCompact(32768) == L"32K", "32 KB reads 32K");
+  Check(overlay::FormatSpeedCompact(430080) == L"420K", "420 KB reads 420K");
+  Check(overlay::FormatSpeedCompact(762 * 1024) == L"762K",
+        "762 KB reads 762K");
+  Check(overlay::FormatSpeedCompact(1024.0 * 1024.0 - 1) == L"1024K",
+        "a byte under a megabyte is still K");
+  Check(overlay::FormatSpeedCompact(1024.0 * 1024.0) == L"1.0M",
+        "a megabyte switches to M");
+  Check(overlay::FormatSpeedCompact(1.6 * 1024 * 1024) == L"1.6M",
+        "1.6 MB reads 1.6M");
 
   overlay::LayoutInput off;
   off.cpu_percent = 30;
@@ -923,7 +934,7 @@ void TestCompactNetworkSpeedSwitch() {
   off.net_down_bps = 2.5 * 1024 * 1024;
   off.net_up_bps = 430080;
   const overlay::Layout square_off = overlay::CompactLayout(off);
-  Check(square_off.height == G::kWindow, "with the switch off the square is 96");
+  Check(square_off.height == G::kHeight, "with the switch off the square is 96");
   Check(square_off.width == G::kWindow, "the width is 96 either way");
   Check(square_off.runs.size() == 4, "with the switch off there is no speed line");
   CheckLayout(square_off, "compact without the speed line");
@@ -932,11 +943,13 @@ void TestCompactNetworkSpeedSwitch() {
   on.show_compact_speed = true;
   const overlay::Layout square_on = overlay::CompactLayout(on);
   Check(square_on.width == G::kWindow, "the compact square keeps its width");
-  Check(square_on.height == G::kWindowWithSpeed,
-        "with the switch on it grows by the speed line only");
+  Check(square_on.height == G::kHeightWithSpeed,
+        "with the switch on it grows by the speed row only");
   Check(square_on.height - square_off.height ==
-            G::kWindowWithSpeed - G::kWindow,
-        "the growth is the line, not the whole line height");
+            G::kHeightWithSpeed - G::kHeight,
+        "the growth is the row, and the width does not change");
+  Check(square_on.width == square_off.width,
+        "the square never gets wider to fit the rates");
   Check(square_on.runs.size() == square_off.runs.size() + 2,
         "both directions draw one line each");
   int arrows = 0;
@@ -944,9 +957,9 @@ void TestCompactNetworkSpeedSwitch() {
     if (run.text.rfind(L"\u2193", 0) == 0 || run.text.rfind(L"\u2191", 0) == 0) {
       ++arrows;
       Check(run.px == G::kSpeedTextPx, "the speed line uses the small type");
-      Check(run.text.find(L"2.5MB/s") != std::wstring::npos ||
-                run.text.find(L"420KB/s") != std::wstring::npos,
-            "the speed line carries the rate and its unit");
+      Check(run.text.find(L"2.5M") != std::wstring::npos ||
+                run.text.find(L"420K") != std::wstring::npos,
+            "the compact line carries the number and its one letter");
     }
   }
   Check(arrows == 2, "the compact square carries both rates");
@@ -965,12 +978,92 @@ void TestCompactNetworkSpeedSwitch() {
   overlay::LayoutInput open_off = off;
   open_off.show_expanded_speed = false;
   const overlay::Layout wide_off = overlay::WideLayout(open_off);
-  Check(wide_off.height == 72, "with its switch off the wide bar is 72 again");
+  Check(wide_off.height == 74,
+        "with its switch off the wide bar is back to the two-row height");
   for (const auto& run : wide_off.runs) {
     Check(run.text.rfind(L"\u2193", 0) != 0 && run.text.rfind(L"\u2191", 0) != 0,
           "the wide bar draws no speed line when it is off");
   }
   CheckLayout(wide_off, "wide without the speed line");
+}
+
+
+// The guarantee the parent asked for: in every state, in every mode, with and
+// without the speed row, every run sits inside the safe inner rect. That rect is
+// the padding, plus the corner arcs of the twenty pixel radius, so a run that is
+// ever moved too close to a corner fails here instead of being clipped on screen.
+void TestEveryRunStaysInsideTheSafeBounds() {
+  const int radius = 20;
+  const int states = 5;
+  const char* names[states] = {"compact off", "compact on", "wide off",
+                               "wide on", "expanded"};
+  const overlay::NetworkMetricMode modes[3] = {
+      overlay::NetworkMetricMode::kDownloadOnly,
+      overlay::NetworkMetricMode::kUploadOnly,
+      overlay::NetworkMetricMode::kBoth};
+  const overlay::WidgetMetric metrics[3] = {overlay::WidgetMetric::kCpu,
+                                            overlay::WidgetMetric::kMemory,
+                                            overlay::WidgetMetric::kBoth};
+
+  for (int s = 0; s < states; ++s) {
+    for (int m = 0; m < 3; ++m) {
+      for (int w = 0; w < 3; ++w) {
+        overlay::LayoutInput in;
+        in.network_metric_mode = modes[m];
+        in.widget_metric = metrics[w];
+        in.net_down_bps = 2.5 * 1024 * 1024;
+        in.net_up_bps = 430080;
+        in.cpu_percent = 55;
+        in.ram_percent = 65;
+        in.c_free_gb = 42.5;
+        in.toast = L"";
+        in.app1 = L"chrome.exe";
+        in.app2 = L"Code.exe";
+        in.app1_mb = 812;
+        in.app2_mb = 640;
+        in.show_compact_speed = false;
+        in.show_expanded_speed = false;
+
+        overlay::Layout layout;
+        switch (s) {
+          case 0:
+            layout = overlay::CompactLayout(in);
+            break;
+          case 1:
+            in.show_compact_speed = true;
+            layout = overlay::CompactLayout(in);
+            break;
+          case 2:
+            layout = overlay::WideLayout(in);
+            break;
+          case 3:
+            in.show_expanded_speed = true;
+            layout = overlay::WideLayout(in);
+            break;
+          default:
+            in.show_expanded_speed = true;
+            layout = overlay::ExpandedLayout(in);
+            break;
+        }
+
+        const int pad = (s <= 1) ? overlay::CompactGeometry::kPad : 12;
+        for (const auto& run : layout.runs) {
+          const overlay::RunBounds b = overlay::BoundsOf(run);
+          const std::string label = std::string(names[s]) + " mode " +
+                                    std::to_string(m) + " metric " +
+                                    std::to_string(w);
+          Check(overlay::InsideRoundedBounds(b, layout.width, layout.height,
+                                             radius, pad),
+                label + ": every run inside the safe inner bounds");
+        }
+        // The same rule, proven to be a real test: a run nudged into the corner
+        // must fail it.
+        overlay::RunBounds corner{2, 2, 20, 18};
+        Check(!overlay::InsideRoundedBounds(corner, 96, 116, radius, pad),
+              "a run in the corner is rejected by the safe bounds");
+      }
+    }
+  }
 }
 
 }  // namespace
@@ -996,6 +1089,7 @@ int main() {
   TestCompactSquareDrags();
   TestNetworkSpeedLine();
   TestCompactNetworkSpeedSwitch();
+  TestEveryRunStaysInsideTheSafeBounds();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);
