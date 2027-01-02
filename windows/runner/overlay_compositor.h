@@ -489,12 +489,14 @@ inline Layout CompactLayout(const LayoutInput& in) {
   return out;
 }
 
-// The wide bar: 252x88, label left, percentage right, bar between them, and
-// the live network speed along the bottom.
+// The wide bar: 252x84, label left, percentage right, bar between them, and
+// the live network speed along the bottom. The height is the smallest that
+// holds the third line with the same four pixels of margin the other runs have:
+// the line ends at 79, so 84 is 79 plus that margin and nothing else.
 inline Layout WideLayout(const LayoutInput& in, int width = 252) {
   Layout out;
   out.width = width;
-  out.height = 88;
+  out.height = 84;
   const int left_end = out.width - 78;
   const int px = 13;
   if (!in.toast.empty()) {
@@ -522,7 +524,7 @@ inline Layout WideLayout(const LayoutInput& in, int width = 252) {
                              Align::kCenter, Face::kSymbol, Role::kAccent));
   out.runs.push_back(MakeRun(L"\u25BC", out.width - 30, out.width - 8, 27, 11,
                              Align::kCenter, Face::kMono, Role::kLabel));
-  AppendNetworkRuns(out, in, 66, 12, out.width - 12, 11);
+  AppendNetworkRuns(out, in, 64, 12, out.width - 12, 11);
   return out;
 }
 

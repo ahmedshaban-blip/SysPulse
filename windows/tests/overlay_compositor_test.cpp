@@ -849,7 +849,7 @@ void TestNetworkSpeedLine() {
   in.net_up_bps = 430080;
 
   const overlay::Layout both = overlay::WideLayout(in);
-  Check(both.height == 88, "the wide bar made room for the speed line");
+  Check(both.height == 84, "the wide bar made room for the speed line");
   int arrows = 0;
   bool saw_down = false;
   bool saw_up = false;
