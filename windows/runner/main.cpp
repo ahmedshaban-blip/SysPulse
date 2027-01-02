@@ -156,6 +156,9 @@ struct TelemetryState {
   bool overlay_dragging = false;
   bool overlay_drag_moved = false;
   overlay::DragOrigin overlay_drag_origin;
+  // What the press landed on, so the release knows whether an unmoved press
+  // there should open the dashboard.
+  overlay::PressTarget overlay_press_target = overlay::PressTarget::kBody;
   bool is_purging = false;
   // 0 CPU, 1 memory, 2 both; set from the settings screen, live.
   overlay::WidgetMetric widget_metric = overlay::WidgetMetric::kBoth;
@@ -910,20 +913,22 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       const int w =
           overlay::HitTestWidth(client.right - client.left, OverlayWidth());
 
-      // The compact square is a button, not a handle: a click opens the
-      // dashboard and never starts a drag. Only at rest, though: a widget that
-      // is still opening was pressed while the pointer was on it, and that
-      // press has to be able to drag it.
-      const bool compact = g_state.overlay_grow <= 0.0 &&
-                           !g_state.overlay_expanded &&
-                           !g_state.overlay_anim_active;
+      // The compact square is not a button-only: it is also the handle you
+      // drag the widget by without waiting for it to open. A press on it starts
+      // a drag like any other; whether it was a tap or a drag is decided when
+      // the button comes up.
+      const bool compact =
+          OverlayGrow() < 0.5 && !g_state.overlay_expanded;
       const bool on_button =
           !compact &&
           (PointInRectCoords(cx, cy, w - 70, 16, w - 34, 56) ||
            PointInRectCoords(cx, cy, w - 30, 16, w - 8, 56) ||
            (g_state.overlay_expanded &&
             PointInRectCoords(cx, cy, w - 58, 79, w - 12, 99)));
-      if (compact || on_button) return 0;
+      const overlay::PressTarget target =
+          overlay::ClassifyPress(on_button, compact);
+      if (!overlay::PressStartsDrag(target)) return 0;
+      g_state.overlay_press_target = target;
 
       POINT cursor;
       RECT window_rect;
@@ -1005,6 +1010,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         g_state.overlay_hover_enter_tick = 0;
         // A drag is not a click: nothing underneath it should fire.
         if (moved) return 0;
+        if (overlay::ReleaseOpensDashboard(g_state.overlay_press_target,
+                                           moved)) {
+          RestoreMainWindowNative();
+          PushActionToDart(L"OPEN_DASHBOARD");
+          return 0;
+        }
       }
 
       if (OverlayGrow() < 0.5 && !g_state.overlay_expanded) {

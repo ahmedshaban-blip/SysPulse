@@ -712,6 +712,111 @@ void TestHoverTickKeepsTheAnimationRunning() {
             "a held button stops the widget growing under the press");
 }
 
+
+// The compact square is the widget's handle as well as its button. He could not
+// drag the widget until it had opened, because a press there was treated as a
+// tap and never began a drag. A press now starts a potential drag everywhere
+// except on the widget's own buttons, and the release decides which gesture it
+// was: a tap on the compact square opens the dashboard, a drag moves the widget
+// and never opens anything.
+struct GestureSim {
+  double grow = 0.0;
+  bool expanded = false;
+  bool dragging = false;
+  bool moved = false;
+  overlay::PressTarget target = overlay::PressTarget::kBody;
+  overlay::DragOrigin origin;
+  int window_left = 400;
+  int window_top = 200;
+  bool started_drag = false;
+
+  void Press(int x, int y, bool on_button) {
+    const bool compact = grow < 0.5 && !expanded;
+    target = overlay::ClassifyPress(on_button, compact);
+    started_drag = overlay::PressStartsDrag(target);
+    if (!started_drag) return;
+    origin.cursor_x = x;
+    origin.cursor_y = y;
+    origin.window_left = window_left;
+    origin.window_top = window_top;
+    dragging = true;
+    moved = false;
+  }
+
+  /// True when the release opens the dashboard.
+  bool Release(int x, int y) {
+    if (dragging) {
+      moved = overlay::IsDragMotion(origin, x, y);
+      int left = 0;
+      int top = 0;
+      overlay::DraggedWindowCorner(origin, x, y, &left, &top);
+      if (moved) {
+        window_left = left;
+        window_top = top;
+      }
+      dragging = false;
+      if (moved) return false;
+      return overlay::ReleaseOpensDashboard(target, moved);
+    }
+    return grow < 0.5 && !expanded;
+  }
+};
+
+void TestCompactSquareDrags() {
+  // Press and release without moving: the tap that opens the dashboard.
+  GestureSim tap;
+  tap.Press(450, 250, false);
+  Check(tap.started_drag, "a press on the compact square starts a drag");
+  Check(tap.Release(450, 250), "a tap on the compact square opens the dashboard");
+  Check(tap.window_left == 400 && tap.window_top == 200,
+        "a tap does not move the widget");
+
+  // Press and drag: the widget moves and the dashboard stays shut.
+  GestureSim drag;
+  drag.Press(450, 250, false);
+  Check(!drag.Release(490, 280), "a drag on the compact square opens nothing");
+  Check(drag.window_left == 440 && drag.window_top == 230,
+        "a drag on the compact square moves the widget by the distance dragged");
+
+  // A small wobble under the threshold is still a tap.
+  GestureSim wobble;
+  wobble.Press(450, 250, false);
+  Check(wobble.Release(452, 251),
+        "a two pixel wobble is still the tap that opens the dashboard");
+  Check(wobble.window_left == 400, "a wobble does not move the widget");
+
+  // Mid-grow, which is reachable: the same two outcomes.
+  GestureSim growing_tap;
+  growing_tap.grow = 0.4;
+  growing_tap.Press(450, 250, false);
+  Check(growing_tap.Release(450, 250),
+        "a tap while the widget is opening opens the dashboard");
+  GestureSim growing_drag;
+  growing_drag.grow = 0.4;
+  growing_drag.Press(450, 250, false);
+  Check(!growing_drag.Release(430, 220),
+        "a drag while the widget is opening opens nothing");
+  Check(growing_drag.window_left == 380 && growing_drag.window_top == 170,
+        "a drag while it is opening moves it");
+
+  // The open bar: the body drags, and a tap there opens nothing.
+  GestureSim body;
+  body.grow = 1.0;
+  body.Press(500, 260, false);
+  Check(!body.Release(500, 260), "a tap on the open bar opens nothing");
+  body.Press(500, 260, false);
+  Check(!body.Release(560, 300), "a drag on the open bar opens nothing");
+  Check(body.window_left == 460, "a drag on the open bar moves it");
+
+  // The widget's own buttons are still buttons, never handles.
+  GestureSim button;
+  button.grow = 1.0;
+  button.Press(560, 30, true);
+  Check(!button.started_drag, "a press on a widget button never starts a drag");
+  Check(!button.Release(600, 60), "a press on a button opens nothing");
+  Check(button.window_left == 400, "a press on a button does not move the widget");
+}
+
 }  // namespace
 
 int main() {
@@ -732,6 +837,7 @@ int main() {
   TestDragHelpers();
   TestHoverTiming();
   TestHoverTickKeepsTheAnimationRunning();
+  TestCompactSquareDrags();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);

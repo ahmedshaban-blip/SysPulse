@@ -792,6 +792,44 @@ inline HoverTick PlanHoverTick(const HoverInput& in,
   return out;
 }
 
+
+// ---------------------------------------------------------------------------
+// What a press on the widget means.
+//
+// The compact square is both a button and the only handle the widget has when
+// it is not open: pressing it has to be able to start a drag, and a press that
+// never moves still has to be the tap that opens the dashboard. The same holds
+// while the widget is on its way open. Which of the two a gesture was is
+// decided on release, from the movement threshold, not on the press.
+// ---------------------------------------------------------------------------
+
+enum class PressTarget {
+  /// One of the widget's own buttons: boost, expand, hide.
+  kButton,
+  /// The compact square, or the widget while it is still opening.
+  kCompact,
+  /// The body of the open bar.
+  kBody,
+};
+
+inline PressTarget ClassifyPress(bool on_button, bool compact) {
+  if (on_button) return PressTarget::kButton;
+  return compact ? PressTarget::kCompact : PressTarget::kBody;
+}
+
+/// A press that is not on a button always starts a potential drag, the compact
+/// square included: that is how the widget can be moved without waiting for it
+/// to open first.
+inline bool PressStartsDrag(PressTarget target) {
+  return target != PressTarget::kButton;
+}
+
+/// A press that never moved is a tap. On the compact square that tap is the one
+/// that opens the dashboard; a drag never is.
+inline bool ReleaseOpensDashboard(PressTarget target, bool moved) {
+  return target == PressTarget::kCompact && !moved;
+}
+
 }  // namespace overlay
 
 #endif  // RUNNER_OVERLAY_COMPOSITOR_H_
