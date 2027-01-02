@@ -1,19 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syspulse/core/maintenance/scheduled_maintenance_service.dart';
+import 'package:syspulse/features/settings/domain/entities/maintenance_interval.dart';
 
 /// The schedule is pure, so every case is checked without a clock or a disk.
 void main() {
   final DateTime now = DateTime(2026, 12, 1, 12);
 
-  group('weekly temp cleanup', () {
+  group('temp cleanup on an interval', () {
     test('never runs while it is switched off', () {
       expect(
-        isWeeklyCleanupDue(enabled: false, lastRunAt: null, now: now),
+        isCleanupDue(
+          enabled: false,
+          interval: MaintenanceInterval.weekly,
+          lastRunAt: null,
+          now: now,
+        ),
         isFalse,
       );
       expect(
-        isWeeklyCleanupDue(
+        isCleanupDue(
           enabled: false,
+          interval: MaintenanceInterval.weekly,
           lastRunAt: now.subtract(const Duration(days: 90)),
           now: now,
         ),
@@ -23,15 +30,21 @@ void main() {
 
     test('runs on the first launch after it is switched on', () {
       expect(
-        isWeeklyCleanupDue(enabled: true, lastRunAt: null, now: now),
+        isCleanupDue(
+          enabled: true,
+          interval: MaintenanceInterval.weekly,
+          lastRunAt: null,
+          now: now,
+        ),
         isTrue,
       );
     });
 
     test('does not run again inside the week', () {
       expect(
-        isWeeklyCleanupDue(
+        isCleanupDue(
           enabled: true,
+          interval: MaintenanceInterval.weekly,
           lastRunAt: now.subtract(const Duration(days: 6, hours: 23)),
           now: now,
         ),
@@ -41,16 +54,18 @@ void main() {
 
     test('runs once a week has passed', () {
       expect(
-        isWeeklyCleanupDue(
+        isCleanupDue(
           enabled: true,
+          interval: MaintenanceInterval.weekly,
           lastRunAt: now.subtract(const Duration(days: 7)),
           now: now,
         ),
         isTrue,
       );
       expect(
-        isWeeklyCleanupDue(
+        isCleanupDue(
           enabled: true,
+          interval: MaintenanceInterval.weekly,
           lastRunAt: now.subtract(const Duration(days: 21)),
           now: now,
         ),

@@ -142,14 +142,15 @@ Future<void> _start(List<String> args, LaunchLog log) async {
   // anything, and follow the screen from then on.
   final ScheduledMaintenanceService maintenance =
       sl<ScheduledMaintenanceService>()
-        ..weeklyCleanupEnabled =
-            settingsCubit.state.maintenance.weeklyTempCleanupEnabled
+        ..tempCleanupEnabled =
+            settingsCubit.state.maintenance.tempCleanupEnabled
+        ..cleanupInterval = settingsCubit.state.maintenance.tempCleanupInterval
         ..idlePurgeEnabled =
             settingsCubit.state.maintenance.purgeRamOnIdleEnabled
         ..lastCleanupAt = settingsCubit.state.maintenance.lastTempCleanupAt;
   settingsCubit.stream.listen((SettingsState state) {
-    maintenance.weeklyCleanupEnabled =
-        state.maintenance.weeklyTempCleanupEnabled;
+    maintenance.tempCleanupEnabled = state.maintenance.tempCleanupEnabled;
+    maintenance.cleanupInterval = state.maintenance.tempCleanupInterval;
     maintenance.idlePurgeEnabled = state.maintenance.purgeRamOnIdleEnabled;
   });
   settingsCubit.onPurgeRamOnFocusModeStartChanged =

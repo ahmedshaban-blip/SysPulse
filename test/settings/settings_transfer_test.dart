@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/features/settings/domain/entities/app_language.dart';
 import 'package:syspulse/features/settings/domain/entities/settings_snapshot.dart';
+import 'package:syspulse/features/settings/domain/entities/maintenance_interval.dart';
 import 'package:syspulse/features/settings/domain/entities/network_metric_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
@@ -33,7 +34,10 @@ void main() {
     await cubit.setNetworkMetricMode(NetworkMetricMode.uploadOnly);
     await cubit.setShowCompactNetworkSpeed(false);
     await cubit.setShowExpandedNetworkSpeed(true);
-    await cubit.setWeeklyTempCleanupEnabled(true);
+    await cubit.setTempCleanupEnabled(true);
+    await cubit.setTempCleanupInterval(
+      const MaintenanceInterval(30, MaintenanceIntervalUnit.minutes),
+    );
     await cubit.setPurgeRamOnIdleEnabled(true);
     await cubit.setPurgeRamOnFocusModeStart(false);
     await cubit.recordTempCleanup(DateTime(2026, 12, 1, 9, 30));

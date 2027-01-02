@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'maintenance_interval.dart';
+
 /// The three automatic jobs, and when the temp cleanup last ran.
 ///
 /// Every one of them is off or on its own: a weekly cleanup that empties the
@@ -7,15 +9,19 @@ import 'package:equatable/equatable.dart';
 /// when Focus Mode starts.
 class MaintenanceSettings extends Equatable {
   const MaintenanceSettings({
-    this.weeklyTempCleanupEnabled = false,
+    this.tempCleanupEnabled = false,
+    this.tempCleanupInterval = MaintenanceInterval.weekly,
     this.lastTempCleanupAt,
     this.purgeRamOnIdleEnabled = false,
     this.purgeRamOnFocusModeStart = true,
   });
 
-  /// Empties the user and Windows temp folders once a week. Nothing else is
-  /// ever touched by the automatic run.
-  final bool weeklyTempCleanupEnabled;
+  /// Empties the user and Windows temp folders on the interval below. Nothing
+  /// else is ever touched by the automatic run.
+  final bool tempCleanupEnabled;
+
+  /// How often that run happens: a number and a unit, weekly by default.
+  final MaintenanceInterval tempCleanupInterval;
 
   /// When the weekly cleanup last finished. Null until it has run once.
   final DateTime? lastTempCleanupAt;
@@ -28,15 +34,16 @@ class MaintenanceSettings extends Equatable {
   final bool purgeRamOnFocusModeStart;
 
   MaintenanceSettings copyWith({
-    bool? weeklyTempCleanupEnabled,
+    bool? tempCleanupEnabled,
+    MaintenanceInterval? tempCleanupInterval,
     DateTime? lastTempCleanupAt,
     bool clearLastTempCleanup = false,
     bool? purgeRamOnIdleEnabled,
     bool? purgeRamOnFocusModeStart,
   }) {
     return MaintenanceSettings(
-      weeklyTempCleanupEnabled:
-          weeklyTempCleanupEnabled ?? this.weeklyTempCleanupEnabled,
+      tempCleanupEnabled: tempCleanupEnabled ?? this.tempCleanupEnabled,
+      tempCleanupInterval: tempCleanupInterval ?? this.tempCleanupInterval,
       lastTempCleanupAt: clearLastTempCleanup
           ? null
           : (lastTempCleanupAt ?? this.lastTempCleanupAt),
@@ -49,7 +56,8 @@ class MaintenanceSettings extends Equatable {
 
   @override
   List<Object?> get props => <Object?>[
-        weeklyTempCleanupEnabled,
+        tempCleanupEnabled,
+        tempCleanupInterval,
         lastTempCleanupAt,
         purgeRamOnIdleEnabled,
         purgeRamOnFocusModeStart,

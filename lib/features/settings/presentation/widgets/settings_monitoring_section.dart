@@ -121,8 +121,8 @@ class SettingsMonitoringSection extends StatelessWidget {
         ),
         SettingsToggleTile(
           label: strings.weeklyCleanup,
-          value: maintenance.weeklyTempCleanupEnabled,
-          onChanged: cubit.setWeeklyTempCleanupEnabled,
+          value: maintenance.tempCleanupEnabled,
+          onChanged: cubit.setTempCleanupEnabled,
         ),
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 4),

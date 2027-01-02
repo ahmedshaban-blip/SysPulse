@@ -5,6 +5,7 @@ import '../domain/entities/advanced_settings.dart';
 import '../domain/entities/app_language.dart';
 import '../domain/entities/data_settings.dart';
 import '../domain/entities/general_settings.dart';
+import '../domain/entities/maintenance_interval.dart';
 import '../domain/entities/maintenance_settings.dart';
 import '../domain/entities/network_metric_mode.dart';
 import '../domain/entities/monitoring_settings.dart';
@@ -131,10 +132,21 @@ SettingsSnapshot readSettings(SharedPreferences prefs) {
       ),
     ),
     maintenance: MaintenanceSettings(
-      weeklyTempCleanupEnabled: r.boolValue(
-        SettingsPrefsKeys.weeklyTempCleanup,
-        defaults.maintenance.weeklyTempCleanupEnabled,
+      // An install from before intervals has only the weekly switch. Its
+      // choice carries over as the switch, and the interval it was running -
+      // one week - is what it keeps, so nothing about its behaviour changes
+      // until the user picks something else.
+      tempCleanupEnabled: r.boolValue(
+        SettingsPrefsKeys.tempCleanupEnabled,
+        r.boolValue(
+          SettingsPrefsKeys.weeklyTempCleanup,
+          defaults.maintenance.tempCleanupEnabled,
+        ),
       ),
+      tempCleanupInterval: MaintenanceInterval.tryParse(
+            r.textValue(SettingsPrefsKeys.tempCleanupInterval),
+          ) ??
+          defaults.maintenance.tempCleanupInterval,
       lastTempCleanupAt:
           DateTime.tryParse(r.textValue(SettingsPrefsKeys.lastTempCleanup) ?? ''),
       purgeRamOnIdleEnabled: r.boolValue(

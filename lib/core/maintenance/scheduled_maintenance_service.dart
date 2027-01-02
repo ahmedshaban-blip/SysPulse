@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 
 import '../diagnostics/launch_log.dart';
+import '../../features/settings/domain/entities/maintenance_interval.dart';
 import '../windows/win32_disk_cleaner_service.dart';
 
 /// The only two folders the automatic cleanup is allowed to empty. A manual run
@@ -14,9 +15,9 @@ const Set<String> automaticCleanupTargetIds = <String>{
   'windows_temp',
 };
 
-/// A weekly run is a week after the last one, not "once per calendar week":
-/// the app is not always running at the same hour.
-const Duration weeklyCleanupInterval = Duration(days: 7);
+/// What a caller that never sets an interval gets: the weekly run the app had
+/// before intervals existed.
+const MaintenanceInterval defaultCleanupInterval = MaintenanceInterval.weekly;
 
 /// The machine has to be quiet this long before the idle trim may run.
 const Duration idlePurgeRequiredIdle = Duration(minutes: 10);
@@ -25,16 +26,17 @@ const Duration idlePurgeRequiredIdle = Duration(minutes: 10);
 /// over.
 const Duration idlePurgeCooldown = Duration(minutes: 30);
 
-/// Whether the weekly temp cleanup should run now. Pure, so the whole schedule
-/// is testable without a clock or a disk.
-bool isWeeklyCleanupDue({
+/// Whether the temp cleanup should run now. Pure, so the whole schedule is
+/// testable without a clock or a disk.
+bool isCleanupDue({
   required bool enabled,
+  required MaintenanceInterval interval,
   DateTime? lastRunAt,
   required DateTime now,
 }) {
   if (!enabled) return false;
   if (lastRunAt == null) return true;
-  return now.difference(lastRunAt) >= weeklyCleanupInterval;
+  return !now.isBefore(interval.nextDueAt(lastRunAt));
 }
 
 /// Whether the idle RAM trim should run now. Same shape as the weekly check:
@@ -150,7 +152,7 @@ class ScheduledMaintenanceService {
     DateTime Function()? now,
     Future<void> Function()? purgeRam,
     void Function(MaintenanceRun run)? onCleanupFinished,
-    Duration checkInterval = const Duration(hours: 3),
+    Duration checkInterval = const Duration(minutes: 1),
   })  : _cleaner = cleaner,
         _log = log,
         _idle = idle ?? Win32IdleSource(),
@@ -175,10 +177,14 @@ class ScheduledMaintenanceService {
   DateTime? lastCleanupAt;
   DateTime? lastIdlePurgeAt;
 
-  /// Whether the weekly run is switched on and the idle trim is switched on.
+  /// Whether the temp cleanup is switched on and the idle trim is switched on.
   /// The owner sets these from the settings screen; both default to off.
-  bool weeklyCleanupEnabled = false;
+  bool tempCleanupEnabled = false;
   bool idlePurgeEnabled = false;
+
+  /// How often the temp cleanup runs. The screen owns this; weekly is what a
+  /// caller that never sets it gets.
+  MaintenanceInterval cleanupInterval = defaultCleanupInterval;
 
   /// Checks now, then every [checkInterval]. The first check is delayed so a
   /// launch is never held up by a cleanup.
@@ -205,8 +211,9 @@ class ScheduledMaintenanceService {
   Future<MaintenanceRun?> checkNow() async {
     if (_running) return null;
     final DateTime now = _now();
-    if (!isWeeklyCleanupDue(
-      enabled: weeklyCleanupEnabled,
+    if (!isCleanupDue(
+      enabled: tempCleanupEnabled,
+      interval: cleanupInterval,
       lastRunAt: lastCleanupAt,
       now: now,
     )) {

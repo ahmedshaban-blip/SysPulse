@@ -49,8 +49,9 @@ String encodeSettings(SettingsSnapshot snapshot) {
       'diagnosticsEnabled': snapshot.advanced.diagnosticsEnabled,
     },
     'maintenance': <String, Object?>{
-      'weeklyTempCleanupEnabled':
-          snapshot.maintenance.weeklyTempCleanupEnabled,
+      'tempCleanupEnabled': snapshot.maintenance.tempCleanupEnabled,
+      'tempCleanupInterval':
+          snapshot.maintenance.tempCleanupInterval.storageValue,
       'lastTempCleanupAt':
           snapshot.maintenance.lastTempCleanupAt?.toIso8601String(),
       'purgeRamOnIdleEnabled': snapshot.maintenance.purgeRamOnIdleEnabled,

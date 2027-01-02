@@ -39,6 +39,12 @@ class SettingsPrefsKeys {
   static const String logRetention = 'syspulse_settings_log_retention_v1';
   static const String diagnostics = 'syspulse_settings_diagnostics_v1';
 
+  /// The interval and its switch. The old weekly switch is kept beside them so
+  /// an install that predates intervals keeps the choice it made.
+  static const String tempCleanupEnabled =
+      'syspulse_settings_temp_cleanup_enabled_v1';
+  static const String tempCleanupInterval =
+      'syspulse_settings_temp_cleanup_interval_v1';
   static const String weeklyTempCleanup =
       'syspulse_settings_weekly_temp_cleanup_v1';
   static const String lastTempCleanup = 'syspulse_settings_last_temp_cleanup_v1';

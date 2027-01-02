@@ -116,8 +116,12 @@ Future<void> writeSettings(
   );
 
   await prefs.setBool(
-    SettingsPrefsKeys.weeklyTempCleanup,
-    snapshot.maintenance.weeklyTempCleanupEnabled,
+    SettingsPrefsKeys.tempCleanupEnabled,
+    snapshot.maintenance.tempCleanupEnabled,
+  );
+  await prefs.setString(
+    SettingsPrefsKeys.tempCleanupInterval,
+    snapshot.maintenance.tempCleanupInterval.storageValue,
   );
   final DateTime? lastCleanup = snapshot.maintenance.lastTempCleanupAt;
   if (lastCleanup == null) {

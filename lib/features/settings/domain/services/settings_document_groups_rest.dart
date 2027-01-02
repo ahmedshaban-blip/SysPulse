@@ -1,5 +1,6 @@
 import '../entities/advanced_settings.dart';
 import '../entities/data_settings.dart';
+import '../entities/maintenance_interval.dart';
 import '../entities/maintenance_settings.dart';
 import '../entities/notification_settings.dart';
 import '../entities/settings_snapshot.dart';
@@ -44,11 +45,17 @@ MaintenanceSettings maintenanceFromDocument(
   final MaintenanceSettings base = current.maintenance;
   final DateTime? lastRun = documentDate(group['lastTempCleanupAt']);
   return MaintenanceSettings(
-    weeklyTempCleanupEnabled: documentBool(
+    tempCleanupEnabled: documentBool(
       group,
-      'weeklyTempCleanupEnabled',
-      base.weeklyTempCleanupEnabled,
+      'tempCleanupEnabled',
+      base.tempCleanupEnabled,
     ),
+    tempCleanupInterval: MaintenanceInterval.tryParse(
+          group['tempCleanupInterval'] is String
+              ? group['tempCleanupInterval']! as String
+              : null,
+        ) ??
+        base.tempCleanupInterval,
     lastTempCleanupAt: lastRun ?? base.lastTempCleanupAt,
     purgeRamOnIdleEnabled: documentBool(
       group,

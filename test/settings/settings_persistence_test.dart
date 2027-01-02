@@ -86,14 +86,14 @@ void main() {
 
   test('the maintenance settings survive a relaunch', () async {
     final SettingsCubit first = await relaunch();
-    await first.setWeeklyTempCleanupEnabled(true);
+    await first.setTempCleanupEnabled(true);
     await first.setPurgeRamOnIdleEnabled(true);
     await first.setPurgeRamOnFocusModeStart(false);
     final DateTime ran = DateTime(2026, 12, 1, 9, 30);
     await first.recordTempCleanup(ran);
 
     final SettingsCubit second = await relaunch();
-    expect(second.state.maintenance.weeklyTempCleanupEnabled, isTrue);
+    expect(second.state.maintenance.tempCleanupEnabled, isTrue);
     expect(second.state.maintenance.purgeRamOnIdleEnabled, isTrue);
     expect(second.state.maintenance.purgeRamOnFocusModeStart, isFalse);
     expect(second.state.maintenance.lastTempCleanupAt, ran);
