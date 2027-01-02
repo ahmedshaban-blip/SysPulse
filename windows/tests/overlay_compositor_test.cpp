@@ -586,6 +586,132 @@ void TestHoverTiming() {
         "an animation in progress is not restarted");
 }
 
+
+// The regression 1.5.18 shipped: the hover timer returned as soon as the
+// decision was "nothing to decide", and that is exactly what the decision says
+// while an animation is running. The grow took one step, froze with the
+// animating flag set, and the widget never opened - which also meant it was
+// still compact, so no press could ever start a drag.
+//
+// These run the two functions in the same order the window procedure does, with
+// the same state carried between ticks, so the path that broke is the path
+// under test.
+struct HoverSim {
+  unsigned long long enter_tick = 0;
+  unsigned long long exit_tick = 0;
+  bool animating = false;
+  double grow = 0.0;
+  unsigned long long anim_start = 0;
+  double anim_from = 0.0;
+  double anim_to = 0.0;
+  bool timer_running = true;
+  bool was_button_down = false;
+
+  void Tick(unsigned long long now, bool inside, bool button_down) {
+    // WM_LBUTTONDOWN freezes whatever the hover had in flight, so the widget
+    // keeps one size for the whole gesture.
+    if (button_down && !was_button_down) {
+      animating = false;
+      anim_from = grow;
+      anim_to = grow;
+    }
+    was_button_down = button_down;
+
+    overlay::HoverInput in;
+    in.inside = inside;
+    in.left_button_down = button_down;
+    in.animating = animating;
+    in.grow = grow;
+    in.now_ms = now;
+    in.enter_tick = enter_tick;
+    in.exit_tick = exit_tick;
+
+    const overlay::HoverDecision decision = overlay::DecideHover(in);
+    enter_tick = decision.enter_tick;
+    exit_tick = decision.exit_tick;
+    const overlay::HoverTick plan = overlay::PlanHoverTick(in, decision);
+
+    if (plan.start_animation) {
+      animating = true;
+      anim_from = grow;
+      anim_to = overlay::HoverTargetGrow(decision.action);
+      anim_start = now;
+    }
+    if (plan.step_animation) {
+      grow = overlay::AnimatedGrow(anim_from, anim_to,
+                                   static_cast<double>(now - anim_start), 220.0);
+      if (now - anim_start >= 220) {
+        animating = false;
+        grow = anim_to;
+      }
+    }
+    if (plan.kill_timer) timer_running = false;
+  }
+};
+
+void TestHoverTickKeepsTheAnimationRunning() {
+  // The exact assertion the old code failed: while an animation is running the
+  // decision is "nothing", and that must still step the animation.
+  overlay::HoverInput animating;
+  animating.inside = true;
+  animating.animating = true;
+  animating.grow = 0.2;
+  animating.now_ms = 5000;
+  const overlay::HoverDecision decision = overlay::DecideHover(animating);
+  Check(decision.action == overlay::HoverAction::kNone,
+        "an animation in progress asks for no new decision");
+  const overlay::HoverTick plan = overlay::PlanHoverTick(animating, decision);
+  Check(plan.step_animation,
+        "a tick during an animation still steps it (the 1.5.18 regression)");
+  Check(!plan.start_animation, "a running animation is not restarted");
+  Check(!plan.kill_timer, "the timer is not killed while it is animating");
+
+  // And the whole way through: rest on the widget and it opens completely.
+  HoverSim sim;
+  unsigned long long now = 1000;
+  for (int tick = 0; tick < 120 && sim.grow < 1.0; ++tick) {
+    sim.Tick(now, true, false);
+    now += 16;
+  }
+  CheckNear(static_cast<int>(sim.grow * 1000), 1000, 0,
+            "resting on the widget opens it all the way");
+  Check(!sim.animating, "the animation ends instead of staying stuck on");
+  Check(sim.timer_running, "the timer stays alive while the pointer is on it");
+  Check(sim.grow >= 0.5,
+        "the widget is open, so a press lands on its body and can drag it");
+
+  // A sweep across it still opens nothing, all the way through.
+  HoverSim sweep;
+  unsigned long long sweep_now = 2000;
+  for (int tick = 0; tick < 20; ++tick) {
+    sweep.Tick(sweep_now, true, false);
+    sweep_now += 16;
+  }
+  for (int tick = 0; tick < 40; ++tick) {
+    sweep.Tick(sweep_now, false, false);
+    sweep_now += 16;
+  }
+  CheckNear(static_cast<int>(sweep.grow * 1000), 0, 0,
+            "a pointer that crosses the widget never opens it");
+
+  // Pressing while it is opening keeps it one size and it does not open under
+  // the press; the animation is not left running behind the drag.
+  HoverSim pressed;
+  unsigned long long press_now = 3000;
+  for (int tick = 0; tick < 40 && pressed.grow < 0.4; ++tick) {
+    pressed.Tick(press_now, true, false);
+    press_now += 16;
+  }
+  const double frozen = pressed.grow;
+  for (int tick = 0; tick < 40; ++tick) {
+    pressed.Tick(press_now, true, true);
+    press_now += 16;
+  }
+  CheckNear(static_cast<int>(pressed.grow * 1000),
+            static_cast<int>(frozen * 1000), 0,
+            "a held button stops the widget growing under the press");
+}
+
 }  // namespace
 
 int main() {
@@ -605,6 +731,7 @@ int main() {
   TestFrameQuestions();
   TestDragHelpers();
   TestHoverTiming();
+  TestHoverTickKeepsTheAnimationRunning();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);

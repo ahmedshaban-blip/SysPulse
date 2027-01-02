@@ -911,8 +911,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           overlay::HitTestWidth(client.right - client.left, OverlayWidth());
 
       // The compact square is a button, not a handle: a click opens the
-      // dashboard and never starts a drag.
-      const bool compact = OverlayGrow() < 0.5 && !g_state.overlay_expanded;
+      // dashboard and never starts a drag. Only at rest, though: a widget that
+      // is still opening was pressed while the pointer was on it, and that
+      // press has to be able to drag it.
+      const bool compact = g_state.overlay_grow <= 0.0 &&
+                           !g_state.overlay_expanded &&
+                           !g_state.overlay_anim_active;
       const bool on_button =
           !compact &&
           (PointInRectCoords(cx, cy, w - 70, 16, w - 34, 56) ||
@@ -1094,22 +1098,17 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         const overlay::HoverDecision decision = overlay::DecideHover(hover);
         g_state.overlay_hover_enter_tick = decision.enter_tick;
         g_state.overlay_hover_exit_tick = decision.exit_tick;
-        if (decision.action == overlay::HoverAction::kNone) {
-          if (!inside && g_state.overlay_grow <= 0.0) {
-            ::KillTimer(hwnd, kTimerOverlayHover);
-          }
-          return 0;
-        }
-
-        const double target =
-            decision.action == overlay::HoverAction::kGrow ? 1.0 : 0.0;
-        if (!g_state.overlay_anim_active && g_state.overlay_grow != target) {
+        // What this tick does with the animation is decided in the header:
+        // a decision of nothing to do can also mean an animation is already
+        // running, and an animation in flight still has to be stepped.
+        const overlay::HoverTick plan = overlay::PlanHoverTick(hover, decision);
+        if (plan.start_animation) {
           g_state.overlay_anim_active = true;
           g_state.overlay_anim_from = g_state.overlay_grow;
-          g_state.overlay_anim_to = target;
+          g_state.overlay_anim_to = overlay::HoverTargetGrow(decision.action);
           g_state.overlay_anim_start_tick = ::GetTickCount64();
         }
-        if (g_state.overlay_anim_active) {
+        if (plan.step_animation) {
           const double elapsed = static_cast<double>(
               ::GetTickCount64() - g_state.overlay_anim_start_tick);
           const double progress = std::clamp(elapsed / kOverlayAnimMs, 0.0, 1.0);
@@ -1126,7 +1125,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
             g_state.overlay_grow = g_state.overlay_anim_to;
             ResizeOverlayAnchored(hwnd);
           }
-        } else if (!inside) {
+        }
+        if (plan.kill_timer) {
           ::KillTimer(hwnd, kTimerOverlayHover);
         }
       }

@@ -757,6 +757,41 @@ inline HoverDecision DecideHover(const HoverInput& in) {
   return out;
 }
 
+
+/// Where an animation is heading.
+inline double HoverTargetGrow(HoverAction action) {
+  return action == HoverAction::kGrow ? 1.0 : 0.0;
+}
+
+/// What one tick of the hover timer actually does, worked out from the decision
+/// and the state it was taken in.
+///
+/// This exists because of a real regression: the tick used to return as soon as
+/// the decision was that there was nothing to do, which is exactly what
+/// DecideHover answers while an animation is running. The grow therefore took
+/// one step, froze, and left the animating flag set for ever, so the widget
+/// never opened and, being still compact, never dragged either. A tick that is
+/// already animating must always advance the animation, whatever the pointer
+/// decided.
+struct HoverTick {
+  bool start_animation = false;
+  bool step_animation = false;
+  bool kill_timer = false;
+};
+
+inline HoverTick PlanHoverTick(const HoverInput& in,
+                               const HoverDecision& decision) {
+  HoverTick out;
+  if (decision.action != HoverAction::kNone && !in.animating &&
+      in.grow != HoverTargetGrow(decision.action)) {
+    out.start_animation = true;
+  }
+  // The animation runs whether this tick started it or found it running.
+  out.step_animation = in.animating || out.start_animation;
+  out.kill_timer = !in.inside && !out.step_animation && in.grow <= 0.0;
+  return out;
+}
+
 }  // namespace overlay
 
 #endif  // RUNNER_OVERLAY_COMPOSITOR_H_
