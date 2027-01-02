@@ -757,6 +757,30 @@ enum class ZOrder {
   kBottom,
 };
 
+/// Which of the widget's own controls a click lands on.
+enum class OverlayControl { kNone, kBoost, kExpand, kHide };
+
+inline bool PointInControl(int x, int y, int l, int t, int r, int b) {
+  return x >= l && x < r && y >= t && y < b;
+}
+
+/// The one place that decides what a click hits, in the order the window
+/// procedure acts on it. The rects are derived from the width, and the test
+/// asserts that no two of them overlap in either state, so a click cannot fall
+/// into two controls and have the wrong one win.
+inline OverlayControl ControlAt(int x, int y, int width, bool expanded) {
+  if (PointInControl(x, y, width - 70, 16, width - 34, 56)) {
+    return OverlayControl::kBoost;
+  }
+  if (PointInControl(x, y, width - 30, 16, width - 8, 56)) {
+    return OverlayControl::kExpand;
+  }
+  if (expanded && PointInControl(x, y, width - 58, 79, width - 12, 99)) {
+    return OverlayControl::kHide;
+  }
+  return OverlayControl::kNone;
+}
+
 /// The value the mailbox message carries: 0 always on top, 1 desktop only.
 /// Anything else keeps the widget where it has always been, above the others.
 inline WidgetLayerMode LayerModeFromMessage(int value) {

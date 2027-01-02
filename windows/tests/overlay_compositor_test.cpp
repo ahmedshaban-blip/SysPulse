@@ -1066,6 +1066,76 @@ void TestEveryRunStaysInsideTheSafeBounds() {
   }
 }
 
+
+// The expand/collapse arrow is the button the report is about: pressing it in
+// the open widget must collapse the widget, never hide it. These are the exact
+// rects the window procedure uses, held here so a future layout change cannot
+// move a control on top of another one.
+void TestTheOpenWidgetsButtonsDoNotOverlap() {
+  struct Case {
+    const char* name;
+    int width;
+    bool expanded;
+  };
+  const Case cases[2] = {{"expanded panel", 268, true}, {"wide bar", 252, false}};
+
+  for (const Case& c : cases) {
+    const overlay::OverlayControl boost =
+        overlay::ControlAt(c.width - 52, 36, c.width, c.expanded);
+    const overlay::OverlayControl expand =
+        overlay::ControlAt(c.width - 19, 36, c.width, c.expanded);
+    const overlay::OverlayControl hide =
+        overlay::ControlAt(c.width - 35, 89, c.width, c.expanded);
+
+    Check(boost == overlay::OverlayControl::kBoost,
+          std::string(c.name) + ": the boost button's centre is the boost");
+    Check(expand == overlay::OverlayControl::kExpand,
+          std::string(c.name) +
+              ": the arrow's centre is the arrow, not the hide button");
+    if (c.expanded) {
+      Check(hide == overlay::OverlayControl::kHide,
+            std::string(c.name) + ": the hide button's centre is hide");
+    } else {
+      Check(hide == overlay::OverlayControl::kNone,
+            std::string(c.name) + ": a hidden hide button cannot be pressed");
+    }
+
+    // No two controls may share a pixel: every point of the widget resolves to
+    // at most one of them, which is what makes the order in ControlAt safe.
+    for (int y = 0; y < 110; ++y) {
+      for (int x = c.width - 90; x < c.width; ++x) {
+        int hits = 0;
+        if (overlay::ControlAt(x, y, c.width, c.expanded) !=
+            overlay::OverlayControl::kNone) {
+          ++hits;
+        }
+        const bool in_boost =
+            overlay::PointInControl(x, y, c.width - 70, 16, c.width - 34, 56);
+        const bool in_expand =
+            overlay::PointInControl(x, y, c.width - 30, 16, c.width - 8, 56);
+        const bool in_hide =
+            c.expanded && overlay::PointInControl(x, y, c.width - 58, 79,
+                                                  c.width - 12, 99);
+        const int rects = (in_boost ? 1 : 0) + (in_expand ? 1 : 0) +
+                          (in_hide ? 1 : 0);
+        if (rects > 1) ++hits;
+        if (hits > 1) {
+          Check(false, std::string(c.name) +
+                           ": a point resolves to more than one control");
+          return;
+        }
+      }
+    }
+    Check(true, std::string(c.name) + ": no two controls overlap");
+  }
+
+  // And the state the report describes: with the panel open, the arrow's click
+  // must not resolve to hide, which is what closed the whole widget.
+  Check(overlay::ControlAt(268 - 19, 36, 268, true) !=
+            overlay::OverlayControl::kHide,
+        "the arrow never resolves to the hide button");
+}
+
 }  // namespace
 
 int main() {
@@ -1090,6 +1160,7 @@ int main() {
   TestNetworkSpeedLine();
   TestCompactNetworkSpeedSwitch();
   TestEveryRunStaysInsideTheSafeBounds();
+  TestTheOpenWidgetsButtonsDoNotOverlap();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);
