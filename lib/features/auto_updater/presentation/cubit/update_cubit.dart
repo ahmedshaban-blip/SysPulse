@@ -26,8 +26,9 @@ class UpdateCubit extends Cubit<UpdateState> {
     required this.currentVersion,
     this.downloader,
     required this.now,
-    this.startupDelay = const Duration(seconds: 3),
-    this.checkInterval = const Duration(hours: 1),
+    this.startupDelay = Duration.zero,
+    this.checkInterval = const Duration(minutes: 1),
+    this.jitter,
     this.snoozeLength = const Duration(days: 7),
   }) : super(const UpdateState());
 
@@ -45,23 +46,36 @@ class UpdateCubit extends Cubit<UpdateState> {
   /// The only clock the updater reads; tests move it by hand.
   final DateTime Function() now;
 
-  /// The window is shown first and asked second.
+  /// The window is shown first and asked second. Zero by default: the launch
+  /// check is the point of the launch, and it no longer waits.
   final Duration startupDelay;
 
-  /// The shortest gap between two automatic checks. GitHub allows 60 anonymous
-  /// requests an hour for a whole building, so one check an hour is the floor:
-  /// a release is noticed within the hour, and the limit is never in reach.
+  /// The gap between two automatic checks. The static feed is a file on a CDN,
+  /// not the API, so a minute is affordable: a release is noticed within a
+  /// minute of the workflow publishing it.
   final Duration checkInterval;
+
+  /// Added to each automatic interval so machines that started together do not
+  /// all ask in the same second. Null in tests, where time is moved by hand.
+  final Duration Function()? jitter;
 
   /// How long "Later" keeps the dialog away.
   final Duration snoozeLength;
 
-  /// The launch check: every launch waits out [startupDelay] and then asks,
-  /// unless a check already ran inside [checkInterval].
+  /// The launch check: every launch asks, after [startupDelay] (zero by
+  /// default). The last check is deliberately not consulted here: opening the
+  /// app is the user asking, so a launch always looks. Snooze still holds, and
+  /// a version the user skipped is still skipped.
   Future<void> checkOnStartup() async {
-    await Future<void>.delayed(startupDelay);
+    if (startupDelay > Duration.zero) {
+      await Future<void>.delayed(startupDelay);
+    }
     if (isClosed) return;
-    await checkIfDue();
+    final DateTime at = now();
+    final DateTime? snooze = await preferences.snoozeUntil();
+    if (isClosed) return;
+    if (snooze != null && snooze.isAfter(at)) return;
+    await check();
   }
 
   /// A check the timer asked for. The gate, not the launch, decides here, so a
@@ -77,11 +91,21 @@ class UpdateCubit extends Cubit<UpdateState> {
     await check();
   }
 
-  /// Starts the hourly check. Called once by the host; a second call keeps the
-  /// first timer, so two checks can never run side by side.
+  /// Starts the recurring check. Called once by the host; a second call keeps
+  /// the first timer, so two checks can never run side by side.
   void startPeriodicChecks() {
     if (_periodic != null) return;
-    _periodic = Timer.periodic(checkInterval, (_) => unawaited(checkIfDue()));
+    _scheduleNextCheck();
+  }
+
+  /// One tick, then the next: a timer that reschedules itself so each interval
+  /// can carry its own jitter.
+  void _scheduleNextCheck() {
+    final Duration wait = checkInterval + (jitter?.call() ?? Duration.zero);
+    _periodic = Timer(wait, () {
+      unawaited(checkIfDue());
+      if (!isClosed) _scheduleNextCheck();
+    });
   }
 
   Timer? _periodic;

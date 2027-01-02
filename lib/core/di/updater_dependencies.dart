@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:get_it/get_it.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +41,10 @@ Future<void> registerUpdaterDependencies(GetIt sl) async {
       downloader: sl<UpdateDownloader>(),
       currentVersion: runningVersion,
       now: DateTime.now,
+      // Up to twenty seconds of spread, so a hundred machines that all start
+      // at nine o'clock do not ask the same file in the same second. It does
+      // not change the cadence: the gap is still about a minute.
+      jitter: () => Duration(seconds: Random().nextInt(21)),
     ),
   );
 }

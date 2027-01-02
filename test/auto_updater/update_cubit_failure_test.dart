@@ -53,18 +53,21 @@ void main() {
     expect(cubit.state.release, isNull);
   });
 
-  test('a failed attempt still counts against the one-hour gate', () async {
+  test('a failed attempt is silent and the next launch asks again', () async {
     releases.release = null;
     final UpdateCubit first = launch();
     await first.checkOnStartup();
     expect(preferences.lastCheck, clock.value);
+    expect(first.state.status, UpdateStatus.idle,
+        reason: 'a failed check leaves nothing for the user to see');
 
-    // A relaunch ten minutes later must not retry the failed call.
+    // Every launch asks now, so ten minutes later the app tries again.
     clock.advance(const Duration(minutes: 10));
     final UpdateCubit second = launch();
     await second.checkOnStartup();
 
-    expect(releases.calls, 1);
+    expect(releases.calls, 2);
+    expect(second.state.status, UpdateStatus.idle);
   });
 
   test('a failure does not stop the next hour\'s check from finding the update',

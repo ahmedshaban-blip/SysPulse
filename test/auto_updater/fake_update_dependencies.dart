@@ -143,6 +143,6 @@ UpdateCubit buildUpdateCubit({
     currentVersion: currentVersion,
     now: now,
     startupDelay: startupDelay,
-    checkInterval: checkInterval ?? const Duration(hours: 1),
+    checkInterval: checkInterval ?? const Duration(minutes: 1),
   );
 }
