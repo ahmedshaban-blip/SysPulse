@@ -1,5 +1,6 @@
 import '../entities/advanced_settings.dart';
 import '../entities/data_settings.dart';
+import '../entities/maintenance_settings.dart';
 import '../entities/notification_settings.dart';
 import '../entities/settings_snapshot.dart';
 import 'settings_document_values.dart';
@@ -32,6 +33,32 @@ DataSettings dataFromDocument(
   return current.data.copyWith(
     logRetentionDays: SettingsLimits.retention(
       documentInt(group, 'logRetentionDays', current.data.logRetentionDays),
+    ),
+  );
+}
+
+MaintenanceSettings maintenanceFromDocument(
+  Map<String, Object?> group,
+  SettingsSnapshot current,
+) {
+  final MaintenanceSettings base = current.maintenance;
+  final DateTime? lastRun = documentDate(group['lastTempCleanupAt']);
+  return MaintenanceSettings(
+    weeklyTempCleanupEnabled: documentBool(
+      group,
+      'weeklyTempCleanupEnabled',
+      base.weeklyTempCleanupEnabled,
+    ),
+    lastTempCleanupAt: lastRun ?? base.lastTempCleanupAt,
+    purgeRamOnIdleEnabled: documentBool(
+      group,
+      'purgeRamOnIdleEnabled',
+      base.purgeRamOnIdleEnabled,
+    ),
+    purgeRamOnFocusModeStart: documentBool(
+      group,
+      'purgeRamOnFocusModeStart',
+      base.purgeRamOnFocusModeStart,
     ),
   );
 }

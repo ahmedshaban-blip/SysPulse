@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/core/app/widget_metric_sync.dart';
 import 'package:syspulse/core/windows/overlay_surface_port.dart';
+import 'package:syspulse/features/settings/domain/entities/network_metric_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_layer_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
@@ -12,12 +13,16 @@ import '../settings/fake_settings_dependencies.dart';
 /// overlay, at startup and live, in both directions.
 class _FakeOverlay implements OverlaySurfacePort {
   final List<WidgetLayerMode> layers = <WidgetLayerMode>[];
+  final List<NetworkMetricMode> networks = <NetworkMetricMode>[];
 
   @override
   void showWidgetMetric(WidgetMetric metric) {}
 
   @override
   void showWidgetLayerMode(WidgetLayerMode mode) => layers.add(mode);
+
+  @override
+  void showNetworkMetricMode(NetworkMetricMode mode) => networks.add(mode);
 }
 
 void main() {

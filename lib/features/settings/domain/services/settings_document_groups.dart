@@ -34,6 +34,8 @@ MonitoringSettings monitoringFromDocument(
     widgetMetric: documentMetric(group['widgetMetric'], base.widgetMetric),
     widgetLayerMode:
         documentLayerMode(group['widgetLayerMode'], base.widgetLayerMode),
+    networkMetricMode:
+        documentNetworkMetric(group['networkMetricMode'], base.networkMetricMode),
     heavyCpuPercent: SettingsLimits.cpu(
       documentInt(group, 'heavyCpuPercent', base.heavyCpuPercent),
     ),

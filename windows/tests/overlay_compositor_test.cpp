@@ -817,6 +817,92 @@ void TestCompactSquareDrags() {
   Check(button.window_left == 400, "a press on a button does not move the widget");
 }
 
+
+// The live network speed line: the same number the title bar shows, in the same
+// units, and only the directions the setting asks for.
+void TestNetworkSpeedLine() {
+  Check(overlay::FormatSpeedWide(0) == L"0 KB/s", "nothing moving reads 0 KB/s");
+  Check(overlay::FormatSpeedWide(-12) == L"0 KB/s", "a negative reads 0 KB/s");
+  Check(overlay::FormatSpeedWide(900) == L"0 KB/s",
+        "under a kilobyte still reads 0 KB/s");
+  Check(overlay::FormatSpeedWide(1024) == L"1 KB/s", "a kilobyte reads 1 KB/s");
+  Check(overlay::FormatSpeedWide(430080) == L"420 KB/s",
+        "420 KB reads 420 KB/s");
+  Check(overlay::FormatSpeedWide(2.5 * 1024 * 1024) == L"2.5 MB/s",
+        "2.5 MB reads 2.5 MB/s");
+
+  Check(overlay::NetworkModeFromMessage(0) ==
+            overlay::NetworkMetricMode::kDownloadOnly,
+        "0 is download only");
+  Check(overlay::NetworkModeFromMessage(1) ==
+            overlay::NetworkMetricMode::kUploadOnly,
+        "1 is upload only");
+  Check(overlay::NetworkModeFromMessage(2) == overlay::NetworkMetricMode::kBoth,
+        "2 is both");
+  Check(overlay::NetworkModeFromMessage(99) == overlay::NetworkMetricMode::kBoth,
+        "an unknown value keeps both");
+
+  overlay::LayoutInput in;
+  in.cpu_percent = 30;
+  in.ram_percent = 40;
+  in.net_down_bps = 2.5 * 1024 * 1024;
+  in.net_up_bps = 430080;
+
+  const overlay::Layout both = overlay::WideLayout(in);
+  Check(both.height == 88, "the wide bar made room for the speed line");
+  int arrows = 0;
+  bool saw_down = false;
+  bool saw_up = false;
+  for (const auto& run : both.runs) {
+    if (run.text.rfind(L"\u2193", 0) == 0) {
+      ++arrows;
+      saw_down = run.text.find(L"2.5 MB/s") != std::wstring::npos;
+    }
+    if (run.text.rfind(L"\u2191", 0) == 0) {
+      ++arrows;
+      saw_up = run.text.find(L"420 KB/s") != std::wstring::npos;
+    }
+  }
+  Check(arrows == 2, "both directions draw one line each");
+  Check(saw_down, "the download line carries its own rate");
+  Check(saw_up, "the upload line carries its own rate");
+  CheckLayout(both, "wide with network speed");
+
+  overlay::LayoutInput download = in;
+  download.network_metric_mode = overlay::NetworkMetricMode::kDownloadOnly;
+  const overlay::Layout down_layout = overlay::WideLayout(download);
+  Check(down_layout.runs.size() == both.runs.size() - 1,
+        "download only draws one speed line");
+  CheckLayout(down_layout, "wide download only");
+
+  overlay::LayoutInput upload = in;
+  upload.network_metric_mode = overlay::NetworkMetricMode::kUploadOnly;
+  const overlay::Layout up_layout = overlay::WideLayout(upload);
+  Check(up_layout.runs.size() == both.runs.size() - 1,
+        "upload only draws one speed line");
+  CheckLayout(up_layout, "wide upload only");
+
+  // The expanded panel keeps its size and carries the line as well.
+  const overlay::Layout expanded = overlay::ExpandedLayout(in);
+  Check(expanded.height == 186, "the expanded panel keeps its height");
+  int expanded_arrows = 0;
+  for (const auto& run : expanded.runs) {
+    if (run.text.rfind(L"\u2193", 0) == 0 ||
+        run.text.rfind(L"\u2191", 0) == 0) {
+      ++expanded_arrows;
+    }
+  }
+  Check(expanded_arrows == 2, "the expanded panel carries both speeds");
+  CheckLayout(expanded, "expanded with network speed");
+
+  // The compact square is not where speed goes: it is the handle, and it keeps
+  // exactly the two lines it had.
+  overlay::LayoutInput square = in;
+  square.widget_metric = overlay::WidgetMetric::kCpu;
+  Check(overlay::CompactLayout(square).runs.size() == 2,
+        "the compact square carries no speed line");
+}
+
 }  // namespace
 
 int main() {
@@ -838,6 +924,7 @@ int main() {
   TestHoverTiming();
   TestHoverTickKeepsTheAnimationRunning();
   TestCompactSquareDrags();
+  TestNetworkSpeedLine();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);

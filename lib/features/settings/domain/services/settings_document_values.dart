@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../entities/app_language.dart';
+import '../entities/network_metric_mode.dart';
 import '../entities/widget_layer_mode.dart';
 import '../entities/widget_metric.dart';
 import 'settings_limits.dart';
@@ -37,6 +38,17 @@ WidgetMetric documentMetric(Object? value, WidgetMetric fallback) {
   return fallback;
 }
 
+NetworkMetricMode documentNetworkMetric(
+  Object? value,
+  NetworkMetricMode fallback,
+) {
+  if (value is! String) return fallback;
+  for (final NetworkMetricMode mode in NetworkMetricMode.values) {
+    if (mode.name == value) return mode;
+  }
+  return fallback;
+}
+
 WidgetLayerMode documentLayerMode(Object? value, WidgetLayerMode fallback) {
   if (value is! String) return fallback;
   for (final WidgetLayerMode mode in WidgetLayerMode.values) {
@@ -56,6 +68,13 @@ ThemeMode documentThemeMode(Object? value, ThemeMode fallback) {
     default:
       return fallback;
   }
+}
+
+/// An ISO 8601 timestamp, or null. A value that does not parse reads as if the
+/// key were missing.
+DateTime? documentDate(Object? value) {
+  if (value is! String) return null;
+  return DateTime.tryParse(value);
 }
 
 /// Process names are stored the way Windows spells them, deduplicated, in the

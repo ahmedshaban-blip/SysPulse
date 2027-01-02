@@ -36,6 +36,8 @@ const AppStrings arabicAppStrings = AppStrings(
   widgetAppearsOnPick: 'يظهر الويدجت بمجرد ما تختار',
   trayExit: 'إغلاق SysPulse (استئناف التطبيقات وإيقاف المراقب)',
   cpu: 'المعالج',
+  networkDownArrow: '↓',
+  networkUpArrow: '↑',
   ram: 'الذاكرة',
   diskFree: '{letter}: متاح',
   hideToTrayWatchdog: 'إخفاء إلى شريط النظام (المراقب يعمل)',

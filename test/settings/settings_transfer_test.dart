@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/features/settings/domain/entities/app_language.dart';
 import 'package:syspulse/features/settings/domain/entities/settings_snapshot.dart';
+import 'package:syspulse/features/settings/domain/entities/network_metric_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 
@@ -29,6 +30,11 @@ void main() {
     await cubit.setDailySummary(true);
     await cubit.setLogRetentionDays(120);
     await cubit.setDiagnosticsEnabled(true);
+    await cubit.setNetworkMetricMode(NetworkMetricMode.uploadOnly);
+    await cubit.setWeeklyTempCleanupEnabled(true);
+    await cubit.setPurgeRamOnIdleEnabled(true);
+    await cubit.setPurgeRamOnFocusModeStart(false);
+    await cubit.recordTempCleanup(DateTime(2026, 12, 1, 9, 30));
     return cubit;
   }
 

@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import '../../domain/entities/advanced_settings.dart';
 import '../../domain/entities/data_settings.dart';
 import '../../domain/entities/general_settings.dart';
+import '../../domain/entities/maintenance_settings.dart';
 import '../../domain/entities/monitoring_settings.dart';
 import '../../domain/entities/notification_settings.dart';
 import '../../domain/entities/safety_settings.dart';
@@ -41,6 +42,7 @@ class SettingsState extends Equatable {
   NotificationSettings get notifications => snapshot.notifications;
   DataSettings get data => snapshot.data;
   AdvancedSettings get advanced => snapshot.advanced;
+  MaintenanceSettings get maintenance => snapshot.maintenance;
 
   SettingsState copyWith({
     SettingsSnapshot? snapshot,

@@ -53,6 +53,24 @@ class SettingsStrings {
     required this.widgetLayer,
     required this.layerAlwaysOnTop,
     required this.layerDesktopOnly,
+    required this.networkSpeed,
+    required this.networkDownload,
+    required this.networkUpload,
+    required this.networkBoth,
+    required this.maintenance,
+    required this.weeklyCleanup,
+    required this.weeklyCleanupHint,
+    required this.weeklyCleanupOn,
+    required this.weeklyCleanupOff,
+    required this.lastCleanupNever,
+    required this.lastCleanupAt,
+    required this.idlePurge,
+    required this.idlePurgeHint,
+    required this.idlePurgeOn,
+    required this.idlePurgeOff,
+    required this.focusPurge,
+    required this.focusPurgeOn,
+    required this.focusPurgeOff,
     required this.heavyCpu,
     required this.heavyMemory,
     required this.seconds,
@@ -179,6 +197,33 @@ class SettingsStrings {
   final String widgetLayer;
   final String layerAlwaysOnTop;
   final String layerDesktopOnly;
+
+  /// Which direction the speed readouts show.
+  final String networkSpeed;
+  final String networkDownload;
+  final String networkUpload;
+  final String networkBoth;
+
+  /// The automatic jobs: the weekly temp cleanup, the idle trim and the Focus
+  /// Mode trim.
+  final String maintenance;
+  final String weeklyCleanup;
+
+  /// What the weekly cleanup is allowed to touch, said plainly.
+  final String weeklyCleanupHint;
+  final String weeklyCleanupOn;
+  final String weeklyCleanupOff;
+  final String lastCleanupNever;
+
+  /// `{when}` is the date and time of the last run.
+  final String lastCleanupAt;
+  final String idlePurge;
+  final String idlePurgeHint;
+  final String idlePurgeOn;
+  final String idlePurgeOff;
+  final String focusPurge;
+  final String focusPurgeOn;
+  final String focusPurgeOff;
   final String heavyCpu;
   final String heavyMemory;
   final String seconds;

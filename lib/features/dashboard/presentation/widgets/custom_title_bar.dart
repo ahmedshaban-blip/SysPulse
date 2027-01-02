@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/windows/network_speed.dart';
 import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
@@ -19,6 +20,9 @@ import '../../../overlay_widget/presentation/cubit/overlay_state.dart'
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../../../solo_mode/presentation/widgets/solo_active_pill.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_state.dart';
+import '../../../settings/domain/entities/network_metric_mode.dart';
+import '../../../settings/presentation/cubit/settings_cubit.dart';
+import '../../../settings/presentation/cubit/settings_state.dart';
 
 class CustomTitleBar extends StatelessWidget {
   const CustomTitleBar({super.key});
@@ -86,7 +90,7 @@ class CustomTitleBar extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    const _LiveHeaderTelemetryStrip(),
+                    const Flexible(child: _LiveHeaderTelemetryStrip()),
                   ],
                 ),
               ),
@@ -165,13 +169,22 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.quvlox;
+    final SettingsState settingsState = context.watch<SettingsCubit>().state;
+    final NetworkMetricMode networkMode =
+        settingsState.monitoring.networkMetricMode;
 
     return BlocBuilder<OptimizerCubit, OptimizerState>(
       builder: (context, optState) {
         return BlocBuilder<CleanerCubit, CleanerState>(
           builder: (context, cleanState) {
             final mem = optState.memoryStats;
-            return Row(
+            final NetworkSpeedStats net = optState.networkSpeed;
+            // Shrinks instead of overflowing when the window is narrow: the
+            // strip keeps every value, the type just gets smaller.
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 _HeaderMetricPill(
@@ -203,8 +216,25 @@ class _LiveHeaderTelemetryStrip extends StatelessWidget {
                   ),
                   valueColor: tokens.textPrimary,
                 ),
+                if (networkMode.showsDownload) ...<Widget>[
+                  const SizedBox(width: 8),
+                  _HeaderMetricPill(
+                    label: context.appStrings.networkDownArrow,
+                    value: formatSpeed(net.downloadBytesPerSec),
+                    valueColor: tokens.textPrimary,
+                  ),
+                ],
+                if (networkMode.showsUpload) ...<Widget>[
+                  const SizedBox(width: 8),
+                  _HeaderMetricPill(
+                    label: context.appStrings.networkUpArrow,
+                    value: formatSpeed(net.uploadBytesPerSec),
+                    valueColor: tokens.textPrimary,
+                  ),
+                ],
                 const SizedBox(width: 12),
               ],
+              ),
             );
           },
         );

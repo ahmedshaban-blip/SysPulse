@@ -43,6 +43,10 @@ Future<void> writeSettings(
     SettingsPrefsKeys.widgetLayerMode,
     snapshot.monitoring.widgetLayerMode.name,
   );
+  await prefs.setString(
+    SettingsPrefsKeys.networkMetricMode,
+    snapshot.monitoring.networkMetricMode.name,
+  );
   await prefs.setInt(
     SettingsPrefsKeys.heavyCpu,
     snapshot.monitoring.heavyCpuPercent,
@@ -101,5 +105,27 @@ Future<void> writeSettings(
   await prefs.setBool(
     SettingsPrefsKeys.diagnostics,
     snapshot.advanced.diagnosticsEnabled,
+  );
+
+  await prefs.setBool(
+    SettingsPrefsKeys.weeklyTempCleanup,
+    snapshot.maintenance.weeklyTempCleanupEnabled,
+  );
+  final DateTime? lastCleanup = snapshot.maintenance.lastTempCleanupAt;
+  if (lastCleanup == null) {
+    await prefs.remove(SettingsPrefsKeys.lastTempCleanup);
+  } else {
+    await prefs.setString(
+      SettingsPrefsKeys.lastTempCleanup,
+      lastCleanup.toIso8601String(),
+    );
+  }
+  await prefs.setBool(
+    SettingsPrefsKeys.purgeRamOnIdle,
+    snapshot.maintenance.purgeRamOnIdleEnabled,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.focusPurgeRam,
+    snapshot.maintenance.purgeRamOnFocusModeStart,
   );
 }

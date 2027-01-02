@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/ipc/multi_window_ipc_service.dart';
+import '../../../../core/windows/network_speed.dart';
+import '../../../../core/windows/win32_network_service.dart';
 import '../../../../core/windows/win32_power_plan_service.dart';
 import '../../../../core/windows/win32_process_service.dart';
 import '../../../../core/windows/win32_ram_service.dart';
@@ -23,11 +25,13 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     required Win32PowerPlanService powerPlanService,
     required SharedPreferences prefs,
     required MultiWindowIpcService ipcService,
+    NetworkSpeedSampler? networkSampler,
   })  : _ramService = ramService,
         _processService = processService,
         _powerPlanService = powerPlanService,
         _prefs = prefs,
         _ipcService = ipcService,
+        _networkSampler = networkSampler ?? NetworkSpeedSampler(),
         super(
           OptimizerState(
             autoCleanEnabled:
@@ -56,6 +60,10 @@ class OptimizerCubit extends Cubit<OptimizerState> {
   final Win32PowerPlanService _powerPlanService;
   final SharedPreferences _prefs;
   final MultiWindowIpcService _ipcService;
+
+  /// Turns the interface counters into a speed on the same tick as the rest of
+  /// the telemetry, so every surface shows the same numbers.
+  final NetworkSpeedSampler _networkSampler;
 
   /// The words its messages are built from; the view sets the language.
   OptimizerStrings strings;
@@ -92,6 +100,7 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     final mem = _ramService.getMemoryStats();
     final processCubit = sl<ProcessCubit>();
     final cpu = processCubit.state.totalSystemCpuPercent;
+    final NetworkSpeedStats net = _networkSampler.sample();
 
     final nextRamHistory = <double>[...state.ramHistory, mem.usedPercent];
     if (nextRamHistory.length > _maxHistoryPoints) {
@@ -123,6 +132,7 @@ class OptimizerCubit extends Cubit<OptimizerState> {
         state.copyWith(
           memoryStats: mem,
           cpuPercent: cpu,
+          networkSpeed: net,
           ramHistory: nextRamHistory,
           cpuHistory: nextCpuHistory,
           consecutiveHighSeconds: highSeconds,
@@ -134,6 +144,8 @@ class OptimizerCubit extends Cubit<OptimizerState> {
     final cFreeGb = sl<CleanerCubit>().state.driveStats.freeGb;
     await _ipcService.broadcastTelemetry(<String, dynamic>{
       'cpuPercent': cpu,
+      'netDownBps': net.downloadBytesPerSec,
+      'netUpBps': net.uploadBytesPerSec,
       'ramPercent': mem.usedPercent,
       'ramUsedGb': double.parse(mem.usedGb.toStringAsFixed(1)),
       'ramTotalGb': double.parse(mem.totalGb.toStringAsFixed(1)),

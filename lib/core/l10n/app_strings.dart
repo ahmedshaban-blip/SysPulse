@@ -44,6 +44,8 @@ class AppStrings {
     required this.trayExit,
     required this.cpu,
     required this.ram,
+    required this.networkDownArrow,
+    required this.networkUpArrow,
     required this.diskFree,
     required this.hideToTrayWatchdog,
     required this.systemHealthIndex,
@@ -122,6 +124,11 @@ class AppStrings {
   final String trayExit;
   final String cpu;
   final String ram;
+
+  /// The two arrows that label the speed pills. Symbols, so both languages use
+  /// the same ones.
+  final String networkDownArrow;
+  final String networkUpArrow;
 
   /// `{letter}` is the drive letter.
   final String diskFree;

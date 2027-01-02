@@ -330,8 +330,50 @@ struct Layout {
 // side sends: 0 CPU, 1 memory, 2 both.
 enum class WidgetMetric : int { kCpu = 0, kMemory = 1, kBoth = 2 };
 
+/// Which direction the speed line shows. The values match the order the Dart
+/// side sends: 0 download, 1 upload, 2 both.
+enum class NetworkMetricMode : int {
+  kDownloadOnly = 0,
+  kUploadOnly = 1,
+  kBoth = 2,
+};
+
+/// The value the mailbox message carries. Anything unknown keeps both, which is
+/// what a build that has not been told yet should show.
+inline NetworkMetricMode NetworkModeFromMessage(int value) {
+  switch (value) {
+    case 0:
+      return NetworkMetricMode::kDownloadOnly;
+    case 1:
+      return NetworkMetricMode::kUploadOnly;
+    default:
+      return NetworkMetricMode::kBoth;
+  }
+}
+
+/// Bytes a second as something a person reads: `0 KB/s`, `420 KB/s`,
+/// `2.4 MB/s`. The same steps as the Dart helper, so the widget and the title
+/// bar can never disagree about the same number.
+inline std::wstring FormatSpeedWide(double bytes_per_sec) {
+  const double bytes =
+      (bytes_per_sec > 0 && !std::isnan(bytes_per_sec)) ? bytes_per_sec : 0.0;
+  const double kb = 1024.0;
+  const double mb = kb * 1024.0;
+  wchar_t buf[32];
+  if (bytes < mb) {
+    const double kilobytes = bytes < kb ? 0.0 : bytes / kb;
+    swprintf(buf, 32, L"%.0f KB/s", kilobytes);
+  } else {
+    swprintf(buf, 32, L"%.1f MB/s", bytes / mb);
+  }
+  return std::wstring(buf);
+}
+
 struct LayoutInput {
   WidgetMetric widget_metric = WidgetMetric::kBoth;
+  NetworkMetricMode network_metric_mode = NetworkMetricMode::kBoth;
+  double net_down_bps = 0;
+  double net_up_bps = 0;
   double ram_percent = 0;
   double cpu_percent = 0;
   double c_free_gb = 0;
@@ -375,6 +417,30 @@ inline TextRun MakeRun(std::wstring text, int left, int right, int top, int px,
   run.face = face;
   run.role = role;
   return run;
+}
+
+/// The one line the wide bar and the panel carry: down on the left, up on the
+/// right, and only the directions the setting asks for.
+inline void AppendNetworkRuns(Layout& out, const LayoutInput& in, int top,
+                              int left, int right, int px) {
+  const std::wstring down = L"\u2193 " + FormatSpeedWide(in.net_down_bps);
+  const std::wstring up = L"\u2191 " + FormatSpeedWide(in.net_up_bps);
+  switch (in.network_metric_mode) {
+    case NetworkMetricMode::kDownloadOnly:
+      out.runs.push_back(MakeRun(down, left, right, top, px, Align::kLeft,
+                                 Face::kMono, Role::kLabel));
+      break;
+    case NetworkMetricMode::kUploadOnly:
+      out.runs.push_back(MakeRun(up, left, right, top, px, Align::kRight,
+                                 Face::kMono, Role::kLabel));
+      break;
+    case NetworkMetricMode::kBoth:
+      out.runs.push_back(MakeRun(down, left, left + (right - left) / 2, top, px,
+                                 Align::kLeft, Face::kMono, Role::kLabel));
+      out.runs.push_back(MakeRun(up, left + (right - left) / 2, right, top, px,
+                                 Align::kRight, Face::kMono, Role::kLabel));
+      break;
+  }
 }
 
 // The compact square: one line per metric, label left and percentage right,
@@ -423,11 +489,12 @@ inline Layout CompactLayout(const LayoutInput& in) {
   return out;
 }
 
-// The wide bar: 252x72, label left, percentage right, bar between them.
+// The wide bar: 252x88, label left, percentage right, bar between them, and
+// the live network speed along the bottom.
 inline Layout WideLayout(const LayoutInput& in, int width = 252) {
   Layout out;
   out.width = width;
-  out.height = 72;
+  out.height = 88;
   const int left_end = out.width - 78;
   const int px = 13;
   if (!in.toast.empty()) {
@@ -455,6 +522,7 @@ inline Layout WideLayout(const LayoutInput& in, int width = 252) {
                              Align::kCenter, Face::kSymbol, Role::kAccent));
   out.runs.push_back(MakeRun(L"\u25BC", out.width - 30, out.width - 8, 27, 11,
                              Align::kCenter, Face::kMono, Role::kLabel));
+  AppendNetworkRuns(out, in, 66, 12, out.width - 12, 11);
   return out;
 }
 
@@ -466,11 +534,11 @@ inline Layout ExpandedLayout(const LayoutInput& in) {
   const int w = out.width;
   wchar_t disk[64];
   swprintf(disk, 64, L"C: FREE %.1f GB", in.c_free_gb);
-  out.runs.push_back(MakeRun(disk, 12, w - 92, 83, 11, Align::kLeft, Face::kMono,
+  out.runs.push_back(MakeRun(disk, 12, w - 92, 84, 11, Align::kLeft, Face::kMono,
                              Role::kLabel));
-  out.chips.push_back(RectF{static_cast<float>(w - 58), 79,
-                            static_cast<float>(w - 12), 99});
-  out.runs.push_back(MakeRun(L"Hide", w - 58, w - 12, 83, 11, Align::kCenter,
+  out.chips.push_back(RectF{static_cast<float>(w - 58), 80,
+                            static_cast<float>(w - 12), 100});
+  out.runs.push_back(MakeRun(L"Hide", w - 58, w - 12, 84, 11, Align::kCenter,
                              Face::kMono, Role::kLabel));
 
   const std::wstring names[2] = {in.app1, in.app2};

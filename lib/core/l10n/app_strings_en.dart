@@ -36,6 +36,8 @@ const AppStrings englishAppStrings = AppStrings(
   widgetAppearsOnPick: 'The widget appears as soon as you pick',
   trayExit: 'Exit SysPulse (Resume Apps & Stop Watchdog)',
   cpu: 'CPU',
+  networkDownArrow: '↓',
+  networkUpArrow: '↑',
   ram: 'RAM',
   diskFree: '{letter}: FREE',
   hideToTrayWatchdog: 'Hide to System Tray (Watchdog Active)',

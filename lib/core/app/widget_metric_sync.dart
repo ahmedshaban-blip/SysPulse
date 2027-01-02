@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../features/settings/domain/entities/network_metric_mode.dart';
 import '../../features/settings/domain/entities/widget_layer_mode.dart';
 import '../../features/settings/domain/entities/widget_metric.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
@@ -22,6 +23,7 @@ class WidgetMetricSync {
   void start() {
     port.showWidgetMetric(_settings.state.monitoring.widgetMetric);
     port.showWidgetLayerMode(_settings.state.monitoring.widgetLayerMode);
+    port.showNetworkMetricMode(_settings.state.monitoring.networkMetricMode);
     _subscription = _settings.stream.listen((SettingsState state) {
       final WidgetMetric metric = state.monitoring.widgetMetric;
       if (metric != _lastMetric) {
@@ -33,11 +35,17 @@ class WidgetMetricSync {
         _lastLayer = layer;
         port.showWidgetLayerMode(layer);
       }
+      final NetworkMetricMode network = state.monitoring.networkMetricMode;
+      if (network != _lastNetwork) {
+        _lastNetwork = network;
+        port.showNetworkMetricMode(network);
+      }
     });
   }
 
   WidgetMetric? _lastMetric;
   WidgetLayerMode? _lastLayer;
+  NetworkMetricMode? _lastNetwork;
 
   Future<void> dispose() async {
     await _subscription?.cancel();

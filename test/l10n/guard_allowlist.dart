@@ -27,6 +27,10 @@ const Set<String> allowedNativeLiterals = <String>{
   'SYSPULSE_OVERLAY',
   // Units that follow a number.
   ' MB', ' GB', 'MB', 'GB',
+  // Direction arrows: symbols, the same in both languages. Written as escapes
+  // so the native sources stay plain ASCII for the Windows compiler.
+  r'\u2193 ',
+  r'\u2191 ',
   // Font families, not copy.
   'Segoe UI',
   'Segoe UI Symbol',

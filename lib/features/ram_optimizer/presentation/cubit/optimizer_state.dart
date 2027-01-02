@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/windows/network_speed.dart';
 import '../../../../core/windows/win32_power_plan_service.dart';
 import '../../../../core/windows/win32_ram_service.dart';
 
@@ -30,6 +31,7 @@ class OptimizerState extends Equatable {
       usedPercent: 0,
     ),
     this.cpuPercent = 0.0,
+    this.networkSpeed = const NetworkSpeedStats(),
     this.ramHistory = const <double>[],
     this.cpuHistory = const <double>[],
     this.isPurging = false,
@@ -54,6 +56,9 @@ class OptimizerState extends Equatable {
 
   final SystemMemoryStats memoryStats;
   final double cpuPercent;
+
+  /// What the machine moved over the wire in the last sampling window.
+  final NetworkSpeedStats networkSpeed;
   final List<double> ramHistory;
   final List<double> cpuHistory;
   final bool isPurging;
@@ -87,6 +92,7 @@ class OptimizerState extends Equatable {
   OptimizerState copyWith({
     SystemMemoryStats? memoryStats,
     double? cpuPercent,
+    NetworkSpeedStats? networkSpeed,
     List<double>? ramHistory,
     List<double>? cpuHistory,
     bool? isPurging,
@@ -110,6 +116,7 @@ class OptimizerState extends Equatable {
     return OptimizerState(
       memoryStats: memoryStats ?? this.memoryStats,
       cpuPercent: cpuPercent ?? this.cpuPercent,
+      networkSpeed: networkSpeed ?? this.networkSpeed,
       ramHistory: ramHistory ?? this.ramHistory,
       cpuHistory: cpuHistory ?? this.cpuHistory,
       isPurging: isPurging ?? this.isPurging,
@@ -143,6 +150,7 @@ class OptimizerState extends Equatable {
   List<Object?> get props => <Object?>[
         memoryStats,
         cpuPercent,
+        networkSpeed,
         ramHistory,
         cpuHistory,
         isPurging,

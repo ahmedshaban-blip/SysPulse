@@ -23,6 +23,12 @@ extension SettingsCubitMonitoring on SettingsCubit {
         ),
       );
 
+  Future<void> setNetworkMetricMode(NetworkMetricMode mode) => _apply(
+        state.snapshot.copyWith(
+          monitoring: state.monitoring.copyWith(networkMetricMode: mode),
+        ),
+      );
+
   Future<void> setHeavyCpuPercent(int percent) => _apply(
         state.snapshot.copyWith(
           monitoring: state.monitoring.copyWith(

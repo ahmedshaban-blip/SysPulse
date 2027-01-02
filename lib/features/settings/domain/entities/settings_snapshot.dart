@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'advanced_settings.dart';
 import 'data_settings.dart';
 import 'general_settings.dart';
+import 'maintenance_settings.dart';
 import 'monitoring_settings.dart';
 import 'notification_settings.dart';
 import 'safety_settings.dart';
@@ -16,6 +17,7 @@ class SettingsSnapshot extends Equatable {
     this.notifications = const NotificationSettings(),
     this.data = const DataSettings(),
     this.advanced = const AdvancedSettings(),
+    this.maintenance = const MaintenanceSettings(),
   });
 
   final GeneralSettings general;
@@ -24,6 +26,7 @@ class SettingsSnapshot extends Equatable {
   final NotificationSettings notifications;
   final DataSettings data;
   final AdvancedSettings advanced;
+  final MaintenanceSettings maintenance;
 
   SettingsSnapshot copyWith({
     GeneralSettings? general,
@@ -32,6 +35,7 @@ class SettingsSnapshot extends Equatable {
     NotificationSettings? notifications,
     DataSettings? data,
     AdvancedSettings? advanced,
+    MaintenanceSettings? maintenance,
   }) {
     return SettingsSnapshot(
       general: general ?? this.general,
@@ -40,10 +44,19 @@ class SettingsSnapshot extends Equatable {
       notifications: notifications ?? this.notifications,
       data: data ?? this.data,
       advanced: advanced ?? this.advanced,
+      maintenance: maintenance ?? this.maintenance,
     );
   }
 
   @override
   List<Object?> get props =>
-      <Object?>[general, monitoring, safety, notifications, data, advanced];
+      <Object?>[
+        general,
+        monitoring,
+        safety,
+        notifications,
+        data,
+        advanced,
+        maintenance,
+      ];
 }

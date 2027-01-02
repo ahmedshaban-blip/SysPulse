@@ -32,6 +32,7 @@ class NativeWindowsSurfacesBridge {
   static const int _msgSetWidgetMetric = _wmApp + 10;
   static const int _msgSetStrings = _wmApp + 11;
   static const int _msgSetWidgetLayerMode = _wmApp + 12;
+  static const int _msgSetNetworkMetricMode = _wmApp + 13;
 
   Timer? _actionPollTimer;
   int _cachedMailboxHwnd = 0;
@@ -114,6 +115,15 @@ class NativeWindowsSurfacesBridge {
     PostMessage(hwnd, _msgSetWidgetLayerMode, mode, 0);
   }
 
+  /// 0 download, 1 upload, 2 both. Both native surfaces redraw on the next
+  /// paint.
+  void setNetworkMetricMode(int mode) {
+    if (!Platform.isWindows) return;
+    final hwnd = _mailboxHwnd();
+    if (hwnd == 0) return;
+    PostMessage(hwnd, _msgSetNetworkMetricMode, mode, 0);
+  }
+
   /// 0 CPU, 1 memory, 2 both. The overlay redraws on the next paint.
   void setWidgetMetric(int metric) {
     if (!Platform.isWindows) return;
@@ -191,6 +201,8 @@ class NativeWindowsSurfacesBridge {
     final ramUsed = (telemetry['ramUsedGb'] as num?)?.toDouble() ?? 0.0;
     final ramTotal = (telemetry['ramTotalGb'] as num?)?.toDouble() ?? 0.0;
     final cFree = (telemetry['cFreeGb'] as num?)?.toDouble() ?? 0.0;
+    final netDown = (telemetry['netDownBps'] as num?)?.toDouble() ?? 0.0;
+    final netUp = (telemetry['netUpBps'] as num?)?.toDouble() ?? 0.0;
     final topApps = (telemetry['topApps'] as List<dynamic>?) ?? <dynamic>[];
 
     final sb = StringBuffer()
@@ -204,7 +216,11 @@ class NativeWindowsSurfacesBridge {
       ..write('\t')
       ..write(ramTotal.toStringAsFixed(1))
       ..write('\t')
-      ..write(cFree.toStringAsFixed(1));
+      ..write(cFree.toStringAsFixed(1))
+      ..write('\t')
+      ..write(netDown.toStringAsFixed(0))
+      ..write('\t')
+      ..write(netUp.toStringAsFixed(0));
 
     for (final raw in topApps.take(4)) {
       final item = raw as Map<String, dynamic>;

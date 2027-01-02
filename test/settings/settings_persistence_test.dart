@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syspulse/features/settings/domain/entities/app_language.dart';
+import 'package:syspulse/features/settings/domain/entities/network_metric_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
 
@@ -50,6 +51,32 @@ void main() {
     expect(second.state.monitoring.widgetMetric, WidgetMetric.memory);
     expect(second.state.monitoring.heavyCpuPercent, 40);
     expect(second.state.monitoring.heavyMemoryMb, 1500);
+  });
+
+  test('the network speed choice survives a relaunch', () async {
+    final SettingsCubit first = await relaunch();
+    await first.setNetworkMetricMode(NetworkMetricMode.downloadOnly);
+
+    final SettingsCubit second = await relaunch();
+    expect(
+      second.state.monitoring.networkMetricMode,
+      NetworkMetricMode.downloadOnly,
+    );
+  });
+
+  test('the maintenance settings survive a relaunch', () async {
+    final SettingsCubit first = await relaunch();
+    await first.setWeeklyTempCleanupEnabled(true);
+    await first.setPurgeRamOnIdleEnabled(true);
+    await first.setPurgeRamOnFocusModeStart(false);
+    final DateTime ran = DateTime(2026, 12, 1, 9, 30);
+    await first.recordTempCleanup(ran);
+
+    final SettingsCubit second = await relaunch();
+    expect(second.state.maintenance.weeklyTempCleanupEnabled, isTrue);
+    expect(second.state.maintenance.purgeRamOnIdleEnabled, isTrue);
+    expect(second.state.maintenance.purgeRamOnFocusModeStart, isFalse);
+    expect(second.state.maintenance.lastTempCleanupAt, ran);
   });
 
   test('the safety section survives a relaunch, lists included', () async {

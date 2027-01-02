@@ -20,6 +20,7 @@ String encodeSettings(SettingsSnapshot snapshot) {
       'refreshSeconds': snapshot.monitoring.refreshSeconds,
       'widgetMetric': snapshot.monitoring.widgetMetric.name,
       'widgetLayerMode': snapshot.monitoring.widgetLayerMode.name,
+      'networkMetricMode': snapshot.monitoring.networkMetricMode.name,
       'heavyCpuPercent': snapshot.monitoring.heavyCpuPercent,
       'heavyMemoryMb': snapshot.monitoring.heavyMemoryMb,
     },
@@ -42,6 +43,15 @@ String encodeSettings(SettingsSnapshot snapshot) {
     },
     'advanced': <String, Object?>{
       'diagnosticsEnabled': snapshot.advanced.diagnosticsEnabled,
+    },
+    'maintenance': <String, Object?>{
+      'weeklyTempCleanupEnabled':
+          snapshot.maintenance.weeklyTempCleanupEnabled,
+      'lastTempCleanupAt':
+          snapshot.maintenance.lastTempCleanupAt?.toIso8601String(),
+      'purgeRamOnIdleEnabled': snapshot.maintenance.purgeRamOnIdleEnabled,
+      'purgeRamOnFocusModeStart':
+          snapshot.maintenance.purgeRamOnFocusModeStart,
     },
   };
   return const JsonEncoder.withIndent('  ').convert(document);

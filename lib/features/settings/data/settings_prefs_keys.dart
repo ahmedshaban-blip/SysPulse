@@ -16,6 +16,8 @@ class SettingsPrefsKeys {
   static const String widgetMetric = 'syspulse_settings_widget_metric_v1';
   static const String widgetLayerMode =
       'syspulse_settings_widget_layer_mode_v1';
+  static const String networkMetricMode =
+      'syspulse_settings_network_metric_v1';
   static const String heavyCpu = 'syspulse_settings_heavy_cpu_v1';
   static const String heavyMemory = 'syspulse_settings_heavy_memory_v1';
   static const String confirmKill = 'syspulse_settings_confirm_kill_v1';
@@ -32,6 +34,14 @@ class SettingsPrefsKeys {
   static const String quietEnd = 'syspulse_settings_quiet_end_v1';
   static const String logRetention = 'syspulse_settings_log_retention_v1';
   static const String diagnostics = 'syspulse_settings_diagnostics_v1';
+
+  static const String weeklyTempCleanup =
+      'syspulse_settings_weekly_temp_cleanup_v1';
+  static const String lastTempCleanup = 'syspulse_settings_last_temp_cleanup_v1';
+  static const String purgeRamOnIdle = 'syspulse_settings_purge_ram_idle_v1';
+
+  /// Shared with FocusModeCubit, which reads it at launch. Do not rename.
+  static const String focusPurgeRam = 'syspulse_focus_purge_ram_v1';
 }
 
 /// Typed reads that never throw: a value stored as the wrong type reads as the

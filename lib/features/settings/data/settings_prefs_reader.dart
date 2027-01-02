@@ -5,6 +5,8 @@ import '../domain/entities/advanced_settings.dart';
 import '../domain/entities/app_language.dart';
 import '../domain/entities/data_settings.dart';
 import '../domain/entities/general_settings.dart';
+import '../domain/entities/maintenance_settings.dart';
+import '../domain/entities/network_metric_mode.dart';
 import '../domain/entities/monitoring_settings.dart';
 import '../domain/entities/notification_settings.dart';
 import '../domain/entities/safety_settings.dart';
@@ -53,6 +55,9 @@ SettingsSnapshot readSettings(SharedPreferences prefs) {
       ),
       widgetLayerMode: WidgetLayerMode.fromName(
         r.textValue(SettingsPrefsKeys.widgetLayerMode),
+      ),
+      networkMetricMode: NetworkMetricMode.fromName(
+        r.textValue(SettingsPrefsKeys.networkMetricMode),
       ),
       heavyCpuPercent: SettingsLimits.cpu(
         r.intValue(
@@ -115,6 +120,22 @@ SettingsSnapshot readSettings(SharedPreferences prefs) {
           SettingsPrefsKeys.logRetention,
           defaults.data.logRetentionDays,
         ),
+      ),
+    ),
+    maintenance: MaintenanceSettings(
+      weeklyTempCleanupEnabled: r.boolValue(
+        SettingsPrefsKeys.weeklyTempCleanup,
+        defaults.maintenance.weeklyTempCleanupEnabled,
+      ),
+      lastTempCleanupAt:
+          DateTime.tryParse(r.textValue(SettingsPrefsKeys.lastTempCleanup) ?? ''),
+      purgeRamOnIdleEnabled: r.boolValue(
+        SettingsPrefsKeys.purgeRamOnIdle,
+        defaults.maintenance.purgeRamOnIdleEnabled,
+      ),
+      purgeRamOnFocusModeStart: r.boolValue(
+        SettingsPrefsKeys.focusPurgeRam,
+        defaults.maintenance.purgeRamOnFocusModeStart,
       ),
     ),
     advanced: AdvancedSettings(

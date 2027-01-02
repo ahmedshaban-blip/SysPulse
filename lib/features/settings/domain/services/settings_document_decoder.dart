@@ -34,6 +34,7 @@ SettingsSnapshot? decodeSettings(String raw, SettingsSnapshot current) {
   final Map<String, Object?>? notifications = group('notifications');
   final Map<String, Object?>? data = group('data');
   final Map<String, Object?>? advanced = group('advanced');
+  final Map<String, Object?>? maintenance = group('maintenance');
   if (!recognised) return null;
 
   return SettingsSnapshot(
@@ -52,5 +53,8 @@ SettingsSnapshot? decodeSettings(String raw, SettingsSnapshot current) {
     advanced: advanced == null
         ? current.advanced
         : advancedFromDocument(advanced, current),
+    maintenance: maintenance == null
+        ? current.maintenance
+        : maintenanceFromDocument(maintenance, current),
   );
 }

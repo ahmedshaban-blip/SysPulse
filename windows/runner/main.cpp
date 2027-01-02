@@ -43,12 +43,13 @@ constexpr UINT kMsgClearMailbox = WM_APP + 9;
 constexpr UINT kMsgSetWidgetMetric = WM_APP + 10;
 constexpr UINT kMsgSetStrings = WM_APP + 11;
 constexpr UINT kMsgSetWidgetLayerMode = WM_APP + 12;
+constexpr UINT kMsgSetNetworkMetricMode = WM_APP + 13;
 
 constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
 
 constexpr int kOverlayCompactW = 252;
-constexpr int kOverlayCompactH = 72;
+constexpr int kOverlayCompactH = 88;
 constexpr int kOverlayExpandedW = 268;
 constexpr int kOverlayExpandedH = 186;
 
@@ -65,7 +66,7 @@ constexpr ULONGLONG kOverlayHoverEnterDelayMs = overlay::kHoverEnterDelayMs;
 constexpr int kOverlayRadius = 20;  // square and wide bar, both states
 
 constexpr int kPopupW = 360;
-constexpr int kPopupH = 480;
+constexpr int kPopupH = 512;
 
 struct Palette {
   COLORREF background;
@@ -162,6 +163,12 @@ struct TelemetryState {
   bool is_purging = false;
   // 0 CPU, 1 memory, 2 both; set from the settings screen, live.
   overlay::WidgetMetric widget_metric = overlay::WidgetMetric::kBoth;
+  // Which directions the speed line shows, and the two rates themselves, in
+  // bytes per second.
+  overlay::NetworkMetricMode network_metric_mode =
+      overlay::NetworkMetricMode::kBoth;
+  double net_down_bps = 0;
+  double net_up_bps = 0;
   // Above every window, or on the desktop only; set from the settings screen.
   overlay::WidgetLayerMode widget_layer_mode =
       overlay::WidgetLayerMode::kAlwaysOnTop;
@@ -688,6 +695,9 @@ void BuildOverlayFrame(overlay::Frame& frame,
 
   overlay::LayoutInput input;
   input.widget_metric = g_state.widget_metric;
+  input.network_metric_mode = g_state.network_metric_mode;
+  input.net_down_bps = g_state.net_down_bps;
+  input.net_up_bps = g_state.net_up_bps;
   input.ram_percent = g_state.ram_percent;
   input.cpu_percent = g_state.cpu_percent;
   input.c_free_gb = g_state.c_free_gb;
@@ -1230,10 +1240,37 @@ void PaintTrayPopup(HWND hwnd) {
              g_strings.disk_prefix + FormatFixed1(g_state.c_free_gb) +
                  g_strings.gb_free_suffix);
 
-  DrawStyledText(mem_dc, g_strings.top_apps.c_str(), 16, 134, w - 16, 152,
+  // The live network speed, in its own strip so the two gauges keep the room
+  // they were designed with.
+  DrawRoundRectBox(mem_dc, 16, 126, w - 16, 154, 8, pal.surface_subtle,
+                   pal.border_subtle);
+  {
+    const std::wstring down = L"\u2193 " + overlay::FormatSpeedWide(g_state.net_down_bps);
+    const std::wstring up = L"\u2191 " + overlay::FormatSpeedWide(g_state.net_up_bps);
+    switch (g_state.network_metric_mode) {
+      case overlay::NetworkMetricMode::kDownloadOnly:
+        DrawStyledText(mem_dc, down.c_str(), 26, 126, w - 26, 154, mono_small,
+                       pal.text_primary, DT_VCENTER | DT_SINGLELINE);
+        break;
+      case overlay::NetworkMetricMode::kUploadOnly:
+        DrawStyledText(mem_dc, up.c_str(), 26, 126, w - 26, 154, mono_small,
+                       pal.text_primary,
+                       DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        break;
+      case overlay::NetworkMetricMode::kBoth:
+        DrawStyledText(mem_dc, down.c_str(), 26, 126, w / 2, 154, mono_small,
+                       pal.text_primary, DT_VCENTER | DT_SINGLELINE);
+        DrawStyledText(mem_dc, up.c_str(), w / 2, 126, w - 26, 154, mono_small,
+                       pal.text_primary,
+                       DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        break;
+    }
+  }
+
+  DrawStyledText(mem_dc, g_strings.top_apps.c_str(), 16, 162, w - 16, 180,
                  section_font, pal.text_secondary, DT_SINGLELINE);
 
-  int row_y = 158;
+  int row_y = 184;
   const size_t app_count = std::min<size_t>(4, g_state.top_apps.size());
   if (app_count == 0) {
     DrawRoundRectBox(mem_dc, 16, row_y, w - 16, row_y + 52, 8,
@@ -1311,7 +1348,7 @@ LRESULT CALLBACK TrayPopupWndProc(HWND hwnd, UINT msg, WPARAM wparam,
       const int cx = static_cast<short>(LOWORD(lparam));
       const int cy = static_cast<short>(HIWORD(lparam));
 
-      int row_y = 158;
+      int row_y = 184;
       const size_t app_count = std::min<size_t>(4, g_state.top_apps.size());
       for (size_t i = 0; i < app_count; ++i) {
         if (PointInRectCoords(cx, cy, kPopupW - 82, row_y + 9, kPopupW - 26,
@@ -1396,6 +1433,12 @@ void ParseTelemetryPayload(const std::wstring& payload) {
     g_state.ram_used_gb = ParseDoubleSafe(header[3]);
     g_state.ram_total_gb = ParseDoubleSafe(header[4]);
     g_state.c_free_gb = ParseDoubleSafe(header[5]);
+  }
+  // Two fields added after the first six, so a payload from an older build
+  // still parses and simply shows no speed.
+  if (header.size() >= 8) {
+    g_state.net_down_bps = ParseDoubleSafe(header[6]);
+    g_state.net_up_bps = ParseDoubleSafe(header[7]);
   }
 
   g_state.top_apps.clear();
@@ -1533,6 +1576,18 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           overlay::LayerModeFromMessage(static_cast<int>(wparam));
       if (g_overlay_hwnd != nullptr) {
         ApplyOverlayZOrder(g_overlay_hwnd);
+      }
+      return 0;
+    }
+
+    case kMsgSetNetworkMetricMode: {
+      const int mode = static_cast<int>(wparam);
+      g_state.network_metric_mode = overlay::NetworkModeFromMessage(mode);
+      if (g_overlay_hwnd != nullptr && ::IsWindowVisible(g_overlay_hwnd)) {
+        ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+      }
+      if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+        ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
       }
       return 0;
     }

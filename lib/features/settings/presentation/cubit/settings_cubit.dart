@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_language.dart';
+import '../../domain/entities/network_metric_mode.dart';
 import '../../domain/entities/settings_snapshot.dart';
 import '../../domain/entities/widget_layer_mode.dart';
 import '../../domain/entities/widget_metric.dart';
@@ -22,6 +23,7 @@ import 'settings_state.dart';
 
 part 'settings_cubit_monitoring.dart';
 part 'settings_cubit_notifications.dart';
+part 'settings_cubit_maintenance.dart';
 part 'settings_cubit_safety.dart';
 part 'settings_cubit_transfer.dart';
 
@@ -47,6 +49,10 @@ class SettingsCubit extends Cubit<SettingsState> {
   SettingsStrings strings;
 
   void setStrings(SettingsStrings next) => strings = next;
+
+  /// Told when the Focus Mode trim is switched here, so FocusModeCubit keeps
+  /// the value it acts on in step with the screen. Wired in the container.
+  void Function(bool value)? onPurgeRamOnFocusModeStartChanged;
 
   /// Reads the stored settings and the real Run entry. Writes nothing, so a
   /// fresh install stays a fresh install until the user changes something.

@@ -10,15 +10,19 @@ import '../../features/process_manager/presentation/cubit/process_cubit.dart';
 import '../../features/ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../ipc/multi_window_ipc_service.dart';
 import 'catalog_dependencies.dart';
+import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import 'settings_dependencies.dart';
 import 'notification_dependencies.dart';
 import 'solo_dependencies.dart';
 import 'windows_update_dependencies.dart';
 import '../app/shutdown_coordinator.dart';
 import 'updater_dependencies.dart';
+import '../diagnostics/launch_log.dart';
+import '../maintenance/scheduled_maintenance_service.dart';
 import '../windows/win32_app_blocker_service.dart';
 import '../windows/win32_disk_cleaner_service.dart';
 import '../windows/win32_large_file_hunter_service.dart';
+import '../windows/win32_network_service.dart';
 import '../windows/win32_port_monitor_service.dart';
 import '../windows/win32_power_plan_service.dart';
 import '../windows/win32_privilege_service.dart';
@@ -95,6 +99,22 @@ Future<void> configureDependencies() async {
       blockerService: sl<Win32AppBlockerService>(),
     ),
   );
+  sl.registerLazySingleton<NetworkSpeedSampler>(() => NetworkSpeedSampler());
+
+  // The two automatic jobs. It starts disabled and the launch tells it what
+  // the settings say, so nothing can clean anything before the user's choice is
+  // known.
+  sl.registerLazySingleton<ScheduledMaintenanceService>(
+    () => ScheduledMaintenanceService(
+      cleaner: sl<Win32DiskCleanerService>(),
+      log: sl<LaunchLog>(),
+      purgeRam: () => sl<OptimizerCubit>().purgeRamNow(),
+      onCleanupFinished: (MaintenanceRun run) {
+        sl<SettingsCubit>().recordTempCleanup(DateTime.now());
+      },
+    ),
+  );
+
   sl.registerLazySingleton<OptimizerCubit>(
     () => OptimizerCubit(
       ramService: sl<Win32RamService>(),
@@ -102,6 +122,7 @@ Future<void> configureDependencies() async {
       powerPlanService: sl<Win32PowerPlanService>(),
       prefs: sl<SharedPreferences>(),
       ipcService: sl<MultiWindowIpcService>(),
+      networkSampler: sl<NetworkSpeedSampler>(),
     ),
   );
   sl.registerLazySingleton<CleanerCubit>(

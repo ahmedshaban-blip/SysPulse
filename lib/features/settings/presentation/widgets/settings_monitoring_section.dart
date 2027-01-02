@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/maintenance_settings.dart';
+import '../../domain/entities/network_metric_mode.dart';
 import '../../domain/entities/widget_layer_mode.dart';
 import '../../domain/entities/widget_metric.dart';
 import '../cubit/settings_cubit.dart';
 import '../cubit/settings_state.dart';
+import '../../../../core/l10n/l10n_fill.dart';
 import '../l10n/settings_strings.dart';
 import 'settings_choice_tile.dart';
 import 'settings_number_field.dart';
+import 'settings_toggle_tile.dart';
 
 /// Monitoring: how often the app samples, what the widget shows, and where the
 /// line for "this app is heavy" sits.
@@ -24,6 +28,7 @@ class SettingsMonitoringSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SettingsCubit cubit = context.read<SettingsCubit>();
+    final MaintenanceSettings maintenance = state.maintenance;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -79,6 +84,67 @@ class SettingsMonitoringSection extends StatelessWidget {
             ),
           ],
           onSelected: cubit.setWidgetLayerMode,
+        ),
+        SettingsChoiceTile<NetworkMetricMode>(
+          label: strings.networkSpeed,
+          value: state.monitoring.networkMetricMode,
+          choices: <SettingsChoice<NetworkMetricMode>>[
+            SettingsChoice<NetworkMetricMode>(
+              value: NetworkMetricMode.downloadOnly,
+              label: strings.networkDownload,
+            ),
+            SettingsChoice<NetworkMetricMode>(
+              value: NetworkMetricMode.uploadOnly,
+              label: strings.networkUpload,
+            ),
+            SettingsChoice<NetworkMetricMode>(
+              value: NetworkMetricMode.both,
+              label: strings.networkBoth,
+            ),
+          ],
+          onSelected: cubit.setNetworkMetricMode,
+        ),
+        const Divider(height: 24),
+        Text(
+          strings.maintenance,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        SettingsToggleTile(
+          label: strings.weeklyCleanup,
+          value: maintenance.weeklyTempCleanupEnabled,
+          onChanged: cubit.setWeeklyTempCleanupEnabled,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: Text(
+            strings.weeklyCleanupHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        Text(
+          maintenance.lastTempCleanupAt == null
+              ? strings.lastCleanupNever
+              : fillTemplate(strings.lastCleanupAt, <String, String>{
+                  'when': maintenance.lastTempCleanupAt!.toLocal().toString(),
+                }),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        SettingsToggleTile(
+          label: strings.idlePurge,
+          value: maintenance.purgeRamOnIdleEnabled,
+          onChanged: cubit.setPurgeRamOnIdleEnabled,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: Text(
+            strings.idlePurgeHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        SettingsToggleTile(
+          label: strings.focusPurge,
+          value: maintenance.purgeRamOnFocusModeStart,
+          onChanged: cubit.setPurgeRamOnFocusModeStart,
         ),
       ],
     );

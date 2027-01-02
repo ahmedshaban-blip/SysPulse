@@ -13,6 +13,7 @@ import 'core/diagnostics/legacy_data_migration.dart';
 import 'core/diagnostics/startup_recovery.dart';
 import 'core/di/injection_container.dart';
 import 'core/ipc/multi_window_ipc_service.dart';
+import 'core/maintenance/scheduled_maintenance_service.dart';
 import 'core/windows/running_instance_quit.dart';
 import 'core/app/widget_metric_sync.dart';
 import 'core/windows/overlay_surface_port.dart';
@@ -23,6 +24,7 @@ import 'core/windows/startup_registration_service.dart';
 import 'features/app_blocker/presentation/cubit/blocker_cubit.dart';
 import 'features/disk_cleaner/presentation/cubit/cleaner_cubit.dart';
 import 'features/focus_mode/presentation/cubit/focus_mode_cubit.dart';
+import 'features/settings/presentation/cubit/settings_state.dart';
 import 'features/overlay_widget/presentation/cubit/overlay_cubit.dart';
 import 'features/overlay_widget/presentation/services/tray_service.dart';
 import 'features/port_monitor/presentation/cubit/port_monitor_cubit.dart';
@@ -130,10 +132,29 @@ Future<void> _start(List<String> args, LaunchLog log) async {
   final launchedFromStartup =
       StartupRegistrationService.launchedFromStartup(args);
 
+  sl.registerSingleton<LaunchLog>(log);
   await configureDependencies();
 
   final SettingsCubit settingsCubit = sl<SettingsCubit>();
   await _stage(log, 'settings', settingsCubit.load);
+
+  // The automatic jobs are told what the settings say before they may run
+  // anything, and follow the screen from then on.
+  final ScheduledMaintenanceService maintenance =
+      sl<ScheduledMaintenanceService>()
+        ..weeklyCleanupEnabled =
+            settingsCubit.state.maintenance.weeklyTempCleanupEnabled
+        ..idlePurgeEnabled =
+            settingsCubit.state.maintenance.purgeRamOnIdleEnabled
+        ..lastCleanupAt = settingsCubit.state.maintenance.lastTempCleanupAt;
+  settingsCubit.stream.listen((SettingsState state) {
+    maintenance.weeklyCleanupEnabled =
+        state.maintenance.weeklyTempCleanupEnabled;
+    maintenance.idlePurgeEnabled = state.maintenance.purgeRamOnIdleEnabled;
+  });
+  settingsCubit.onPurgeRamOnFocusModeStartChanged =
+      sl<FocusModeCubit>().setPurgeRamOnActivate;
+  maintenance.start();
 
   bool startHidden = shouldStartMinimized(
     launchedFromStartup: launchedFromStartup,
