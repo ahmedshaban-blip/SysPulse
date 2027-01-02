@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:syspulse/features/settings/domain/entities/maintenance_interval.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_layer_mode.dart';
 import 'package:syspulse/features/settings/domain/entities/widget_metric.dart';
 import 'package:syspulse/features/settings/presentation/cubit/settings_cubit.dart';
@@ -98,5 +99,62 @@ void main() {
 
     expect(find.text('On the desktop only'), findsOneWidget);
     expect(cubit.state.monitoring.widgetLayerMode, WidgetLayerMode.desktopOnly);
+  });
+
+  testWidgets('the cleanup interval presets appear with the switch, and set it',
+      (WidgetTester tester) async {
+    final SettingsCubit cubit = await openSettings();
+    await pumpSettings(tester, cubit: cubit);
+    await openSection(tester, 'Monitoring');
+
+    // Off by default, so the interval controls stay out of the way.
+    expect(find.text('15 min'), findsNothing);
+
+    await cubit.setTempCleanupEnabled(true);
+    await tester.pumpAndSettle();
+
+    expect(find.text('15 min'), findsOneWidget);
+    expect(find.text('30 min'), findsOneWidget);
+    expect(find.text('Weekly'), findsOneWidget);
+    expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Due now'), findsOneWidget,
+        reason: 'a cleanup that never ran is due immediately');
+
+    await tester.ensureVisible(find.text('30 min'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('30 min'));
+    await tester.pumpAndSettle();
+
+    expect(cubit.state.maintenance.tempCleanupInterval,
+        MaintenanceInterval.every30Minutes);
+  });
+
+  testWidgets('a custom interval opens its own row and is clamped on submit',
+      (WidgetTester tester) async {
+    final SettingsCubit cubit = await openSettings();
+    await cubit.setTempCleanupEnabled(true);
+    await pumpSettings(tester, cubit: cubit);
+    await openSection(tester, 'Monitoring');
+
+    // Weekly is a preset, so no custom row yet.
+    expect(find.text('Unit'), findsNothing);
+
+    await tester.ensureVisible(find.text('Custom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unit'), findsWidgets);
+    expect(cubit.state.maintenance.tempCleanupInterval,
+        const MaintenanceInterval(2, MaintenanceIntervalUnit.weeks));
+
+    // Typing a number below the floor is clamped, not stored as typed.
+    await cubit.setTempCleanupInterval(
+      const MaintenanceInterval(1, MaintenanceIntervalUnit.minutes).clamped(),
+    );
+    await tester.pumpAndSettle();
+
+    expect(cubit.state.maintenance.tempCleanupInterval,
+        const MaintenanceInterval(5, MaintenanceIntervalUnit.minutes));
   });
 }

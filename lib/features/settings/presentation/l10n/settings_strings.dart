@@ -60,6 +60,24 @@ class SettingsStrings {
     required this.networkSpeedCompact,
     required this.networkSpeedExpanded,
     required this.maintenance,
+    required this.maintenanceInterval,
+    required this.intervalEvery15Minutes,
+    required this.intervalEvery30Minutes,
+    required this.intervalHourly,
+    required this.intervalDaily,
+    required this.intervalWeekly,
+    required this.intervalMonthly,
+    required this.intervalCustom,
+    required this.intervalValueLabel,
+    required this.intervalUnitLabel,
+    required this.unitMinutes,
+    required this.unitHours,
+    required this.unitDays,
+    required this.unitWeeks,
+    required this.unitMonths,
+    required this.maintenanceNextRun,
+    required this.maintenanceDueNow,
+    required this.maintenanceDisabled,
     required this.weeklyCleanup,
     required this.weeklyCleanupHint,
     required this.weeklyCleanupOn,
@@ -214,6 +232,29 @@ class SettingsStrings {
   /// The automatic jobs: the weekly temp cleanup, the idle trim and the Focus
   /// Mode trim.
   final String maintenance;
+
+  /// How often the temp cleanup runs: the presets, the custom row and the line
+  /// that says when it happens next.
+  final String maintenanceInterval;
+  final String intervalEvery15Minutes;
+  final String intervalEvery30Minutes;
+  final String intervalHourly;
+  final String intervalDaily;
+  final String intervalWeekly;
+  final String intervalMonthly;
+  final String intervalCustom;
+  final String intervalValueLabel;
+  final String intervalUnitLabel;
+  final String unitMinutes;
+  final String unitHours;
+  final String unitDays;
+  final String unitWeeks;
+  final String unitMonths;
+
+  /// `{when}` is the next run.
+  final String maintenanceNextRun;
+  final String maintenanceDueNow;
+  final String maintenanceDisabled;
   final String weeklyCleanup;
 
   /// What the weekly cleanup is allowed to touch, said plainly.
