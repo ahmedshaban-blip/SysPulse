@@ -886,6 +886,29 @@ void ApplyOverlayZOrder(HWND hwnd) {
   }
 }
 
+/// Collapsing the open panel: back to the bar, still visible, and still in the
+/// band its layer mode put it in. Both the arrow and the panel's Hide button go
+/// through here, so the two can never drift apart.
+void CollapseOverlayToBar(HWND hwnd) {
+  g_state.overlay_expanded = false;
+  // The pointer is on the widget, which is the state the bar was in. Without
+  // this the size fell back to whatever the hover animation held - often zero,
+  // because the press cancelled it - and the widget shrank to the resting
+  // square and jumped to its own left edge.
+  g_state.overlay_grow = 1.0;
+  g_state.overlay_anim_active = false;
+  g_state.overlay_anim_from = 1.0;
+  g_state.overlay_anim_to = 1.0;
+  ResizeOverlayAnchored(hwnd);
+  const int nw = OverlayWidth();
+  const int nh = OverlayHeight();
+  ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+  // The resize must not lift the widget out of the band its layer mode put it
+  // in, or one click would put a desktop-only widget on top.
+  ApplyOverlayZOrder(hwnd);
+  ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+}
+
 LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
                                 LPARAM lparam) {
   switch (msg) {
@@ -1053,8 +1076,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         PushActionToDart(L"OPEN_DASHBOARD");
         return 0;
       }
-      switch (overlay::ControlAt(cx, cy, w, g_state.overlay_expanded)) {
-        case overlay::OverlayControl::kBoost:
+      switch (overlay::ActionFor(
+          overlay::ControlAt(cx, cy, w, g_state.overlay_expanded))) {
+        case overlay::ControlAction::kPurge:
           if (!g_state.is_purging) {
             g_state.is_purging = true;
             g_state.toast_text = L"Purging...";
@@ -1063,40 +1087,30 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           }
           return 0;
 
-        case overlay::OverlayControl::kExpand: {
-          g_state.overlay_expanded = !g_state.overlay_expanded;
-          if (!g_state.overlay_expanded) {
-            // Collapsing goes back to the open bar, not to the resting square:
-            // the pointer is on the widget, which is the state the bar was in.
-            // Without this the size fell back to whatever the hover animation
-            // happened to hold - often zero, because the press cancelled it -
-            // and the widget shrank past the bar to the square and jumped to
-            // its own left edge.
-            g_state.overlay_grow = 1.0;
-            g_state.overlay_anim_active = false;
-            g_state.overlay_anim_from = 1.0;
-            g_state.overlay_anim_to = 1.0;
+        case overlay::ControlAction::kTogglePanel:
+          if (g_state.overlay_expanded) {
+            CollapseOverlayToBar(hwnd);
+          } else {
+            g_state.overlay_expanded = true;
+            // Anchored, so opening and closing both grow around the right edge
+            // the widget is pinned to instead of pushing it off that edge.
+            ResizeOverlayAnchored(hwnd);
+            const int nw = OverlayWidth();
+            const int nh = OverlayHeight();
+            ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
+            ApplyOverlayZOrder(hwnd);
+            ::RedrawWindow(hwnd, nullptr, nullptr,
+                           RDW_INVALIDATE | RDW_UPDATENOW);
           }
-          // Anchored, so opening and closing both grow around the right edge
-          // the widget is pinned to instead of pushing it off that edge.
-          ResizeOverlayAnchored(hwnd);
-          const int nw = OverlayWidth();
-          const int nh = OverlayHeight();
-          ApplyRoundedRegion(hwnd, nw, nh, kOverlayRadius);
-          // The resize must not lift the widget out of the band its layer mode
-          // put it in, or one click would put a desktop-only widget on top.
-          ApplyOverlayZOrder(hwnd);
-          ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
-          return 0;
-        }
-
-        case overlay::OverlayControl::kHide:
-          ::KillTimer(hwnd, kTimerOverlayTopmost);
-          ::ShowWindow(hwnd, SW_HIDE);
-          PushActionToDart(L"OVERLAY_HIDDEN");
           return 0;
 
-        case overlay::OverlayControl::kNone:
+        case overlay::ControlAction::kCollapse:
+          // The panel's Hide button collapses the panel. It never hides the
+          // widget: that is the title-bar button's job.
+          CollapseOverlayToBar(hwnd);
+          return 0;
+
+        case overlay::ControlAction::kNone:
           return 0;
       }
       return 0;

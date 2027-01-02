@@ -781,6 +781,25 @@ inline OverlayControl ControlAt(int x, int y, int width, bool expanded) {
   return OverlayControl::kNone;
 }
 
+/// What releasing a control does. Nothing on the widget hides it any more: the
+/// panel's Hide button collapses the panel exactly as the arrow does, and the
+/// widget itself is hidden from the app's own title bar.
+enum class ControlAction { kNone, kPurge, kTogglePanel, kCollapse };
+
+inline ControlAction ActionFor(OverlayControl control) {
+  switch (control) {
+    case OverlayControl::kBoost:
+      return ControlAction::kPurge;
+    case OverlayControl::kExpand:
+      return ControlAction::kTogglePanel;
+    case OverlayControl::kHide:
+      return ControlAction::kCollapse;
+    case OverlayControl::kNone:
+      return ControlAction::kNone;
+  }
+  return ControlAction::kNone;
+}
+
 /// The value the mailbox message carries: 0 always on top, 1 desktop only.
 /// Anything else keeps the widget where it has always been, above the others.
 inline WidgetLayerMode LayerModeFromMessage(int value) {

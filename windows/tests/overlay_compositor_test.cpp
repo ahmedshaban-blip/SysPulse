@@ -1136,6 +1136,49 @@ void TestTheOpenWidgetsButtonsDoNotOverlap() {
         "the arrow never resolves to the hide button");
 }
 
+
+// The panel's Hide button collapses the panel; it does not hide the widget.
+// This is the assertion that would have caught the report: the button resolved
+// to the right control all along, but what that control did was wrong.
+void TestHideCollapsesThePanel() {
+  using overlay::ControlAction;
+  using overlay::OverlayControl;
+
+  Check(overlay::ActionFor(OverlayControl::kHide) == ControlAction::kCollapse,
+        "the Hide button collapses the panel");
+  Check(overlay::ActionFor(OverlayControl::kExpand) ==
+            ControlAction::kTogglePanel,
+        "the arrow still toggles the panel");
+  Check(overlay::ActionFor(OverlayControl::kBoost) == ControlAction::kPurge,
+        "the boost button still purges");
+  Check(overlay::ActionFor(OverlayControl::kNone) == ControlAction::kNone,
+        "empty space does nothing");
+
+  // Nothing on the widget hides it: the action set has no hide in it at all,
+  // and every control the panel can reach maps to one of the four known acts.
+  for (const OverlayControl control : {OverlayControl::kNone,
+                                       OverlayControl::kBoost,
+                                       OverlayControl::kExpand,
+                                       OverlayControl::kHide}) {
+    const ControlAction action = overlay::ActionFor(control);
+    Check(action == ControlAction::kNone || action == ControlAction::kPurge ||
+              action == ControlAction::kTogglePanel ||
+              action == ControlAction::kCollapse,
+          "every control maps to a known action");
+  }
+
+  // The panel's Hide button, by its own centre, collapses rather than hides.
+  const OverlayControl hide = overlay::ControlAt(268 - 35, 89, 268, true);
+  Check(hide == OverlayControl::kHide, "the hide centre is the hide button");
+  Check(overlay::ActionFor(hide) == ControlAction::kCollapse,
+        "pressing it collapses the panel and leaves the widget visible");
+
+  // And with the panel closed, that same point is not a control at all, so a
+  // collapsed widget cannot be hidden by a stray click there.
+  Check(overlay::ControlAt(268 - 35, 89, 268, false) == OverlayControl::kNone,
+        "the collapsed widget has no hide button");
+}
+
 }  // namespace
 
 int main() {
@@ -1161,6 +1204,7 @@ int main() {
   TestCompactNetworkSpeedSwitch();
   TestEveryRunStaysInsideTheSafeBounds();
   TestTheOpenWidgetsButtonsDoNotOverlap();
+  TestHideCollapsesThePanel();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);
