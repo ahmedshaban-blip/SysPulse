@@ -107,8 +107,9 @@ void main() {
     await pumpSettings(tester, cubit: cubit);
     await openSection(tester, 'Monitoring');
 
-    // Off by default, so the interval controls stay out of the way.
-    expect(find.text('15 min'), findsNothing);
+    // Off by default: the choices are on screen, dimmed, and the line says so.
+    expect(find.text('15 min'), findsOneWidget);
+    expect(find.text('Disabled'), findsOneWidget);
 
     await cubit.setTempCleanupEnabled(true);
     await tester.pumpAndSettle();

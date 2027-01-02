@@ -125,26 +125,38 @@ class SettingsMonitoringSection extends StatelessWidget {
           value: maintenance.tempCleanupEnabled,
           onChanged: cubit.setTempCleanupEnabled,
         ),
-        if (maintenance.tempCleanupEnabled) ...<Widget>[
-          _IntervalChips(
-            interval: maintenance.tempCleanupInterval,
-            strings: strings,
-            onSelected: cubit.setTempCleanupInterval,
-          ),
-          if (!maintenance.tempCleanupInterval.isPreset)
-            _CustomIntervalRow(
-              interval: maintenance.tempCleanupInterval,
-              strings: strings,
-              onChanged: cubit.setTempCleanupInterval,
+        // The choices stay on screen when the cleanup is off, dimmed and out
+        // of reach: the user can see what they are switching on before they
+        // switch it on.
+        Opacity(
+          opacity: maintenance.tempCleanupEnabled ? 1.0 : 0.45,
+          child: IgnorePointer(
+            ignoring: !maintenance.tempCleanupEnabled,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _IntervalChips(
+                  interval: maintenance.tempCleanupInterval,
+                  strings: strings,
+                  onSelected: cubit.setTempCleanupInterval,
+                ),
+                if (!maintenance.tempCleanupInterval.isPreset)
+                  _CustomIntervalRow(
+                    interval: maintenance.tempCleanupInterval,
+                    strings: strings,
+                    onChanged: cubit.setTempCleanupInterval,
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 4, bottom: 4),
+                  child: Text(
+                    _nextRunLine(context, strings, maintenance),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
             ),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, top: 4, bottom: 4),
-            child: Text(
-              _nextRunLine(context, strings, maintenance),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           ),
-        ],
+        ),
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 4),
           child: Text(
