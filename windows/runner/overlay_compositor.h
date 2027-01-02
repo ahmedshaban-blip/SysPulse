@@ -255,6 +255,19 @@ struct CompactGeometry {
   // between the two-row positions, so it never looks like it fell to the top.
   static constexpr int kSingleTextTop = 34;
   static constexpr int kSingleBarTop = 54;
+
+  // The speed line, drawn only when the compact switch is on. It sits under the
+  // second bar with the same four pixels of gap the other rows have. The width
+  // stays 96: the two rates share 84 of it in the small type, with four pixels
+  // between them, which is the tightest the pair fits without widening the
+  // square.
+  static constexpr int kSpeedTextTop = 85;
+  static constexpr int kSpeedTextPx = 8;
+  static constexpr int kSpeedPad = 6;
+
+  /// The height with the speed line: the line ends at 96, plus the four pixels
+  /// of margin. Without it the square is exactly 96, as before.
+  static constexpr int kWindowWithSpeed = 100;
 };
 
 // Deliberately conservative monospace metrics: a face at `px` advances at most
@@ -374,6 +387,10 @@ struct LayoutInput {
   NetworkMetricMode network_metric_mode = NetworkMetricMode::kBoth;
   double net_down_bps = 0;
   double net_up_bps = 0;
+  // The two switches, from the settings screen. Off means the line is not
+  // drawn and the surface gives back the room it took.
+  bool show_compact_speed = false;
+  bool show_expanded_speed = true;
   double ram_percent = 0;
   double cpu_percent = 0;
   double c_free_gb = 0;
@@ -419,6 +436,50 @@ inline TextRun MakeRun(std::wstring text, int left, int right, int top, int px,
   return run;
 }
 
+/// The same rate with the unit tight against the number, for the compact
+/// square where two of them share 80 pixels: `0KB/s`, `420KB/s`, `2.4MB/s`.
+inline std::wstring FormatSpeedCompact(double bytes_per_sec) {
+  const double bytes =
+      (bytes_per_sec > 0 && !std::isnan(bytes_per_sec)) ? bytes_per_sec : 0.0;
+  const double kb = 1024.0;
+  const double mb = kb * 1024.0;
+  wchar_t buf[32];
+  if (bytes < mb) {
+    const double kilobytes = bytes < kb ? 0.0 : bytes / kb;
+    swprintf(buf, 32, L"%.0fKB/s", kilobytes);
+  } else {
+    swprintf(buf, 32, L"%.1fMB/s", bytes / mb);
+  }
+  return std::wstring(buf);
+}
+
+/// The compact square's speed line: the two rates side by side, each with its
+/// arrow, in the small type. Respects the same mode as the open widget.
+inline void AppendCompactNetworkRuns(Layout& out, const LayoutInput& in) {
+  const int top = CompactGeometry::kSpeedTextTop;
+  const int px = CompactGeometry::kSpeedTextPx;
+  const int left = CompactGeometry::kSpeedPad;
+  const int right = CompactGeometry::kWindow - CompactGeometry::kSpeedPad;
+  const std::wstring down = L"\u2193" + FormatSpeedCompact(in.net_down_bps);
+  const std::wstring up = L"\u2191" + FormatSpeedCompact(in.net_up_bps);
+  switch (in.network_metric_mode) {
+    case NetworkMetricMode::kDownloadOnly:
+      out.runs.push_back(MakeRun(down, left, right, top, px, Align::kLeft,
+                                 Face::kMono, Role::kLabel));
+      break;
+    case NetworkMetricMode::kUploadOnly:
+      out.runs.push_back(MakeRun(up, left, right, top, px, Align::kRight,
+                                 Face::kMono, Role::kLabel));
+      break;
+    case NetworkMetricMode::kBoth:
+      out.runs.push_back(MakeRun(down, left, left + (right - left) / 2, top, px,
+                                 Align::kLeft, Face::kMono, Role::kLabel));
+      out.runs.push_back(MakeRun(up, left + (right - left) / 2, right, top, px,
+                                 Align::kRight, Face::kMono, Role::kLabel));
+      break;
+  }
+}
+
 /// The one line the wide bar and the panel carry: down on the left, up on the
 /// right, and only the directions the setting asks for.
 inline void AppendNetworkRuns(Layout& out, const LayoutInput& in, int top,
@@ -448,7 +509,8 @@ inline void AppendNetworkRuns(Layout& out, const LayoutInput& in, int top,
 inline Layout CompactLayout(const LayoutInput& in) {
   Layout out;
   out.width = CompactGeometry::kWindow;
-  out.height = CompactGeometry::kWindow;
+  out.height = in.show_compact_speed ? CompactGeometry::kWindowWithSpeed
+                                     : CompactGeometry::kWindow;
   const int pad = CompactGeometry::kPad;
   const int px = CompactGeometry::kTextPx;
   const int right = out.width - pad;
@@ -486,6 +548,9 @@ inline Layout CompactLayout(const LayoutInput& in) {
                              static_cast<float>(right),
                              static_cast<float>(bar_top + CompactGeometry::kBarHeight)});
   }
+  if (in.show_compact_speed) {
+    AppendCompactNetworkRuns(out, in);
+  }
   return out;
 }
 
@@ -496,7 +561,7 @@ inline Layout CompactLayout(const LayoutInput& in) {
 inline Layout WideLayout(const LayoutInput& in, int width = 252) {
   Layout out;
   out.width = width;
-  out.height = 84;
+  out.height = in.show_expanded_speed ? 84 : 72;
   const int left_end = out.width - 78;
   const int px = 13;
   if (!in.toast.empty()) {
@@ -524,7 +589,9 @@ inline Layout WideLayout(const LayoutInput& in, int width = 252) {
                              Align::kCenter, Face::kSymbol, Role::kAccent));
   out.runs.push_back(MakeRun(L"\u25BC", out.width - 30, out.width - 8, 27, 11,
                              Align::kCenter, Face::kMono, Role::kLabel));
-  AppendNetworkRuns(out, in, 64, 12, out.width - 12, 11);
+  if (in.show_expanded_speed) {
+    AppendNetworkRuns(out, in, 64, 12, out.width - 12, 11);
+  }
   return out;
 }
 

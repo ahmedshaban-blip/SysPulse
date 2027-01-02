@@ -44,14 +44,16 @@ constexpr UINT kMsgSetWidgetMetric = WM_APP + 10;
 constexpr UINT kMsgSetStrings = WM_APP + 11;
 constexpr UINT kMsgSetWidgetLayerMode = WM_APP + 12;
 constexpr UINT kMsgSetNetworkMetricMode = WM_APP + 13;
+constexpr UINT kMsgSetNetworkSpeedVisibility = WM_APP + 14;
 
 constexpr UINT_PTR kTimerOverlayTopmost = 1;
 constexpr UINT_PTR kTimerOverlayToast = 2;
 
 constexpr int kOverlayCompactW = 252;
-// The wide bar's height is the speed line's last row plus the same four pixel
-// margin every other run in the widget has.
-constexpr int kOverlayCompactH = 84;
+constexpr int kOverlayCompactH = 72;
+// With the speed line the bar is twelve pixels taller: the line's last row plus
+// the same four pixel margin every other run has.
+constexpr int kOverlayCompactHWithSpeed = 84;
 constexpr int kOverlayExpandedW = 268;
 constexpr int kOverlayExpandedH = 186;
 
@@ -171,6 +173,10 @@ struct TelemetryState {
   // bytes per second.
   overlay::NetworkMetricMode network_metric_mode =
       overlay::NetworkMetricMode::kBoth;
+  // The two settings switches: the speed while the widget is compact, and while
+  // it is open. Both are on until Dart says otherwise.
+  bool show_compact_network_speed = true;
+  bool show_expanded_network_speed = true;
   double net_down_bps = 0;
   double net_up_bps = 0;
   // Above every window, or on the desktop only; set from the settings screen.
@@ -614,7 +620,13 @@ int OverlayWidth() {
 
 int OverlayHeight() {
   if (g_state.overlay_expanded) return kOverlayExpandedH;
-  return overlay::AnimatedSize(kOverlaySquareH, kOverlayCompactH, OverlayGrow());
+  const int square = g_state.show_compact_network_speed
+                         ? overlay::CompactGeometry::kWindowWithSpeed
+                         : kOverlaySquareH;
+  const int compact = g_state.show_expanded_network_speed
+                          ? kOverlayCompactHWithSpeed
+                          : kOverlayCompactH;
+  return overlay::AnimatedSize(square, compact, OverlayGrow());
 }
 
 // Grows and shrinks around the widget's right edge so it never runs off the
@@ -700,6 +712,8 @@ void BuildOverlayFrame(overlay::Frame& frame,
   overlay::LayoutInput input;
   input.widget_metric = g_state.widget_metric;
   input.network_metric_mode = g_state.network_metric_mode;
+  input.show_compact_speed = g_state.show_compact_network_speed;
+  input.show_expanded_speed = g_state.show_expanded_network_speed;
   input.net_down_bps = g_state.net_down_bps;
   input.net_up_bps = g_state.net_up_bps;
   input.ram_percent = g_state.ram_percent;
@@ -1580,6 +1594,19 @@ LRESULT CALLBACK MailboxWndProc(HWND hwnd, UINT msg, WPARAM wparam,
           overlay::LayerModeFromMessage(static_cast<int>(wparam));
       if (g_overlay_hwnd != nullptr) {
         ApplyOverlayZOrder(g_overlay_hwnd);
+      }
+      return 0;
+    }
+
+    case kMsgSetNetworkSpeedVisibility: {
+      g_state.show_compact_network_speed = wparam != 0;
+      g_state.show_expanded_network_speed = lparam != 0;
+      if (g_overlay_hwnd != nullptr) {
+        ResizeOverlayAnchored(g_overlay_hwnd);
+        ::InvalidateRect(g_overlay_hwnd, nullptr, FALSE);
+      }
+      if (g_popup_hwnd != nullptr && ::IsWindowVisible(g_popup_hwnd)) {
+        ::InvalidateRect(g_popup_hwnd, nullptr, FALSE);
       }
       return 0;
     }

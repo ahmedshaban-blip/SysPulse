@@ -64,6 +64,26 @@ void main() {
     );
   });
 
+  test('the two speed switches survive a relaunch, apart from each other',
+      () async {
+    final SettingsCubit first = await relaunch();
+    expect(first.state.monitoring.showCompactNetworkSpeed, isTrue);
+    expect(first.state.monitoring.showExpandedNetworkSpeed, isTrue);
+    await first.setShowCompactNetworkSpeed(false);
+    await first.setShowExpandedNetworkSpeed(true);
+
+    final SettingsCubit second = await relaunch();
+    expect(second.state.monitoring.showCompactNetworkSpeed, isFalse);
+    expect(second.state.monitoring.showExpandedNetworkSpeed, isTrue);
+
+    await second.setShowCompactNetworkSpeed(true);
+    await second.setShowExpandedNetworkSpeed(false);
+
+    final SettingsCubit third = await relaunch();
+    expect(third.state.monitoring.showCompactNetworkSpeed, isTrue);
+    expect(third.state.monitoring.showExpandedNetworkSpeed, isFalse);
+  });
+
   test('the maintenance settings survive a relaunch', () async {
     final SettingsCubit first = await relaunch();
     await first.setWeeklyTempCleanupEnabled(true);

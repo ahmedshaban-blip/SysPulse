@@ -50,6 +50,8 @@ const SettingsStrings englishStrings = SettingsStrings(
   networkDownload: 'Download',
   networkUpload: 'Upload',
   networkBoth: 'Download and upload',
+  networkSpeedCompact: 'Show the speed while the widget is compact',
+  networkSpeedExpanded: 'Show the speed while the widget is open',
   maintenance: 'Scheduled maintenance',
   weeklyCleanup: 'Weekly temp cleanup',
   weeklyCleanupHint:

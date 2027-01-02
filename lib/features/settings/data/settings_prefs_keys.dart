@@ -18,6 +18,10 @@ class SettingsPrefsKeys {
       'syspulse_settings_widget_layer_mode_v1';
   static const String networkMetricMode =
       'syspulse_settings_network_metric_v1';
+  static const String showCompactNetworkSpeed =
+      'syspulse_settings_network_speed_compact_v1';
+  static const String showExpandedNetworkSpeed =
+      'syspulse_settings_network_speed_expanded_v1';
   static const String heavyCpu = 'syspulse_settings_heavy_cpu_v1';
   static const String heavyMemory = 'syspulse_settings_heavy_memory_v1';
   static const String confirmKill = 'syspulse_settings_confirm_kill_v1';

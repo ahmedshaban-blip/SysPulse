@@ -57,6 +57,8 @@ class SettingsStrings {
     required this.networkDownload,
     required this.networkUpload,
     required this.networkBoth,
+    required this.networkSpeedCompact,
+    required this.networkSpeedExpanded,
     required this.maintenance,
     required this.weeklyCleanup,
     required this.weeklyCleanupHint,
@@ -203,6 +205,11 @@ class SettingsStrings {
   final String networkDownload;
   final String networkUpload;
   final String networkBoth;
+
+  /// The two switches: the speed while the widget is compact, and while it is
+  /// open.
+  final String networkSpeedCompact;
+  final String networkSpeedExpanded;
 
   /// The automatic jobs: the weekly temp cleanup, the idle trim and the Focus
   /// Mode trim.

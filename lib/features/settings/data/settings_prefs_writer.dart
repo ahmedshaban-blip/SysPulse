@@ -47,6 +47,14 @@ Future<void> writeSettings(
     SettingsPrefsKeys.networkMetricMode,
     snapshot.monitoring.networkMetricMode.name,
   );
+  await prefs.setBool(
+    SettingsPrefsKeys.showCompactNetworkSpeed,
+    snapshot.monitoring.showCompactNetworkSpeed,
+  );
+  await prefs.setBool(
+    SettingsPrefsKeys.showExpandedNetworkSpeed,
+    snapshot.monitoring.showExpandedNetworkSpeed,
+  );
   await prefs.setInt(
     SettingsPrefsKeys.heavyCpu,
     snapshot.monitoring.heavyCpuPercent,

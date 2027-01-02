@@ -21,6 +21,10 @@ String encodeSettings(SettingsSnapshot snapshot) {
       'widgetMetric': snapshot.monitoring.widgetMetric.name,
       'widgetLayerMode': snapshot.monitoring.widgetLayerMode.name,
       'networkMetricMode': snapshot.monitoring.networkMetricMode.name,
+      'showCompactNetworkSpeed':
+          snapshot.monitoring.showCompactNetworkSpeed,
+      'showExpandedNetworkSpeed':
+          snapshot.monitoring.showExpandedNetworkSpeed,
       'heavyCpuPercent': snapshot.monitoring.heavyCpuPercent,
       'heavyMemoryMb': snapshot.monitoring.heavyMemoryMb,
     },

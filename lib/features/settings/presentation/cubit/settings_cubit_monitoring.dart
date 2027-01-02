@@ -29,6 +29,18 @@ extension SettingsCubitMonitoring on SettingsCubit {
         ),
       );
 
+  Future<void> setShowCompactNetworkSpeed(bool value) => _apply(
+        state.snapshot.copyWith(
+          monitoring: state.monitoring.copyWith(showCompactNetworkSpeed: value),
+        ),
+      );
+
+  Future<void> setShowExpandedNetworkSpeed(bool value) => _apply(
+        state.snapshot.copyWith(
+          monitoring: state.monitoring.copyWith(showExpandedNetworkSpeed: value),
+        ),
+      );
+
   Future<void> setHeavyCpuPercent(int percent) => _apply(
         state.snapshot.copyWith(
           monitoring: state.monitoring.copyWith(

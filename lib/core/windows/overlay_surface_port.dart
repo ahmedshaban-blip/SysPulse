@@ -12,6 +12,13 @@ abstract class OverlaySurfacePort {
   void showWidgetLayerMode(WidgetLayerMode mode);
 
   void showNetworkMetricMode(NetworkMetricMode mode);
+
+  /// Whether the speed line is drawn while the widget is compact, and while it
+  /// is open. Two switches, so they travel together.
+  void showNetworkSpeedVisibility({
+    required bool compact,
+    required bool expanded,
+  });
 }
 
 /// The real overlay, through the existing mailbox window messages.
@@ -32,4 +39,11 @@ class NativeOverlaySurfacePort implements OverlaySurfacePort {
   @override
   void showNetworkMetricMode(NetworkMetricMode mode) =>
       _bridge.setNetworkMetricMode(mode.index);
+
+  @override
+  void showNetworkSpeedVisibility({
+    required bool compact,
+    required bool expanded,
+  }) =>
+      _bridge.setNetworkSpeedVisibility(compact: compact, expanded: expanded);
 }

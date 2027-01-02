@@ -51,6 +51,8 @@ const SettingsStrings arabicStrings = SettingsStrings(
   networkDownload: 'التنزيل',
   networkUpload: 'الرفع',
   networkBoth: 'التنزيل والرفع',
+  networkSpeedCompact: 'إظهار السرعة والويدجت مقفول',
+  networkSpeedExpanded: 'إظهار السرعة والويدجت مفتوح',
   maintenance: 'الصيانة المجدولة',
   weeklyCleanup: 'تنظيف الملفات المؤقتة أسبوعيًا',
   weeklyCleanupHint:

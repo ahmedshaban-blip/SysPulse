@@ -104,6 +104,16 @@ class SettingsMonitoringSection extends StatelessWidget {
           ],
           onSelected: cubit.setNetworkMetricMode,
         ),
+        SettingsToggleTile(
+          label: strings.networkSpeedCompact,
+          value: state.monitoring.showCompactNetworkSpeed,
+          onChanged: cubit.setShowCompactNetworkSpeed,
+        ),
+        SettingsToggleTile(
+          label: strings.networkSpeedExpanded,
+          value: state.monitoring.showExpandedNetworkSpeed,
+          onChanged: cubit.setShowExpandedNetworkSpeed,
+        ),
         const Divider(height: 24),
         Text(
           strings.maintenance,

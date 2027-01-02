@@ -31,6 +31,8 @@ void main() {
     await cubit.setLogRetentionDays(120);
     await cubit.setDiagnosticsEnabled(true);
     await cubit.setNetworkMetricMode(NetworkMetricMode.uploadOnly);
+    await cubit.setShowCompactNetworkSpeed(false);
+    await cubit.setShowExpandedNetworkSpeed(true);
     await cubit.setWeeklyTempCleanupEnabled(true);
     await cubit.setPurgeRamOnIdleEnabled(true);
     await cubit.setPurgeRamOnFocusModeStart(false);

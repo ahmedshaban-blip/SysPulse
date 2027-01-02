@@ -36,6 +36,16 @@ MonitoringSettings monitoringFromDocument(
         documentLayerMode(group['widgetLayerMode'], base.widgetLayerMode),
     networkMetricMode:
         documentNetworkMetric(group['networkMetricMode'], base.networkMetricMode),
+    showCompactNetworkSpeed: documentBool(
+      group,
+      'showCompactNetworkSpeed',
+      base.showCompactNetworkSpeed,
+    ),
+    showExpandedNetworkSpeed: documentBool(
+      group,
+      'showExpandedNetworkSpeed',
+      base.showExpandedNetworkSpeed,
+    ),
     heavyCpuPercent: SettingsLimits.cpu(
       documentInt(group, 'heavyCpuPercent', base.heavyCpuPercent),
     ),

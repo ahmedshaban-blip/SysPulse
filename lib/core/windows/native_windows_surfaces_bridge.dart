@@ -33,6 +33,7 @@ class NativeWindowsSurfacesBridge {
   static const int _msgSetStrings = _wmApp + 11;
   static const int _msgSetWidgetLayerMode = _wmApp + 12;
   static const int _msgSetNetworkMetricMode = _wmApp + 13;
+  static const int _msgSetNetworkSpeedVisibility = _wmApp + 14;
 
   Timer? _actionPollTimer;
   int _cachedMailboxHwnd = 0;
@@ -122,6 +123,23 @@ class NativeWindowsSurfacesBridge {
     final hwnd = _mailboxHwnd();
     if (hwnd == 0) return;
     PostMessage(hwnd, _msgSetNetworkMetricMode, mode, 0);
+  }
+
+  /// Whether the speed line is drawn while the widget is compact (wparam) and
+  /// while it is open (lparam). Both surfaces resize on the next paint.
+  void setNetworkSpeedVisibility({
+    required bool compact,
+    required bool expanded,
+  }) {
+    if (!Platform.isWindows) return;
+    final hwnd = _mailboxHwnd();
+    if (hwnd == 0) return;
+    PostMessage(
+      hwnd,
+      _msgSetNetworkSpeedVisibility,
+      compact ? 1 : 0,
+      expanded ? 1 : 0,
+    );
   }
 
   /// 0 CPU, 1 memory, 2 both. The overlay redraws on the next paint.

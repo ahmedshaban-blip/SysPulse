@@ -14,6 +14,7 @@ import '../settings/fake_settings_dependencies.dart';
 class _FakeOverlay implements OverlaySurfacePort {
   final List<WidgetLayerMode> layers = <WidgetLayerMode>[];
   final List<NetworkMetricMode> networks = <NetworkMetricMode>[];
+  final List<String> visibility = <String>[];
 
   @override
   void showWidgetMetric(WidgetMetric metric) {}
@@ -23,6 +24,13 @@ class _FakeOverlay implements OverlaySurfacePort {
 
   @override
   void showNetworkMetricMode(NetworkMetricMode mode) => networks.add(mode);
+
+  @override
+  void showNetworkSpeedVisibility({
+    required bool compact,
+    required bool expanded,
+  }) =>
+      visibility.add('\$compact/\$expanded');
 }
 
 void main() {

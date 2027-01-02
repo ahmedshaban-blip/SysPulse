@@ -903,6 +903,76 @@ void TestNetworkSpeedLine() {
         "the compact square carries no speed line");
 }
 
+
+// The compact square's own speed line: off by default in the layout, and when it
+// is on the square grows by exactly that line, keeps its 96 px width, and the
+// two rates sit side by side without touching.
+void TestCompactNetworkSpeedSwitch() {
+  using G = overlay::CompactGeometry;
+
+  Check(overlay::FormatSpeedCompact(0) == L"0KB/s",
+        "the compact format carries its unit");
+  Check(overlay::FormatSpeedCompact(430080) == L"420KB/s",
+        "the compact format is tight against the number");
+  Check(overlay::FormatSpeedCompact(2.5 * 1024 * 1024) == L"2.5MB/s",
+        "the compact format reads in megabytes");
+
+  overlay::LayoutInput off;
+  off.cpu_percent = 30;
+  off.ram_percent = 40;
+  off.net_down_bps = 2.5 * 1024 * 1024;
+  off.net_up_bps = 430080;
+  const overlay::Layout square_off = overlay::CompactLayout(off);
+  Check(square_off.height == G::kWindow, "with the switch off the square is 96");
+  Check(square_off.width == G::kWindow, "the width is 96 either way");
+  Check(square_off.runs.size() == 4, "with the switch off there is no speed line");
+  CheckLayout(square_off, "compact without the speed line");
+
+  overlay::LayoutInput on = off;
+  on.show_compact_speed = true;
+  const overlay::Layout square_on = overlay::CompactLayout(on);
+  Check(square_on.width == G::kWindow, "the compact square keeps its width");
+  Check(square_on.height == G::kWindowWithSpeed,
+        "with the switch on it grows by the speed line only");
+  Check(square_on.height - square_off.height ==
+            G::kWindowWithSpeed - G::kWindow,
+        "the growth is the line, not the whole line height");
+  Check(square_on.runs.size() == square_off.runs.size() + 2,
+        "both directions draw one line each");
+  int arrows = 0;
+  for (const auto& run : square_on.runs) {
+    if (run.text.rfind(L"\u2193", 0) == 0 || run.text.rfind(L"\u2191", 0) == 0) {
+      ++arrows;
+      Check(run.px == G::kSpeedTextPx, "the speed line uses the small type");
+      Check(run.text.find(L"2.5MB/s") != std::wstring::npos ||
+                run.text.find(L"420KB/s") != std::wstring::npos,
+            "the speed line carries the rate and its unit");
+    }
+  }
+  Check(arrows == 2, "the compact square carries both rates");
+  CheckLayout(square_on, "compact with the speed line");
+
+  overlay::LayoutInput download = on;
+  download.network_metric_mode = overlay::NetworkMetricMode::kDownloadOnly;
+  Check(overlay::CompactLayout(download).runs.size() ==
+            square_on.runs.size() - 1,
+        "the compact line follows the mode as well");
+  overlay::LayoutInput upload = on;
+  upload.network_metric_mode = overlay::NetworkMetricMode::kUploadOnly;
+  CheckLayout(overlay::CompactLayout(upload), "compact upload only");
+
+  // The open widget follows its own switch and gives the room back when off.
+  overlay::LayoutInput open_off = off;
+  open_off.show_expanded_speed = false;
+  const overlay::Layout wide_off = overlay::WideLayout(open_off);
+  Check(wide_off.height == 72, "with its switch off the wide bar is 72 again");
+  for (const auto& run : wide_off.runs) {
+    Check(run.text.rfind(L"\u2193", 0) != 0 && run.text.rfind(L"\u2191", 0) != 0,
+          "the wide bar draws no speed line when it is off");
+  }
+  CheckLayout(wide_off, "wide without the speed line");
+}
+
 }  // namespace
 
 int main() {
@@ -925,6 +995,7 @@ int main() {
   TestHoverTickKeepsTheAnimationRunning();
   TestCompactSquareDrags();
   TestNetworkSpeedLine();
+  TestCompactNetworkSpeedSwitch();
 
   if (g_failures == 0) {
     std::printf("overlay compositor: %d checks passed\n", g_checks);

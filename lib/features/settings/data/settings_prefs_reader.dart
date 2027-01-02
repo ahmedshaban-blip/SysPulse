@@ -59,6 +59,14 @@ SettingsSnapshot readSettings(SharedPreferences prefs) {
       networkMetricMode: NetworkMetricMode.fromName(
         r.textValue(SettingsPrefsKeys.networkMetricMode),
       ),
+      showCompactNetworkSpeed: r.boolValue(
+        SettingsPrefsKeys.showCompactNetworkSpeed,
+        defaults.monitoring.showCompactNetworkSpeed,
+      ),
+      showExpandedNetworkSpeed: r.boolValue(
+        SettingsPrefsKeys.showExpandedNetworkSpeed,
+        defaults.monitoring.showExpandedNetworkSpeed,
+      ),
       heavyCpuPercent: SettingsLimits.cpu(
         r.intValue(
           SettingsPrefsKeys.heavyCpu,
