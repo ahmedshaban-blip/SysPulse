@@ -35,6 +35,12 @@ class AppStrings {
     required this.trayFocus,
     required this.trayPurge,
     required this.trayWidget,
+    required this.widgetLayer,
+    required this.layerAlwaysOnTop,
+    required this.layerDesktopOnly,
+    required this.layerAlwaysOnTopHint,
+    required this.layerDesktopOnlyHint,
+    required this.widgetAppearsOnPick,
     required this.trayExit,
     required this.cpu,
     required this.ram,
@@ -104,6 +110,15 @@ class AppStrings {
   final String trayFocus;
   final String trayPurge;
   final String trayWidget;
+
+  /// Where the floating widget sits. The same three words the settings screen
+  /// uses, offered wherever the widget is shown.
+  final String widgetLayer;
+  final String layerAlwaysOnTop;
+  final String layerDesktopOnly;
+  final String layerAlwaysOnTopHint;
+  final String layerDesktopOnlyHint;
+  final String widgetAppearsOnPick;
   final String trayExit;
   final String cpu;
   final String ram;

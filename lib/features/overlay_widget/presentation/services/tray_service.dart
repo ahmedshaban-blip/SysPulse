@@ -11,10 +11,12 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/diagnostics/launch_log.dart';
 import '../../../../core/windows/syspulse_icon_builder.dart';
+import 'tray_menu.dart';
 import '../../../focus_mode/presentation/cubit/focus_mode_cubit.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
 import '../../../ram_optimizer/presentation/cubit/optimizer_cubit.dart';
 import '../../../settings/domain/entities/app_language.dart';
+import '../../../settings/domain/entities/widget_layer_mode.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../settings/presentation/cubit/settings_state.dart';
 
@@ -106,36 +108,9 @@ class TrayService with TrayListener {
       sl<SettingsCubit>().state.general.language,
     );
     _menuLanguage = sl<SettingsCubit>().state.general.language;
+    _menuLayerMode = sl<SettingsCubit>().state.monitoring.widgetLayerMode;
     await trayManager.setContextMenu(
-      Menu(
-        items: <MenuItem>[
-          MenuItem(
-            key: 'open_dashboard',
-            label: strings.trayOpen,
-          ),
-          MenuItem(
-            key: 'quick_popup',
-            label: strings.trayQuick,
-          ),
-          MenuItem(
-            key: 'toggle_focus',
-            label: strings.trayFocus,
-          ),
-          MenuItem(
-            key: 'purge_ram',
-            label: strings.trayPurge,
-          ),
-          MenuItem(
-            key: 'toggle_overlay',
-            label: strings.trayWidget,
-          ),
-          MenuItem.separator(),
-          MenuItem(
-            key: 'exit_app',
-            label: strings.trayExit,
-          ),
-        ],
-      ),
+      buildTrayMenu(strings: strings, mode: _menuLayerMode),
     );
   }
 
@@ -187,6 +162,10 @@ class TrayService with TrayListener {
         unawaited(_optimizerCubit.purgeRamNow());
       case 'toggle_overlay':
         unawaited(_overlayCubit.toggleFloatingWidget());
+      case 'widget_layer_top':
+        unawaited(_setWidgetLayerMode(WidgetLayerMode.alwaysOnTop));
+      case 'widget_layer_desktop':
+        unawaited(_setWidgetLayerMode(WidgetLayerMode.desktopOnly));
       case 'exit_app':
         // The same shutdown a close request uses: suspended apps are resumed
         // before the process ends, and nothing else can run a second copy.
@@ -194,21 +173,32 @@ class TrayService with TrayListener {
     }
   }
 
-  /// Rebuilds the tray menu in the new language as soon as the setting changes,
-  /// so the menu is never a screen behind the rest of the app.
+  /// Writes the widget's layer mode from the tray and re-ticks the submenu, so
+  /// the menu and the rest of the app never disagree about the stored value.
+  Future<void> _setWidgetLayerMode(WidgetLayerMode mode) async {
+    await sl<SettingsCubit>().setWidgetLayerMode(mode);
+    await _refreshMenu();
+  }
+
+  /// Rebuilds the tray menu as soon as the language or the widget's layer mode
+  /// changes, so the menu is never a screen behind the rest of the app.
   void listenToLanguage() {
     _languageSub ??= sl<SettingsCubit>().stream.listen((
       SettingsState state,
     ) {
       final AppLanguage language = state.general.language;
-      if (language == _menuLanguage) return;
+      final WidgetLayerMode mode = state.monitoring.widgetLayerMode;
+      final bool languageChanged = language != _menuLanguage;
+      if (!languageChanged && mode == _menuLayerMode) return;
       _menuLanguage = language;
+      _menuLayerMode = mode;
       unawaited(_refreshMenu());
-      _pushNativeStrings();
+      if (languageChanged) _pushNativeStrings();
     });
   }
 
   AppLanguage _menuLanguage = AppLanguage.english;
+  WidgetLayerMode _menuLayerMode = WidgetLayerMode.alwaysOnTop;
   StreamSubscription<SettingsState>? _languageSub;
 
   /// The tray popup and the floating widget draw their own words in C++, so

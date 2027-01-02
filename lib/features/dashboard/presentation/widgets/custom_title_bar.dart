@@ -8,7 +8,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/l10n/app_strings_context.dart';
 import '../../../../core/l10n/l10n_fill.dart';
 import '../../../../core/theme/quvlox_tokens.dart';
+import 'title_bar_action_button.dart';
 import 'title_bar_theme_toggle.dart';
+import 'widget_mode_button.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_cubit.dart';
 import '../../../disk_cleaner/presentation/cubit/cleaner_state.dart';
 import '../../../overlay_widget/presentation/cubit/overlay_cubit.dart';
@@ -97,7 +99,7 @@ class CustomTitleBar extends StatelessWidget {
             builder: (context, overlayState) {
               final bool isOpen =
                   overlayState.activeTab == overlay.DashboardTab.settings;
-              return _TitleBarActionButton(
+              return TitleBarActionButton(
                 tooltip: context.appStrings.settings,
                 icon: isOpen ? Icons.settings : Icons.settings_outlined,
                 isActive: isOpen,
@@ -107,34 +109,20 @@ class CustomTitleBar extends StatelessWidget {
               );
             },
           ),
-          // Floating Screen Widget Toggle
-          BlocBuilder<OverlayCubit, overlay.OverlayState>(
-            builder: (context, overlayState) {
-              final isOpen = overlayState.isFloatingWidgetOpen;
-              return _TitleBarActionButton(
-                tooltip: isOpen
-                    ? context.appStrings.hideWidget
-                    : context.appStrings.showWidget,
-                icon: isOpen
-                    ? Icons.picture_in_picture_alt
-                    : Icons.picture_in_picture_alt_outlined,
-                isActive: isOpen,
-                onTap: () =>
-                    context.read<OverlayCubit>().toggleFloatingWidget(),
-              );
-            },
-          ),
+          // Floating Screen Widget: hides it in one click, or offers the two
+          // places it can sit before showing it.
+          const WidgetModeButton(),
           // Theme Mode Toggle (the same setting the settings screen owns)
           const TitleBarThemeToggle(),
           // Dedicated Minimize to System Tray
-          _TitleBarActionButton(
+          TitleBarActionButton(
             tooltip: context.appStrings.minimizeToTray,
             icon: Icons.south_east_rounded,
             onTap: () => context.read<OverlayCubit>().hideToSystemTray(),
           ),
           const SizedBox(width: 4),
           // Minimize to Taskbar
-          _TitleBarActionButton(
+          TitleBarActionButton(
             tooltip: context.appStrings.minimize,
             icon: Icons.minimize_rounded,
             onTap: () async {
@@ -144,7 +132,7 @@ class CustomTitleBar extends StatelessWidget {
             },
           ),
           // Maximize / Restore
-          _TitleBarActionButton(
+          TitleBarActionButton(
             tooltip: context.appStrings.maximize,
             icon: Icons.crop_square_rounded,
             onTap: () async {
@@ -158,7 +146,7 @@ class CustomTitleBar extends StatelessWidget {
             },
           ),
           // Hide to System Tray (keeps Watchdog & Floating Widget active)
-          _TitleBarActionButton(
+          TitleBarActionButton(
             tooltip: context.appStrings.hideToTrayWatchdog,
             icon: Icons.close_rounded,
             isDestructive: true,
@@ -269,59 +257,6 @@ class _HeaderMetricPill extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _TitleBarActionButton extends StatelessWidget {
-  const _TitleBarActionButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-    this.isActive = false,
-    this.isDestructive = false,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool isActive;
-  final bool isDestructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.quvlox;
-
-    return Tooltip(
-      message: tooltip,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: Material(
-          color: isActive ? tokens.surfaceElevated : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              width: 32,
-              height: 30,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                border: isActive
-                    ? Border.all(color: tokens.primary, width: 1)
-                    : null,
-              ),
-              child: Icon(
-                icon,
-                size: 16,
-                color: isDestructive
-                    ? tokens.accent
-                    : (isActive ? tokens.primary : tokens.textSecondary),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
